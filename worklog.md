@@ -18091,3 +18091,25 @@ Work Log:
 
 Stage Summary:
 - www.darrellsoft.com kini menjalankan Tasks 24+25+26+27+30+32+34+35: di kotak Invoice Terbaru beranda, nama customer tampil besar di atas dan nomor invoice · tanggal kecil di bawah; strip Operasional (Laba Kotor, Purchase Order, Biaya Operasional, Jatuh Tempo ≤7 Hari) kini berada tepat di bawah kotak Invoice Terbaru/Pengingat Jatuh Tempo. Tanpa perubahan data/schema; semua interaksi (klik baris → detail invoice) terverifikasi di dev & produksi.
+
+---
+Task ID: 36
+Agent: Main
+Task: (1) "cancel perintah terakhir" (investigasi isi pusat notifikasi admin — dibatalkan user sebelum ada perubahan kode) (2) "tambahkan tombol delete di pusat notifikasi"
+
+Work Log:
+- CANCEL: perintah sebelumnya ("pusat notifikasi admin hanya menerima notifikasi pendaftaran") dibatalkan user SAAT fase investigasi — NOL perubahan kode, tidak ada yang perlu di-revert. Temuan investigasi (utk referensi masa depan, TIDAK diimplementasikan): (a) bug di src/lib/payment-manual.ts createPaymentNotification — menulis field `message` yg tidak ada di model Notification (seharusnya `body`) → Prisma error ditangkap diam → SEMUA notifikasi flow checkout/pembayaran-manual (bukti menunggu verifikasi → broadcast admin, transaksi dibuat, disetujui/ditolak → pelanggan) TIDAK PERNAH tersimpan; (b) flow Midtrans (api/midtrans/notification) tidak membuat notifikasi sama sekali (payment sukses = tanpa notif admin/pelanggan); (c) notifikasi keamanan (device) & gangguan server sudah benar broadcast ke admin.
+- IMPLEMENTASI DELETE BUTTONS (src/components/notification-bell.tsx, hanya UI — API DELETE /api/notifications?id= & ?all=1 sudah ada sebelumnya):
+  1. Tombol hapus PER BARIS: ikon Trash2 di ujung tiap baris notifikasi DB; klik = optimistic removal dari daftar + badge turun + DELETE /api/notifications?id= (fire-and-forget). Baris <button> dikonversi ke div role=button (+keyboard Enter/Space + focus ring) agar tombol hapus bisa bersarang (pola sama dgn baris piutang di beranda); klik hapus stopPropagation agar tidak memicu navigasi.
+  2. Tombol "Hapus Semua" di header popup: ikon Trash2, tampil hanya bila ada baris; SELALU lewat AlertDialog konfirmasi ("Hapus semua notifikasi? ... dihapus permanen, tidak bisa dibatalkan") → DELETE /api/notifications?all=1 (menghapus seluruh scope admin: broadcast + miliknya, termasuk riwayat yg sudah dibaca); setelah hapus, daftar kosong + badge hilang + tombol auto-hide.
+  3. Komentar header komponen diperbarui (kebijakan lama "tombol Hapus Semua DIHAPUS" digantikan permintaan baru); i18n inline id/en mengikuti pola existing.
+- VERIFIKASI E2E (agent-browser, dev, login admin asli → /pembukaan):
+  * eslint notification-bell.tsx bersih.
+  * Desktop: popup menampilkan tombol Hapus Semua + tombol hapus di tiap baris; seed 2 notifikasi uji → hapus per baris "Uji Hapus #1" → baris hilang, badge 144→143, DB confirm row TERHAPUS permanen (0 tersisa).
+  * Dialog Hapus Semua: judul/deskripsi/tombol benar → konfirmasi → daftar kosong ("Tidak ada notifikasi baru"), badge hilang, tombol auto-hide, DB admin-scope = 0 (menghapus juga artefak notif uji dev lama — data DEV saja, produksi tidak disentuh).
+  * Mobile 390px: tombol hapus per baris 28x28px terlihat & berfungsi (seed 1 row → hapus via UI → hilang; DB 0); layout popup rapi tanpa overflow. Screenshot /tmp/notif-delete-dialog.png, /tmp/notif-mobile.png.
+  * 2 baris notifikasi keamanan yang muncul setelah hapus-semua = event login/perangkat LIVE (sesi paralel sedang menguji di browser lain — race 1-perangkat dikenal), bukan kegagalan fitur.
+- Tanpa perubahan API/schema; hanya 1 file UI. BELUM dideploy — menunggu instruksi deploy user.
+
+Stage Summary:
+- Pusat Notifikasi (lonceng admin) kini punya tombol delete: ikon tempat sampah di setiap baris (hapus 1 notifikasi seketika) + tombol "Hapus Semua" di header dgn dialog konfirmasi (bersihkan semua permanen). Badge & daftar selalu sinkron; produksi belum dideploy.

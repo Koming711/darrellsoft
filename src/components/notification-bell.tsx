@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
-import { Bell, CalendarClock, ChevronDown, Info, ShieldAlert, UserPlus, Volume2, VolumeX } from 'lucide-react'
+import { Bell, CalendarClock, ChevronDown, Info, ShieldAlert, Trash2, UserPlus, Volume2, VolumeX } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { authFetch } from '@/lib/auth-fetch'
 import { getAuthUser } from '@/lib/auth'
@@ -16,6 +16,17 @@ import {
   PopoverTrigger,
   PopoverContent,
 } from '@/components/ui/popover'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog'
 
 interface Registration {
   id: string
@@ -111,8 +122,10 @@ interface NotificationBellProps {
  * - PERMINTAAN OWNER: daftar HANYA menampilkan notifikasi belum dibaca —
  *   begitu dibaca (diklik) notif hilang otomatis dari daftar; data tetap
  *   tersimpan di DB (tidak dihapus permanen).
- * - PERMINTAAN USER: tombol "Hapus Semua" & "Tandai semua dibaca" (teks +
- *   ikon) DIHAPUS dari popup Pusat Notifikasi.
+ * - PERMINTAAN OWNER (baru): tombol delete kembali tersedia — ikon tempat
+ *   sampah per baris (hapus 1 notifikasi tanpa membuka link) + "Hapus
+ *   Semua" di header dengan dialog konfirmasi (menghapus permanen semua
+ *   notifikasi dalam scope, termasuk riwayat yang sudah dibaca).
  * - Admin/superadmin tetap melihat daftar pendaftaran akun (CalonPembeli
  *   status "baru") di bagian atas — read state via localStorage timestamp.
  * - Popup & suara realtime ditangani NotificationPopupHost (tidak dobel di sini).
@@ -301,6 +314,42 @@ export function NotificationBell({ role, className }: NotificationBellProps) {
     }
   }
 
+  // PERMINTAAN OWNER (baru): hapus satu notifikasi dari pusat notifikasi —
+  // optimis (hilang dari daftar seketika), server menghapus permanen barisnya.
+  const handleDelete = async (n: DbNotification) => {
+    setList((prev) =>
+      prev
+        ? {
+            ...prev,
+            unreadCount: n.isRead ? prev.unreadCount : Math.max(0, prev.unreadCount - 1),
+            notifications: prev.notifications.filter((x) => x.id !== n.id),
+            total: Math.max(0, prev.total - 1),
+          }
+        : prev
+    )
+    try {
+      await authFetch(`/api/notifications?id=${encodeURIComponent(n.id)}`, {
+        method: 'DELETE',
+      })
+    } catch {
+      // silent fail — buka ulang popup menyegarkan daftar dari server
+    }
+  }
+
+  // Hapus SEMUA notifikasi dalam scope (admin: broadcast + miliknya) via
+  // DELETE ?all=1 — termasuk riwayat yang sudah dibaca. Selalu lewat dialog
+  // konfirmasi karena destruktif & permanen.
+  const handleDeleteAll = async () => {
+    setList((prev) =>
+      prev ? { notifications: [], unreadCount: 0, hasMore: false, total: 0 } : prev
+    )
+    try {
+      await authFetch('/api/notifications?all=1', { method: 'DELETE' })
+    } catch {
+      // silent fail — buka ulang popup menyegarkan daftar dari server
+    }
+  }
+
   const handleLoadMore = () => {
     const next = listPage + 1
     setListPage(next)
@@ -368,6 +417,43 @@ export function NotificationBell({ role, className }: NotificationBellProps) {
               <span className="text-[11px] font-medium text-red-500">
                 {badgeCount} {language === 'en' ? 'unread' : 'belum dibaca'}
               </span>
+            )}
+            {(list?.notifications.length ?? 0) > 0 && (
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label={language === 'en' ? 'Delete all notifications' : 'Hapus semua notifikasi'}
+                    title={language === 'en' ? 'Delete all' : 'Hapus semua'}
+                    data-testid="hapus-semua-notifikasi"
+                    className="inline-flex items-center justify-center rounded-md h-6 w-6 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:text-slate-500 dark:hover:bg-red-950/60 dark:hover:text-red-400 transition-colors"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>
+                      {language === 'en' ? 'Delete all notifications?' : 'Hapus semua notifikasi?'}
+                    </AlertDialogTitle>
+                    <AlertDialogDescription>
+                      {language === 'en'
+                        ? 'All notifications in your scope (including read history) will be permanently deleted. This cannot be undone.'
+                        : 'Semua notifikasi dalam scope Anda (termasuk riwayat yang sudah dibaca) akan dihapus permanen. Tindakan ini tidak bisa dibatalkan.'}
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>{language === 'en' ? 'Cancel' : 'Batal'}</AlertDialogCancel>
+                    <AlertDialogAction
+                      data-testid="konfirmasi-hapus-semua"
+                      onClick={() => void handleDeleteAll()}
+                      className="bg-red-600 text-white hover:bg-red-700"
+                    >
+                      {language === 'en' ? 'Delete All' : 'Hapus Semua'}
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
             )}
             <button
               type="button"
@@ -451,11 +537,20 @@ export function NotificationBell({ role, className }: NotificationBellProps) {
                           : t('notif_cat_system')
                   return (
                     <li key={n.id}>
-                      <button
-                        type="button"
+                      {/* div role=button (bukan <button>) agar bisa memuat tombol
+                          hapus per baris — HTML tidak mengizinkan <button> bersarang. */}
+                      <div
+                        role="button"
+                        tabIndex={0}
                         onClick={() => handleNotifClick(n)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault()
+                            handleNotifClick(n)
+                          }
+                        }}
                         className={cn(
-                          'w-full text-left px-4 py-3 hover:bg-slate-50 dark:hover:bg-zinc-800/60 transition-colors flex items-start gap-3',
+                          'w-full text-left px-4 py-3 hover:bg-slate-50 dark:hover:bg-zinc-800/60 transition-colors flex items-start gap-3 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
                           !n.isRead && 'bg-primary/[0.04] dark:bg-primary/[0.06]'
                         )}
                       >
@@ -502,7 +597,20 @@ export function NotificationBell({ role, className }: NotificationBellProps) {
                             {catLabel} · {formatDateTime(n.createdAt, language)}
                           </p>
                         </div>
-                      </button>
+                        <button
+                          type="button"
+                          aria-label={language === 'en' ? 'Delete notification' : 'Hapus notifikasi'}
+                          title={language === 'en' ? 'Delete' : 'Hapus'}
+                          data-testid="hapus-notifikasi"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            void handleDelete(n)
+                          }}
+                          className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-300 transition-colors hover:bg-red-50 hover:text-red-600 dark:text-zinc-600 dark:hover:bg-red-950/60 dark:hover:text-red-400"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </li>
                   )
                 })}
