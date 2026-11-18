@@ -269,7 +269,8 @@ export function NotificationBell({ role, className }: NotificationBellProps) {
     setOpen(false)
     startNavigation()
     window.dispatchEvent(new CustomEvent('navigation-start'))
-    router.push('/administrasi/pengguna')
+    // Halaman "Pengguna & Pembeli" dihapus — verifikasi pendaftar kini di Panel Admin.
+    router.push('/panel-admin?tab=pelanggan&sub=baru')
     void reg
   }
 

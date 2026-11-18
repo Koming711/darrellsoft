@@ -394,7 +394,7 @@ export function Sidebar({ username, role, onLogout, isOpen = true, onToggle, per
   // - hak-akses & pengguna: HIDDEN if not allowed (not shown at all)
   // - other features: show with PRO badge if not allowed (visible but locked)
   // - ANGGOTA GRUP (RBAC Owner): menu yang tidak diizinkan Owner DISEMBUNYIKAN
-  const HIDDEN_WHEN_DENIED = ['hak-akses', 'pengguna', 'panel-admin']
+  const HIDDEN_WHEN_DENIED = ['hak-akses', 'panel-admin']
   const grupInfo = getGrupInfo()
   const isAnggotaGrup = !!grupInfo && grupInfo.peran !== 'owner'
   // Admin sistem (admin/superadmin) tidak mengelola grup pelanggan — menu
@@ -583,7 +583,7 @@ export function MobileBottomNav({ role, onMoreClick, username, onLogout }: Mobil
   // - hak-akses & pengguna: HIDDEN if not allowed
   // - other features: show with PRO badge if not allowed (visible but locked)
   // - anggota grup: menu yang tidak diizinkan Owner disembunyikan
-  const HIDDEN_WHEN_DENIED = ['hak-akses', 'pengguna', 'panel-admin']
+  const HIDDEN_WHEN_DENIED = ['hak-akses', 'panel-admin']
   const allMenuItems = menuItems
     .map(item => {
       if (!role || role === 'superadmin') return { ...item, isPro: false }

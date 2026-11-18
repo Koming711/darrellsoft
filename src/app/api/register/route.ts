@@ -267,7 +267,7 @@ export async function POST(request: NextRequest) {
             `Status: Menunggu Verifikasi`,
           refKey: `[ref:reg:${calon.id}]`,
           type: 'registration',
-          link: '/administrasi/pengguna',
+          link: '/panel-admin?tab=pelanggan&sub=baru',
         })
       }
     } catch (notifErr) {

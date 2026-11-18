@@ -433,7 +433,7 @@ export function Sidebar({ username, role, onLogout, permVersion: _permVersion }:
   // - hak-akses & pengguna: HIDDEN if not allowed (not shown at all)
   // - other features: show with PRO badge if not allowed (visible but locked)
   // - ANGGOTA GRUP (RBAC Owner): menu yang tidak diizinkan Owner DISEMBUNYIKAN
-  const HIDDEN_WHEN_DENIED = ['hak-akses', 'pengguna', 'panel-admin']
+  const HIDDEN_WHEN_DENIED = ['hak-akses', 'panel-admin']
   const grupInfo = getGrupInfo()
   const isAnggotaGrup = !!grupInfo && grupInfo.peran !== 'owner'
   // Admin sistem (admin/superadmin) tidak mengelola grup pelanggan — menu

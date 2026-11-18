@@ -27,7 +27,8 @@ type Tx = Prisma.TransactionClient
 const DAY_MS = 24 * 3600 * 1000
 
 /** Menu yang TIDAK pernah diberikan ke Owner grup (khusus admin Darrellsoft). */
-const OWNER_FEATURE_DENY = ['panel-admin', 'hak-akses', 'pengguna']
+// Halaman "Pengguna & Pembeli" dihapus — deny list tinggal fitur sistem/panel.
+const OWNER_FEATURE_DENY = ['panel-admin', 'hak-akses']
 
 // ===== HELPER DASAR =====
 

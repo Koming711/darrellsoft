@@ -204,10 +204,9 @@ export function getFeatureIdForPath(pathname: string): string | null {
   if (pathname === '/laporan') return 'laporan'
   if (pathname === '/biaya' || pathname === '/biaya-operasional') return 'biaya'
   if (pathname === '/administrasi/hak-akses') return 'hak-akses'
-  if (pathname === '/administrasi/pengguna') return 'pengguna'
   if (pathname === '/administrasi/pengaturan/notifikasi') return 'pengaturan-notifikasi'
   if (pathname === '/administrasi/pengaturan') return 'pengaturan'
-  if (pathname === '/administrasi') return 'pengguna' // default to first accessible admin feature
+  if (pathname === '/administrasi') return 'hak-akses' // default ke fitur administrasi tersisa
   if (pathname === '/pilih-paket') return 'pilih-paket'
   if (pathname === '/langganan-saya') return 'langganan-saya'
   if (pathname === '/grup') return 'grup-saya'
@@ -243,7 +242,6 @@ export function getPathForFeatureId(featureId: string): string | null {
     'laporan': '/laporan',
     'biaya': '/biaya-operasional',
     'hak-akses': '/administrasi/hak-akses',
-    'pengguna': '/administrasi/pengguna',
     'pengaturan': '/administrasi/pengaturan',
     'pengaturan-notifikasi': '/administrasi/pengaturan/notifikasi',
     'pilih-paket': '/pilih-paket',

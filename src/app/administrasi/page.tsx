@@ -1,6 +1,6 @@
 'use client'
 
-import { Shield, Users, Wrench, ArrowRight } from 'lucide-react'
+import { Shield, Wrench, ArrowRight } from 'lucide-react'
 import Link from 'next/link'
 import { DashboardLayout } from '@/components/dashboard-layout'
 import { useLanguage } from '@/contexts/language-context'
@@ -13,18 +13,10 @@ const adminMenus = [
     icon: Shield,
     color: 'blue'
   },
-  {
-    title: 'Pengguna',
-    description: 'Kelola data pengguna aplikasi',
-    href: '/administrasi/pengguna',
-    icon: Users,
-    color: 'green'
-  },
 ]
 
 const colorClasses = {
-  blue: 'bg-blue-50 text-blue-600',
-  green: 'bg-green-50 text-green-600'
+  blue: 'bg-blue-50 text-blue-600'
 }
 
 export default function AdministrasiPage() {

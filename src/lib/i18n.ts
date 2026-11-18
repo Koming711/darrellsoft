@@ -184,7 +184,6 @@ export const translations = {
     subtitle_hitung_harga_kertas: 'Kalkulator harga kertas per lembar dan per m²',
     subtitle_administrasi: 'Pengaturan dan manajemen sistem',
     subtitle_hak_akses: 'Kelola hak akses pengguna per fitur',
-    subtitle_pengguna: 'Kelola data pengguna, calon pembeli, dan daftar pembeli',
     subtitle_pengaturan: 'Konfigurasi sistem dan aplikasi',
 
     // Settings tabs
@@ -349,7 +348,6 @@ export const translations = {
     role_wajib_diisi: 'Nama role wajib diisi',
 
     // Pengguna
-    pengguna_pembeli: 'Pengguna & Pembeli',
     tambah_pengguna: 'Tambah Pengguna',
     edit_pengguna: 'Edit Pengguna',
     tambah_calon: 'Tambah Calon Pembeli',
@@ -930,7 +928,6 @@ export const translations = {
     subtitle_hitung_harga_kertas: 'Paper price per sheet and per m² calculator',
     subtitle_administrasi: 'System management and settings',
     subtitle_hak_akses: 'Manage user access rights per feature',
-    subtitle_pengguna: 'Manage users, prospects, and buyer list',
     subtitle_pengaturan: 'System and application configuration',
 
     // Settings tabs
@@ -1099,7 +1096,6 @@ export const translations = {
     role_wajib_diisi: 'Role name is required',
 
     // Pengguna
-    pengguna_pembeli: 'Users & Buyers',
     tambah_pengguna: 'Add User',
     edit_pengguna: 'Edit User',
     tambah_calon: 'Add Prospect',

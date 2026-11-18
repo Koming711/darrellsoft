@@ -18217,3 +18217,35 @@ Work Log:
 
 Stage Summary:
 - Pelanggan yang pembayarannya ditolak Admin kini melihat ALASAN penolakan langsung di layar "Aplikasi Belum Dapat Digunakan", dalam kotak merah tepat di bawah baris "Status: Ditolak" (desktop & mobile). Alasan diambil server-side dari bukti pembayaran terakhir yang ditolak (fail-open aman); tampilan status lain tidak berubah. Data test pembersihan: invoice dikembalikan ke pemilik awal.
+
+---
+Task ID: 42
+Agent: Main
+Task: Delete halaman "Pengguna & Pembeli" + check & fix seluruh referensi
+
+Work Log:
+- Perintah user: "delete halaman Pengguna & Pembeli. check and fix"
+- Kondisi awal: halaman "Pengguna & Pembeli" di /administrasi/pengguna (1536 baris: kelola Pengguna + Calon Pembeli + Pembeli, konversi, buat akun) masih utuh; judul via i18n pengguna_pembeli; feature permission id 'pengguna'; sub-permission grup daftar-pengguna/calon-pembeli/pembeli.
+- AUDIT KONSUMEN (semua eksklusif ke halaman ini, aman dihapus):
+  * Endpoint /api/pengguna (+add-to-grup, +linked-accounts), /api/pembeli (+add-account, +create-account, +linked-accounts), /api/calon-pembeli (+convert) — TIDAK ada pemanggil lain (panel-admin pakai /api/panel-admin/* sendiri; register/otp/forgot/grup akses DB langsung).
+  * Sub-permission daftar-pengguna/calon-pembeli/pembeli — hanya dipakai halaman ini (grep hasSubPermission menyeluruh).
+  * notifyDataChange/useDataChange entitas 'pengguna'/'calon-pembeli'/'pembeli' — hanya halaman ini.
+- YANG DIHAPUS (git rm): 3 direktori API di atas (9 file route). Halaman /administrasi/pengguna diganti STUB REDIRECT server-side (pola existing /panel-admin/pengguna) → /panel-admin?tab=pelanggan&sub=baru, agar link notifikasi pendaftaran lama yang tersimpan di DB tidak 404.
+- YANG DIBERSIHKAN (13 file):
+  1. permission-defaults.ts — feature 'pengguna' keluar dari SIMPLE_FEATURES; grup 'daftar-pengguna'/'calon-pembeli'/'pembeli' keluar dari GROUP_FEATURES (matriks Hak Akses otomatis kehilangan 4 baris).
+  2. permissions.ts — pathnameToFeatureId('/administrasi/pengguna') dihapus; default '/administrasi' kini → 'hak-akses'; entry 'pengguna' di getPathForFeatureId dihapus.
+  3. administrasi/page.tsx — kartu "Pengguna" dihapus dari landing (tersisa Hak Akses) + import Users & warna green dibersihkan.
+  4. notification-bell.tsx — klik item notifikasi pendaftar kini push '/panel-admin?tab=pelanggan&sub=baru'.
+  5. api/register/route.ts & api/auth/register/route.ts — link notifikasi pendaftaran '/administrasi/pengguna' → '/panel-admin?tab=pelanggan&sub=baru'.
+  6. group.ts — OWNER_FEATURE_DENY: 'pengguna' dihapus.
+  7. sidebar.tsx (x2) & sidebar-desktop.tsx — 'pengguna' dihapus dari HIDDEN_WHEN_DENIED.
+  8. i18n.ts — kunci pengguna_pembeli & subtitle_pengguna dihapus (ID+EN).
+  9. menu-home-screen.tsx — gradient '/administrasi/pengguna' dihapus.
+  10. data-sync.ts — entitas 'pengguna'/'calon-pembeli'/'pembeli' keluar dari union type; offline-queue.ts & smart-fetch.ts — 3 baris mapping endpoint→entitas dihapus.
+- Verifikasi:
+  * eslint 15 file yang berubah — semua bersih (3 batch, tanpa error).
+  * E2E dev (agent-browser, login admin asli, rebind device dulu): /administrasi hanya kartu Hak Akses; /administrasi/pengguna → redirect 307 ke /panel-admin?tab=pelanggan&sub=baru (terverifikasi URL & konten Panel Admin); matriks Hak Akses di /administrasi/hak-akses DAN /panel-admin?tab=hak-akses — baris "Pengguna & Pembeli"/"Daftar Pengguna"/"Calon Pembeli"/"Daftar Pembeli" hilang, baris lain utuh; GET /api/pengguna, /api/pembeli, /api/calon-pembeli → 404; beranda & login sehat; tanpa page error console (2 noise di dev.log berasal dari auto-seed idempoten "duplicate column kategoriId" & aborted request navigasi — pre-existing, bukan efek perubahan).
+- BELUM dideploy — menunggu instruksi deploy user.
+
+Stage Summary:
+- Halaman "Pengguna & Pembeli" (/administrasi/pengguna) dihapus seluruhnya beserta 3 grup API eksklusifnya (9 route). Rute lama jadi redirect ke Panel Admin › Pengguna › Baru sehingga notifikasi lama tetap bisa diklik. Matriks Hak Akses bersih dari 4 baris terkait, landing Administrasi hanya menyisakan Hak Akses, dan semua sistem pendukung (permission, i18n, sidebar, drawer, sync, RBAC owner) dibersihkan dari referensi. Data Pengguna/Pembeli/CalonPembeli di DB TIDAK disentuh.

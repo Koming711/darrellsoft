@@ -14,7 +14,6 @@ export const SIMPLE_FEATURES = [
   { id: 'hitung-harga-kertas', name: 'Hitung Harga Kertas' },
   { id: 'riwayat', name: 'Riwayat' },
   { id: 'hak-akses', name: 'Hak Akses' },
-  { id: 'pengguna', name: 'Pengguna & Pembeli' },
   { id: 'pengaturan', name: 'Pengaturan' },
   { id: 'pengaturan-notifikasi', name: 'Pengaturan Notifikasi' },
   { id: 'panel-admin', name: 'Panel Admin Langganan' },
@@ -135,31 +134,6 @@ export const GROUP_FEATURES = [
       { id: 'biaya-tambah', name: 'Tambah Biaya' },
       { id: 'biaya-edit', name: 'Edit Biaya' },
       { id: 'biaya-hapus', name: 'Hapus Biaya' },
-    ]
-  },
-  {
-    id: 'daftar-pengguna', name: 'Daftar Pengguna',
-    subPermissions: [
-      { id: 'daftar-pengguna-tambah', name: 'Tambah' },
-      { id: 'daftar-pengguna-edit', name: 'Edit' },
-      { id: 'daftar-pengguna-hapus', name: 'Hapus' },
-    ]
-  },
-  {
-    id: 'calon-pembeli', name: 'Calon Pembeli',
-    subPermissions: [
-      { id: 'calon-pembeli-tambah', name: 'Tambah' },
-      { id: 'calon-pembeli-edit', name: 'Edit' },
-      { id: 'calon-pembeli-hapus', name: 'Hapus' },
-      { id: 'calon-pembeli-konversi', name: 'Konversi' },
-    ]
-  },
-  {
-    id: 'pembeli', name: 'Daftar Pembeli',
-    subPermissions: [
-      { id: 'pembeli-tambah', name: 'Tambah' },
-      { id: 'pembeli-edit', name: 'Edit' },
-      { id: 'pembeli-hapus', name: 'Hapus' },
     ]
   },
 ]
