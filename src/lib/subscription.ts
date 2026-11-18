@@ -761,6 +761,10 @@ export interface SubscriptionAccessInvoice {
   amount: number
   status: string
   dueDate: string
+  // Alasan penolakan Admin (hanya terisi bila status = ditolak) — diambil dari
+  // bukti pembayaran terakhir yang ditolak, ditampilkan di layar
+  // "Aplikasi Belum Dapat Digunakan" tepat di bawah baris Status.
+  rejectionReason: string | null
 }
 
 export interface SubscriptionAccessInfo {
@@ -801,6 +805,21 @@ export async function evaluateSubscriptionAccess(userId: string): Promise<Subscr
       }
     : null
 
+  // Alasan penolakan Admin (hanya bila tagihan berstatus ditolak) — diambil dari
+  // bukti pembayaran terakhir yg ditolak agar pelanggan melihat ALASAN penolakan
+  // langsung di layar gate, bukan hanya status "Ditolak".
+  let rejectionReason: string | null = null
+  if (openInv?.status === INVOICE_STATUS.DITOLAK) {
+    const rejectedPayment = await db.subscriptionPayment
+      .findFirst({
+        where: { invoiceId: openInv.id, status: PAYMENT_STATUS.DITOLAK },
+        orderBy: { reviewedAt: 'desc' },
+        select: { rejectionReason: true },
+      })
+      .catch(() => null)
+    rejectionReason = rejectedPayment?.rejectionReason || null
+  }
+
   const openInvoice: SubscriptionAccessInvoice | null = openInv
     ? {
         id: openInv.id,
@@ -809,6 +828,7 @@ export async function evaluateSubscriptionAccess(userId: string): Promise<Subscr
         amount: openInv.amount,
         status: openInv.status,
         dueDate: openInv.dueDate.toISOString(),
+        rejectionReason,
       }
     : null
 

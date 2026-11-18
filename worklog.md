@@ -18197,3 +18197,23 @@ Work Log:
 
 Stage Summary:
 - www.darrellsoft.com kini menjalankan Tasks 35-39: beranda invoice (nama atas besar/nomor bawah kecil, grid 3 kolom di tablet+desktop → TABEL desktop dgn baris klik), strip operasional di bawah invoice terbaru, pusat notifikasi dgn tombol hapus per baris + hapus semua, popover notifikasi lebih kecil di mobile (342px, cap tinggi 420px). Health 200, db push Supabase sukses, schema lokal tetap sqlite.
+
+---
+Task ID: 41
+Agent: Main
+Task: Alasan penolakan muncul di layar "Aplikasi Belum Dapat Digunakan" di bawah Status
+
+Work Log:
+- Perintah user: "apabila daftar akun ditolak maka alasannya muncul di halaman Aplikasi Belum Dapat Digunakan dibawah status. fix"
+- Kondisi awal: saat Admin menolak pembayaran pendaftar (reviewPayment → SubscriptionPayment.rejectionReason terisi + invoice jadi ditolak), layar gate "Aplikasi Belum Dapat Digunakan" (subscription-gate.tsx, reason 'ditolak', badge "Pembayaran Ditolak") hanya menampilkan kartu tagihan dgn baris "Status: Ditolak" — ALASAN penolakan Admin TIDAK tampil di sana (alasan hanya terlihat di halaman pembayaran & notifikasi). Working tree: ada modifikasi sesi paralel (.env, keep-warm.yml, monitor-events, server-status-card) — tidak disentuh; target file clean.
+- Perubahan (2 file, tanpa perubahan schema/DB):
+  1. src/lib/subscription.ts — interface SubscriptionAccessInvoice + field `rejectionReason: string | null`; evaluateSubscriptionAccess kini mengambil alasan dari bukti pembayaran terakhir yg ditolak (db.subscriptionPayment.findFirst, invoiceId + status ditolak, orderBy reviewedAt desc, .catch fail-open → null) HANYA bila status tagihan = ditolak, lalu disertakan di payload openInvoice → otomatis mengalir ke klien via /api/auth/verify-session (objek subscriptionAccess diteruskan utuh).
+  2. src/components/subscription-gate.tsx — di kartu tagihan, tepat DI BAWAH baris Status, blok baru (data-testid gate-rejection-reason): kotak merah rounded-lg border-red-200 bg-red-50 (dark variant) berisi label "ALASAN PENOLAKAN" + isi alasan (whitespace-pre-line), hanya render bila openInvoice.status === 'ditolak' && rejectionReason — status lain (menunggu_verifikasi/pembayaran/dll) tampilan tidak berubah sama sekali.
+- Verifikasi:
+  * eslint kedua file bersih.
+  * E2E dev (agent-browser): dibuat user test sementara test_tolak41 (bcrypt) + record Pembeli; invoice ditolak existing SUB-2611-JHBX (orphan — pemilik lama sudah terhapus) yang membawa bukti ditolak beralasan "gak ada buktinya" diarahkan sementara ke user test. Login → login redirect ke /pilih-paket (perilaku lama: cek redirect login hanya mengenal menunggu_pembayaran/menunggu_verifikasi — invoice ditolak TIDAK memaksa redirect, utk role demo + sub belum_aktif jatuh ke /pilih-paket; jalur pemulihan "pilih paket lain" tetap tersedia) → buka /pembukaan → GATE tampil: badge "Pembayaran Ditolak", kartu [Nomor Tagihan SUB-2611-JHBX | Paket Semi Basic | Total Rp 25.297 | Status Ditolak] lalu DI BAWAHNYA blok "ALASAN PENOLAKAN: gak ada buktinya" — urutan DOM terverifikasi via eval (data-testid gate-rejection-reason), screenshot desktop 1280px & mobile 390px (/tmp/task41-desktop.png, /tmp/task41-clean.png), tanpa page error.
+  * CLEANUP: user test + Pembeli test dihapus (data buatan sendiri), userId invoice SUB-2611-JHBX dipulihkan ke nilai awal cmwk2f3520018px4t597wahr0 — terverifikasi lewat query balik.
+- BELUM dideploy — menunggu instruksi deploy user.
+
+Stage Summary:
+- Pelanggan yang pembayarannya ditolak Admin kini melihat ALASAN penolakan langsung di layar "Aplikasi Belum Dapat Digunakan", dalam kotak merah tepat di bawah baris "Status: Ditolak" (desktop & mobile). Alasan diambil server-side dari bukti pembayaran terakhir yang ditolak (fail-open aman); tampilan status lain tidak berubah. Data test pembersihan: invoice dikembalikan ke pemilik awal.

@@ -139,6 +139,20 @@ export function SubscriptionGate({ info, rechecking, onRecheck, onLogout }: Subs
                       {INVOICE_STATUS_TEXT[openInvoice.status]?.label ?? openInvoice.status}
                     </span>
                   </div>
+                  {/* Alasan penolakan Admin — tampil tepat di bawah baris Status */}
+                  {openInvoice.status === 'ditolak' && openInvoice.rejectionReason && (
+                    <div
+                      className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-left dark:border-red-900/50 dark:bg-red-900/20"
+                      data-testid="gate-rejection-reason"
+                    >
+                      <p className="text-[11px] font-bold uppercase tracking-wide text-red-600 dark:text-red-400">
+                        Alasan Penolakan
+                      </p>
+                      <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-red-700 dark:text-red-300">
+                        {openInvoice.rejectionReason}
+                      </p>
+                    </div>
+                  )}
                 </>
               )}
               {!openInvoice && subscription && (
