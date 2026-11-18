@@ -51,6 +51,14 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import { ChartContainer, type ChartConfig } from '@/components/ui/chart'
 
 // ===== Types (sesuai respons GET /api/beranda) =====
@@ -836,11 +844,20 @@ export default function PembukaanPage() {
             </CardHeader>
             <CardContent className="px-2 md:px-3 pb-3">
               {loading ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 px-2">
-                  {[1, 2, 3, 4, 5, 6].map((i) => (
-                    <Skeleton key={i} className="h-[78px] w-full" />
-                  ))}
-                </div>
+                <>
+                  {/* Skeleton tabel (desktop) */}
+                  <div className="hidden lg:block space-y-1">
+                    {[1, 2, 3, 4, 5].map((i) => (
+                      <Skeleton key={i} className="h-10 w-full" />
+                    ))}
+                  </div>
+                  {/* Skeleton kartu (mobile/tablet) */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 px-2 lg:hidden">
+                    {[1, 2, 3, 4, 5, 6].map((i) => (
+                      <Skeleton key={i} className="h-[78px] w-full" />
+                    ))}
+                  </div>
+                </>
               ) : !s?.recent?.length ? (
                 <div className="text-center py-8 px-4">
                   <ReceiptText className="h-10 w-10 text-stone-300 mx-auto mb-2 dark:text-zinc-700" />
@@ -850,34 +867,82 @@ export default function PembukaanPage() {
                   </Button>
                 </div>
               ) : (
-                <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 px-2 md:px-3 max-h-[420px] overflow-y-auto scrollbar-thin">
-                  {s.recent.map((inv) => (
-                    <li key={inv.id}>
-                      <button
-                        onClick={() => navigate(`/invoice?detail=${inv.id}`)}
-                        aria-label={`Buka detail invoice ${inv.number}`}
-                        className="w-full flex flex-col gap-1.5 h-full p-3 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800/60 transition-colors text-left"
-                      >
-                        <p
-                          className="text-[11.5pt] font-medium truncate text-stone-900 dark:text-zinc-100"
-                          title={inv.customerName}
+                <>
+                  {/* DESKTOP — tampilan tabel (permintaan owner) */}
+                  <div className="hidden lg:block max-h-[420px] overflow-y-auto scrollbar-thin">
+                    <Table>
+                      <TableHeader className="sticky top-0 z-10 bg-stone-50 dark:bg-zinc-900">
+                        <TableRow className="bg-stone-50 hover:bg-stone-50 dark:bg-zinc-900 dark:hover:bg-zinc-900">
+                          <TableHead>Pelanggan</TableHead>
+                          <TableHead>No. Invoice</TableHead>
+                          <TableHead>Tanggal</TableHead>
+                          <TableHead className="text-right">Total</TableHead>
+                          <TableHead className="text-right">Status</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {s.recent.map((inv) => (
+                          <TableRow
+                            key={inv.id}
+                            tabIndex={0}
+                            onClick={() => navigate(`/invoice?detail=${inv.id}`)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault()
+                                navigate(`/invoice?detail=${inv.id}`)
+                              }
+                            }}
+                            aria-label={`Buka detail invoice ${inv.number}`}
+                            className="cursor-pointer hover:bg-stone-50 dark:hover:bg-zinc-800/60"
+                          >
+                            <TableCell className="font-medium max-w-44 truncate" title={inv.customerName}>
+                              {inv.customerName}
+                            </TableCell>
+                            <TableCell className="text-xs text-muted-foreground whitespace-nowrap">{inv.number}</TableCell>
+                            <TableCell className="text-xs text-muted-foreground whitespace-nowrap">{formatTanggalID(inv.date)}</TableCell>
+                            <TableCell className="text-right font-semibold tabular-nums whitespace-nowrap">{formatRupiah(inv.total)}</TableCell>
+                            <TableCell className="text-right">
+                              <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                                {inv.type !== 'REGULER' && <TypeBadge type={inv.type} />}
+                                <StatusBadge status={inv.status} dueDate={inv.dueDate} />
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+
+                  {/* MOBILE/TABLET — kartu grid (dipertahankan, permintaan sebelumnya) */}
+                  <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 px-2 md:px-3 max-h-[420px] overflow-y-auto scrollbar-thin lg:hidden">
+                    {s.recent.map((inv) => (
+                      <li key={inv.id}>
+                        <button
+                          onClick={() => navigate(`/invoice?detail=${inv.id}`)}
+                          aria-label={`Buka detail invoice ${inv.number}`}
+                          className="w-full flex flex-col gap-1.5 h-full p-3 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800/60 transition-colors text-left"
                         >
-                          {inv.customerName}
-                        </p>
-                        <p className="text-xs text-muted-foreground truncate">
-                          {inv.number} · {formatTanggalID(inv.date)}
-                        </p>
-                        <div className="mt-auto flex items-center justify-between gap-2 flex-wrap pt-1">
-                          <p className="text-sm font-semibold text-stone-900 dark:text-zinc-100">{formatRupiah(inv.total)}</p>
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            {inv.type !== 'REGULER' && <TypeBadge type={inv.type} />}
-                            <StatusBadge status={inv.status} dueDate={inv.dueDate} />
+                          <p
+                            className="text-[11.5pt] font-medium truncate text-stone-900 dark:text-zinc-100"
+                            title={inv.customerName}
+                          >
+                            {inv.customerName}
+                          </p>
+                          <p className="text-xs text-muted-foreground truncate">
+                            {inv.number} · {formatTanggalID(inv.date)}
+                          </p>
+                          <div className="mt-auto flex items-center justify-between gap-2 flex-wrap pt-1">
+                            <p className="text-sm font-semibold text-stone-900 dark:text-zinc-100">{formatRupiah(inv.total)}</p>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              {inv.type !== 'REGULER' && <TypeBadge type={inv.type} />}
+                              <StatusBadge status={inv.status} dueDate={inv.dueDate} />
+                            </div>
                           </div>
-                        </div>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </>
               )}
             </CardContent>
           </Card>

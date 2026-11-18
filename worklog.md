@@ -18151,3 +18151,27 @@ Work Log:
 
 Stage Summary:
 - Popover Pusat Notifikasi (admin) kini lebih kecil di tampilan mobile: lebar maks 304px & tinggi maks 420px (62vh di layar pendek), sementara desktop tetap 352px/520px persis seperti sebelumnya. Hanya 1 baris className berubah; data & API tidak tersentuh. Produksi belum dideploy.
+
+---
+Task ID: 39
+Agent: Main
+Task: Beranda — kotak Invoice Terbaru jadi TABEL di tampilan desktop
+
+Work Log:
+- Perintah user: "ditampilan desktop. dihalaman beranda kotak invoice baru di rubah jadi tabel."
+- Kondisi awal: setelah Task 37, daftar invoice di kotak "Invoice Terbaru" beranda = grid kartu 3 kolom (lg:grid-cols-3) di SEMUA ukuran layar. Working tree bersih, dev server jalan, tidak ada sesi paralel.
+- Perubahan (hanya src/app/pembukaan/page.tsx, tanpa perubahan API/schema/data):
+  1. DESKTOP (lg+): daftar diganti TABEL shadcn (komponen ui/table, pola sama dgn invoice-list.tsx) — kolom: Pelanggan | No. Invoice | Tanggal | Total | Status. Header sticky (bg-stone-50 / dark:bg-zinc-900), max-h-[420px] scroll (menggantikan max-h daftar lama), baris klik → /invoice?detail=<id> (onClick + keyboard Enter/Space + aria-label "Buka detail invoice <nomor>" + tabIndex), nama customer font-medium + truncate + title, nomor & tanggal text-xs muted, total right-aligned font-semibold tabular-nums, badge tipe (DP) + status (Lunas/Belum) rata kanan.
+  2. MOBILE/TABLET (<lg): kartu grid hasil Task 35+37 DIPERTAHANKAN persis (grid-cols-1 sm:grid-cols-2, lg:hidden) — nama besar di atas, nomor·tanggal kecil, total + badge.
+  3. Skeleton loading dipecah: tabel skeleton 5 baris h-10 (hidden lg:block) + kartu skeleton 6x h-[78px] (lg:hidden).
+  4. Import Table/TableBody/TableCell/TableHead/TableHeader/TableRow dari ui/table ditambahkan.
+- Verifikasi E2E (agent-browser, dev, login admin asli → /pembukaan):
+  * eslint file bersih.
+  * Desktop 1280px: tabel render — header ["Pelanggan","No. Invoice","Tanggal","Total","Status"], 6 baris (The Kat INV/11/26/0007 Rp19.000.000 DP Lunas, dst), lebar tabel 685px pas di kolom card, kartu grid ul tersembunyi (display:none); klik baris pertama → /invoice?detail=cmw2a26500006zcof95krrga4 benar. Screenshot /tmp/beranda-tabel-2.png.
+  * Mobile 390px: tabel tersembunyi, kartu grid tampil 6 kartu (nama besar atas), klik kartu → detail invoice benar. Screenshot /tmp/beranda-mobile-kartu.png.
+  * Tablet 700px: kartu 2 kolom (2 posisi x unik), tabel tersembunyi.
+  * Dialog changelog/consent/install yang muncul saat sesi baru ditutup via tombol masing-masing ("Oke, Mengerti"/"Tutup"/"Nanti Saja"); device binding ulang via "Gunakan Perangkat Ini".
+- BELUM dideploy — menunggu instruksi deploy user.
+
+Stage Summary:
+- Kotak Invoice Terbaru di beranda kini menampilkan TABEL (Pelanggan | No. Invoice | Tanggal | Total | Status) dengan header sticky & baris bisa diklik/keyboard-accessible di tampilan desktop (lg+); mobile & tablet tetap memakai kartu grid hasil Task 35/37 tanpa perubahan. Produksi belum dideploy.
