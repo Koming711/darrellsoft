@@ -18132,3 +18132,22 @@ Work Log:
 
 Stage Summary:
 - Kotak Invoice Terbaru di beranda kini menampilkan invoice dalam grid 3 kolom (desktop; 2 kolom tablet; 1 kolom HP) berbentuk kartu, dgn nama customer diperbesar +1pt (10.5pt → 11.5pt). Pola Task 35 (nama di atas besar, nomor·tanggal di bawah kecil) dipertahankan; klik kartu tetap membuka detail invoice. Produksi belum dideploy.
+
+---
+Task ID: 38
+Agent: Main
+Task: Pusat Notifikasi di tampilan mobile diperkecil (popover terlalu besar)
+
+Work Log:
+- Perintah user: "pusat notifikasi di tampilan mobile terlalu besar. kecilkan lagi".
+- Kondisi awal: PopoverContent Pusat Notifikasi (admin, notification-bell.tsx) berukuran statis `w-88` (352px) + `max-h-[520px]` — di layar mobile 390px lebar popover ≈90% layar dan tinggi maksimal hampir 2/3 layar, terasa terlalu besar. Working tree bersih (hanya db runtime files), dev server jalan, tidak ada sesi paralel yang memegang browser.
+- Perubahan (hanya src/components/notification-bell.tsx, 1 baris className PopoverContent, tanpa perubahan API/schema/data):
+  - `w-88 p-0 max-h-[520px] flex flex-col` → `w-[min(19rem,calc(100vw-1.5rem))] max-h-[min(420px,62vh)] p-0 flex flex-col sm:w-88 sm:max-h-[520px]`
+  - Mobile: lebar maks 304px (atau 100vw-24px di layar lebih kecil), tinggi maks 420px (atau 62vh di layar pendek) → popup jelas lebih kecil & tidak pernah overflow.
+  - Desktop (sm+): tetap persis seperti sebelumnya (w-88 = 352px, max-h 520px) — tidak ada regresi desktop.
+  - Bell customer (customer-notification-bell.tsx, w-80/420px) TIDAK diubah karena judulnya "Notifikasi" bukan "Pusat Notifikasi" — menunggu instruksi terpisah bila juga ingin diperkecil.
+- Verifikasi E2E (agent-browser, dev, login admin asli → /pembukaan, viewport mobile 390x844): popover terukur 304px lebar (was 352), tinggi mengikuti konten (238px utk 2 notif, cap 420px), tanpa overflow (right=306 < 390); popup consent notifikasi ditutup via "Nanti Saja". Desktop 1280px: popover tetap 352px (unchanged). Layar kecil 360px: popover 304px, left=0 tanpa overflow. eslint notification-bell.tsx bersih. Gangguan sesi dikenal muncul 2x selama sesi (PERINGATAN KEAMANAN / device takeover karena device binding lintas browser di workspace yang sama) — diatasi dgn "OK, Logout" → login ulang → "Gunakan Perangkat Ini", bukan kegagalan fitur.
+- BELUM dideploy — menunggu instruksi deploy user (Tasks 35, 36/37 antrean deploy juga masih menunggu).
+
+Stage Summary:
+- Popover Pusat Notifikasi (admin) kini lebih kecil di tampilan mobile: lebar maks 304px & tinggi maks 420px (62vh di layar pendek), sementara desktop tetap 352px/520px persis seperti sebelumnya. Hanya 1 baris className berubah; data & API tidak tersentuh. Produksi belum dideploy.

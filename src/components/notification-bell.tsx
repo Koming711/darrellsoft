@@ -405,7 +405,7 @@ export function NotificationBell({ role, className }: NotificationBellProps) {
       <PopoverContent
         align="end"
         sideOffset={8}
-        className="w-88 p-0 max-h-[520px] flex flex-col"
+        className="w-[min(19rem,calc(100vw-1.5rem))] max-h-[min(420px,62vh)] p-0 flex flex-col sm:w-88 sm:max-h-[520px]"
       >
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-zinc-800">
