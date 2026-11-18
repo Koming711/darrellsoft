@@ -18175,3 +18175,25 @@ Work Log:
 
 Stage Summary:
 - Kotak Invoice Terbaru di beranda kini menampilkan TABEL (Pelanggan | No. Invoice | Tanggal | Total | Status) dengan header sticky & baris bisa diklik/keyboard-accessible di tampilan desktop (lg+); mobile & tablet tetap memakai kartu grid hasil Task 35/37 tanpa perubahan. Produksi belum dideploy.
+
+---
+Task ID: 40
+Agent: Main
+Task: Deploy ke www.darrellsoft.com (VERCEL_TOKEN owner) + verifikasi produksi penuh
+
+Work Log:
+- Perintah user: "deploy ke www.darrellsoft.com. vcp_82u6..." (token Vercel akun koming711).
+- Pra-deploy: working tree bersih (hanya db runtime); commit yang ikut: Tasks 35 (beranda invoice nama/nomor + posisi operasional), 36 (tombol delete pusat notifikasi), 37 (grid 3 kolom invoice terbaru), 38 (popover notifikasi mobile diperkecil), 39 (tabel invoice terbaru desktop) + commit UUID sesi paralel (isi hanya db/custom.db-shm/wal — tidak berdampak produksi).
+- Deploy: bash scripts/deploy.sh (swap schema postgresql → prisma generate → db push Supabase → npx vercel --prod → revert sqlite). Deployment darrellsoft-93rgoc5em-koming711s-projects.vercel.app, Aliased https://www.darrellsoft.com, Ready in 2m. Schema lokal kembali sqlite.
+- VERIFIKASI PRODUKSI (curl + agent-browser login admin asli):
+  * /api/health = 200 (region sin1, runtime warm).
+  * Task 39 — Beranda desktop 1280px: tabel Invoice Terbaru render dgn header [Pelanggan | No. Invoice | Tanggal | Total | Status], 4 baris DATA PRODUKSI asli (Budi Susanto INV/10/26/0004 Rp1.310.000 DP Belum Lunas, dst), grid kartu mobile tersembunyi; klik baris → /invoice?detail=cmvcimbz9000wl707x7ftkixj benar.
+  * Task 36 — Pusat Notifikasi: tombol "Hapus Semua" ada (data-testid hapus-semua-notifikasi) + tombol hapus per baris = 15.
+  * Task 38 — Mobile 390px: popover 342px × max 420px (sebelumnya w-88 = 396px), tanpa overflow, screenshot /tmp/prod-mobile-notif.png. Catatan: 342px (bukan 304px spt dev) karena owner menyetel app_font_size = large → root html 18px → 19rem = 342px (semua utility rem ikut membesar, by design konsisten dgn skala font).
+  * Task 35/37 — beranda kotak invoice versi sebelumnya tergantikan Task 39/37 di chunk produksi.
+- CATATAN PENTING (pelajaran): selama verifikasi, output rg/git-show di sesi ini MENAMPILKAN string class seolah termangling `[min(` → `in(` — investigasi lanjut dgn python (count karakter di disk & chunk produksi terunduh) membuktikan FILE SOURCE, COMMIT, CSS & JS PRODUKSI semuanya BENAR (selector .w-\[min\(19rem... valid). Korupsi hanya pada TEKS yang diterima sesi ini (view), bukan file/build. Konsekuensi: jangan simpulkan file rusak hanya dr output rg; verifikasi dgn python/count bila curiga.
+- Efek samping verifikasi (dilaporkan jujur): 2x device takeover + percobaan login menciptakan notifikasi keamanan nyata di akun admin produksi ("Sesi Dipindahkan ke Perangkat Baru" x2, "Percobaan Login dari Perangkat Lain" x2, badge 30 belum dibaca) — TIDAK dihapus (aturan owner: jangan hapus data); hilang sendiri dr daftar saat dibaca owner.
+- Semua fitur terdeploy & berfungsi di www.darrellsoft.com.
+
+Stage Summary:
+- www.darrellsoft.com kini menjalankan Tasks 35-39: beranda invoice (nama atas besar/nomor bawah kecil, grid 3 kolom di tablet+desktop → TABEL desktop dgn baris klik), strip operasional di bawah invoice terbaru, pusat notifikasi dgn tombol hapus per baris + hapus semua, popover notifikasi lebih kecil di mobile (342px, cap tinggi 420px). Health 200, db push Supabase sukses, schema lokal tetap sqlite.
