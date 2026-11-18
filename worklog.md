@@ -18113,3 +18113,22 @@ Work Log:
 
 Stage Summary:
 - Pusat Notifikasi (lonceng admin) kini punya tombol delete: ikon tempat sampah di setiap baris (hapus 1 notifikasi seketika) + tombol "Hapus Semua" di header dgn dialog konfirmasi (bersihkan semua permanen). Badge & daftar selalu sinkron; produksi belum dideploy.
+
+---
+Task ID: 37
+Agent: Main
+Task: Beranda — kotak Invoice Terbaru dibuat tampilan 3 kolom + nama customer diperbesar 1pt
+
+Work Log:
+- Perintah user: "dihalaman beranda. di kotak invoice terbaru, buat tampilan 3 kolom. nama customer diperbesar 1pt".
+- Kondisi awal: setelah Task 35, daftar invoice = list 1 kolom (divide-y), tiap baris = nama customer (text-sm font-medium) di atas + "nomor · tanggal" (text-xs) di bawah + total & badge di kanan. Working tree bersih, tidak ada sesi paralel yang mengedit (mtime stabil, git status kosong).
+- Perubahan (hanya src/app/pembukaan/page.tsx, tanpa perubahan API/schema/data):
+  1. Daftar invoice → grid 3 kolom responsif: `grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2` (desktop = 3 kolom sesuai permintaan, tablet = 2, HP = 1 agar nama & nominal tidak sempit); divide-y diganti kartu per invoice (border stone-200/zinc-700, rounded-lg, hover) konsisten dgn gaya kartu lain di file.
+  2. Struktur kartu: pola Task 35 dipertahankan — nama customer di atas, "nomor invoice · tanggal" kecil di bawahnya; baris bawah kartu = total (text-sm font-semibold) + badge tipe/status (flex-wrap agar tidak overflow di kolom ±215px).
+  3. Nama customer diperbesar 1pt: text-sm (14px = 10.5pt) → text-[11.5pt] = 15.33px (+1pt persis), weight tetap font-medium; atribut title utk nama yang terpotong.
+  4. Skeleton loading disesuaikan bentuk grid (6 skeleton h-[78px] ikut pola kolom yang sama).
+- Verifikasi dev (agent-browser, login admin asli → /pembukaan): eslint file bersih (exit 0); desktop 1280px — gridTemplate 3 kolom, 6 invoice tersusun 2 baris (x=92/315/538), fontSize computed 15.3333px, weight 500, scrollWidth=innerWidth (tanpa overflow); klik kartu "INV/11/26/0007" → /invoice?detail=cmw2a2650... benar; mobile 390px — 1 kolom (6 posisi y berbeda), font tetap 15.33px; tablet 700px — 2 kolom (x=33/354); console & dev.log tanpa error. Popup consent notifikasi yang muncul saat sesi ditutup via "Nanti Saja" (tidak mengubah pengaturan).
+- BELUM dideploy — menunggu instruksi deploy user (Task 36 juga masih antre deploy).
+
+Stage Summary:
+- Kotak Invoice Terbaru di beranda kini menampilkan invoice dalam grid 3 kolom (desktop; 2 kolom tablet; 1 kolom HP) berbentuk kartu, dgn nama customer diperbesar +1pt (10.5pt → 11.5pt). Pola Task 35 (nama di atas besar, nomor·tanggal di bawah kecil) dipertahankan; klik kartu tetap membuka detail invoice. Produksi belum dideploy.

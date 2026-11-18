@@ -836,9 +836,9 @@ export default function PembukaanPage() {
             </CardHeader>
             <CardContent className="px-2 md:px-3 pb-3">
               {loading ? (
-                <div className="space-y-2 px-2">
-                  {[1, 2, 3, 4].map((i) => (
-                    <Skeleton key={i} className="h-12 w-full" />
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 px-2">
+                  {[1, 2, 3, 4, 5, 6].map((i) => (
+                    <Skeleton key={i} className="h-[78px] w-full" />
                   ))}
                 </div>
               ) : !s?.recent?.length ? (
@@ -850,26 +850,29 @@ export default function PembukaanPage() {
                   </Button>
                 </div>
               ) : (
-                <ul className="divide-y divide-stone-100 dark:divide-zinc-800 max-h-[420px] overflow-y-auto scrollbar-thin">
+                <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 px-2 md:px-3 max-h-[420px] overflow-y-auto scrollbar-thin">
                   {s.recent.map((inv) => (
                     <li key={inv.id}>
                       <button
                         onClick={() => navigate(`/invoice?detail=${inv.id}`)}
                         aria-label={`Buka detail invoice ${inv.number}`}
-                        className="w-full flex items-center gap-3 px-2 md:px-3 py-3 rounded-lg hover:bg-stone-50 dark:hover:bg-zinc-800 transition-colors text-left min-h-[52px]"
+                        className="w-full flex flex-col gap-1.5 h-full p-3 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800/60 transition-colors text-left"
                       >
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium truncate text-stone-900 dark:text-zinc-100">{inv.customerName}</p>
-                          <p className="text-xs text-muted-foreground truncate">
-                            {inv.number} · {formatTanggalID(inv.date)}
-                          </p>
-                        </div>
-                        <div className="text-right shrink-0">
+                        <p
+                          className="text-[11.5pt] font-medium truncate text-stone-900 dark:text-zinc-100"
+                          title={inv.customerName}
+                        >
+                          {inv.customerName}
+                        </p>
+                        <p className="text-xs text-muted-foreground truncate">
+                          {inv.number} · {formatTanggalID(inv.date)}
+                        </p>
+                        <div className="mt-auto flex items-center justify-between gap-2 flex-wrap pt-1">
                           <p className="text-sm font-semibold text-stone-900 dark:text-zinc-100">{formatRupiah(inv.total)}</p>
-                        </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          {inv.type !== 'REGULER' && <TypeBadge type={inv.type} />}
-                          <StatusBadge status={inv.status} dueDate={inv.dueDate} />
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            {inv.type !== 'REGULER' && <TypeBadge type={inv.type} />}
+                            <StatusBadge status={inv.status} dueDate={inv.dueDate} />
+                          </div>
                         </div>
                       </button>
                     </li>
