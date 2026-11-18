@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getServerUser, requireAuth, canAccessRecord } from '@/lib/server-auth'
+import { getServerUser, requireAuth, canAccessRecord, getDataFilter, requireGroupMenu } from '@/lib/server-auth'
+import { emitDataChange } from '@/lib/realtime-data'
 import { sanitizeError } from '@/lib/api-error'
 
 /**
@@ -11,7 +12,6 @@ import { sanitizeError } from '@/lib/api-error'
 export async function GET(request: NextRequest) {
   try {
     const user = getServerUser(request)
-    const userId = user?.id || null
     const customerId = request.nextUrl.searchParams.get('customerId')
     if (!customerId) {
       return NextResponse.json({ error: 'customerId wajib diisi' }, { status: 400 })
@@ -22,8 +22,9 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Customer tidak ditemukan' }, { status: 404 })
     }
 
+    // Grup-aware: registrasi milik sendiri / sesama anggota grup (data perusahaan sama)
     const regs = await db.barangCustomer.findMany({
-      where: { customerId, userId },
+      where: { customerId, ...(await getDataFilter(user)) },
       include: {
         barang: {
           select: { id: true, kode: true, nama: true, modal: true, jual: true, keterangan: true },
@@ -65,6 +66,11 @@ export async function PUT(request: NextRequest) {
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'harga-customer')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
     const userId = user?.id || null
     const body = await request.json()
@@ -98,6 +104,8 @@ export async function PUT(request: NextRequest) {
       })
     }
 
+    emitDataChange(['harga-customer'], user)
+
     return NextResponse.json({ success: true })
   } catch (error: any) {
     console.error('Error upserting barang-customer:', error)
@@ -116,8 +124,12 @@ export async function DELETE(request: NextRequest) {
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'harga-customer')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
-    const userId = user?.id || null
     const customerId = request.nextUrl.searchParams.get('customerId')
     const barangId = request.nextUrl.searchParams.get('barangId')
 
@@ -125,9 +137,21 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: 'customerId dan barangId wajib diisi' }, { status: 400 })
     }
 
-    await db.barangCustomer.deleteMany({
-      where: { customerId, barangId, userId },
+    // Grup-aware: customer milik sendiri ATAU sesama anggota grup
+    const customer = await db.customer.findUnique({ where: { id: customerId } })
+    if (!customer || !(await canAccessRecord(user, customer.userId))) {
+      return NextResponse.json({ error: 'Customer tidak ditemukan' }, { status: 404 })
+    }
+
+    // Cari registrasi dalam scope data perusahaan (grup-aware), lalu hapus by id
+    const reg = await db.barangCustomer.findFirst({
+      where: { customerId, barangId, ...(await getDataFilter(user)) },
     })
+    if (reg) {
+      await db.barangCustomer.delete({ where: { id: reg.id } })
+    }
+
+    emitDataChange(['harga-customer'], user)
 
     return NextResponse.json({ success: true })
   } catch (error: any) {

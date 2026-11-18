@@ -6,6 +6,7 @@ import {
   requireAuth,
   requireGroupMenu,
 } from '@/lib/server-auth'
+import { emitDataChange } from '@/lib/realtime-data'
 import { sanitizeError } from '@/lib/api-error'
 
 export async function GET(request: NextRequest) {
@@ -78,6 +79,9 @@ export async function POST(request: NextRequest) {
       },
       include: { kategori: { select: { id: true, nama: true } } }
     })
+
+    // Broadcast realtime ke seluruh anggota grup (data perusahaan sama)
+    emitDataChange(['papers'], user)
 
     return NextResponse.json(paper, { status: 201 })
   } catch (error: any) {

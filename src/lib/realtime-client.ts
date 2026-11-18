@@ -20,7 +20,11 @@ let socket: Socket | null = null
 
 export function getRealtimeSocket(): Socket {
   if (!socket) {
-    socket = io('/?XTransformPort=3003', {
+    // Default: gateway sandbox (Caddy XTransformPort → notif-service 3003).
+    // Bila service di-host terpisah (mis. VPS utk produksi), set env
+    // NEXT_PUBLIC_REALTIME_URL ke URL socket lengkap (mis. wss://host).
+    const url = process.env.NEXT_PUBLIC_REALTIME_URL || '/?XTransformPort=3003'
+    socket = io(url, {
       transports: ['websocket', 'polling'],
       forceNew: false,
       reconnection: true,
@@ -60,5 +64,50 @@ export function subscribeRealtime(
   return () => {
     s.off('connect', joinAuth)
     s.off('notif:new', handler)
+  }
+}
+
+// ============================================================
+// DATA-CHANGE: sinkronisasi realtime data perusahaan (grup).
+// Event 'data-change' { entities: string[], actorId, at } dikirim server
+// setelah mutasi API data bisnis (src/lib/realtime-data.ts). Handler di
+// client memanggil notifyDataChange(entity) sehingga mengalir ke pipeline
+// sinkronisasi yang sudah ada: invalidasi smart-cache + refetch halaman
+// (useDataChange) + BroadcastChannel lintas-tab.
+// ============================================================
+
+export interface DataChangeEvent {
+  entities: string[]
+  actorId: string
+  at: number
+}
+
+/**
+ * subscribeDataChange — daftarkan handler untuk event 'data-change'.
+ * Room auth sama seperti notif: emit('auth', {userId, role}) tiap connect
+ * agar reconnection otomatis join ulang ke room yang benar.
+ */
+export function subscribeDataChange(
+  handler: (event: DataChangeEvent) => void,
+  auth: { userId?: string; role?: string } = {},
+): () => void {
+  const s = getRealtimeSocket()
+
+  const joinAuth = () => {
+    try {
+      s.emit('auth', { userId: auth.userId || '', role: auth.role || 'user' })
+    } catch {
+      /* ignore */
+    }
+  }
+
+  s.on('connect', joinAuth)
+  if (s.connected) joinAuth()
+
+  s.on('data-change', handler)
+
+  return () => {
+    s.off('connect', joinAuth)
+    s.off('data-change', handler)
   }
 }

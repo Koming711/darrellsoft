@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getServerUser, getDataFilter, requireAuth } from '@/lib/server-auth'
+import { getServerUser, getDataFilter, requireAuth, canAccessRecord } from '@/lib/server-auth'
 import { sanitizeError } from '@/lib/api-error'
 
 interface InvoiceItemRaw {
@@ -71,11 +71,8 @@ export async function GET(
     const { id } = await params
 
     const customer = await db.customer.findUnique({ where: { id } })
-    if (!customer) {
+    if (!customer || !(await canAccessRecord(user, customer.userId))) {
       return NextResponse.json({ error: 'Customer tidak ditemukan' }, { status: 404 })
-    }
-    if (customer.userId !== user?.id) {
-      return NextResponse.json({ error: 'Akses ditolak' }, { status: 403 })
     }
 
     const dataFilter = await getDataFilter(user)

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getServerUser, getDataFilter, requireAuth, canAccessRecord } from '@/lib/server-auth'
+import { getServerUser, getDataFilter, requireAuth, canAccessRecord, requireGroupMenu } from '@/lib/server-auth'
+import { emitDataChange } from '@/lib/realtime-data'
 import { sanitizeError } from '@/lib/api-error'
 
 /**
@@ -36,6 +37,11 @@ export async function POST(request: NextRequest) {
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'daftar-kategori')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
     const body = await request.json()
     const { nama } = body
@@ -47,9 +53,9 @@ export async function POST(request: NextRequest) {
     const trimmed = String(nama).trim()
     const userId = user?.id || null
 
-    // Cegah duplikat per user
+    // Cegah duplikat dalam scope data perusahaan (grup-aware)
     const duplicate = await db.kategori.findFirst({
-      where: { nama: trimmed, userId },
+      where: { nama: trimmed, ...(await getDataFilter(user)) },
     })
     if (duplicate) {
       return NextResponse.json(
@@ -61,6 +67,8 @@ export async function POST(request: NextRequest) {
     const created = await db.kategori.create({
       data: { nama: trimmed, userId },
     })
+
+    emitDataChange(['kategori'], user)
 
     return NextResponse.json(created, { status: 201 })
   } catch (error: any) {
@@ -85,6 +93,11 @@ export async function PUT(request: NextRequest) {
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'daftar-kategori')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
     const body = await request.json()
     const { id, nama } = body
@@ -122,6 +135,8 @@ export async function PUT(request: NextRequest) {
       data: { nama: trimmed },
     })
 
+    emitDataChange(['kategori'], user)
+
     return NextResponse.json(updated)
   } catch (error: any) {
     console.error('Error updating kategori:', error)
@@ -140,6 +155,11 @@ export async function DELETE(request: NextRequest) {
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'daftar-kategori')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
 
     const id = request.nextUrl.searchParams.get('id')
@@ -165,6 +185,9 @@ export async function DELETE(request: NextRequest) {
     }
 
     await db.kategori.delete({ where: { id } })
+
+    emitDataChange(['kategori'], user)
+
     return NextResponse.json({ ok: true })
   } catch (error: any) {
     console.error('Error deleting kategori:', error)

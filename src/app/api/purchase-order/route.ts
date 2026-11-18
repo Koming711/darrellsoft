@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getServerUser, getDataFilter, requireAuth } from '@/lib/server-auth'
+import { getServerUser, getDataFilter, requireAuth, requireGroupMenu } from '@/lib/server-auth'
+import { emitDataChange } from '@/lib/realtime-data'
 import { generateDocNumber } from '@/lib/doc-number'
 import { containsI } from '@/lib/search'
 
@@ -44,6 +45,10 @@ export async function POST(request: NextRequest) {
     const authErr = requireAuth(request)
     if (authErr) return authErr
 
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'purchase-order')
+    if (menuErr) return menuErr
+
     const body = await request.json()
     const {
       supplierName,
@@ -80,6 +85,9 @@ export async function POST(request: NextRequest) {
         userId: user!.id,
       },
     })
+
+    // PO pages notify entity 'invoice' by convention
+    emitDataChange(['invoice'], user)
 
     return NextResponse.json(purchaseOrder)
   } catch (error) {

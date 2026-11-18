@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getServerUser, getDataFilter, requireAuth , requireGroupMenu } from '@/lib/server-auth'
+import { getServerUser, getDataFilter, requireAuth , requireGroupMenu, canAccessRecord } from '@/lib/server-auth'
+import { emitDataChange } from '@/lib/realtime-data'
 import { sanitizeError } from '@/lib/api-error'
 
 // Common company suffixes that must NOT be used for code initials
@@ -96,19 +97,20 @@ export async function POST(request: NextRequest) {
     const modalNum = Number(modal) || 0
     const jualNum = Number(jual) || 0
 
-    // Fetch customer (must belong to this user) for company-based code
+    // Fetch customer (milik sendiri atau sesama anggota grup) for company-based code
     let customer: { id: string; name: string; companyName: string | null } | null = null
     if (customerId) {
       const found = await db.customer.findUnique({ where: { id: customerId } })
-      if (!found || found.userId !== userId) {
+      if (!found || !(await canAccessRecord(user, found.userId))) {
         return NextResponse.json({ error: 'Customer tidak ditemukan' }, { status: 404 })
       }
       customer = found
     }
 
-    // Collect prefixes already used by this user's barang (they belong to companies)
+    // Collect prefixes already used by this company's barang (grup-aware:
+    // prefix milik sesama anggota grup juga dianggap terpakai)
     const existingBarang = await db.barang.findMany({
-      where: { userId },
+      where: await getDataFilter(user),
       select: { kode: true },
     })
     const takenPrefixes = existingBarang
@@ -154,6 +156,8 @@ export async function POST(request: NextRequest) {
         },
       },
     })
+
+    emitDataChange(['items'], user)
 
     return NextResponse.json({ barang: created }, { status: 201 })
   } catch (error: any) {

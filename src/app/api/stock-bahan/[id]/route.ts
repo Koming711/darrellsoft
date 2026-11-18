@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getServerUser, requireAuth, canAccessRecord } from '@/lib/server-auth'
+import { getServerUser, requireAuth, canAccessRecord, requireGroupMenu } from '@/lib/server-auth'
+import { emitDataChange } from '@/lib/realtime-data'
 import { sanitizeError } from '@/lib/api-error'
 
 /**
@@ -79,6 +80,11 @@ export async function DELETE(
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'stock-bahan')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
 
     const { id } = await params
@@ -103,6 +109,9 @@ export async function DELETE(
     }
 
     await db.bahan.delete({ where: { id } })
+
+    emitDataChange(['stock-bahan'], user)
+
     return NextResponse.json({ success: true })
   } catch (error: any) {
     console.error('Error deleting bahan:', error)

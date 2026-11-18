@@ -7,6 +7,7 @@ import {
   canAccessRecord,
   getDataFilter,
 } from '@/lib/server-auth'
+import { emitDataChange } from '@/lib/realtime-data'
 
 /**
  * Check if a user has no more master data across all 4 tables.
@@ -122,6 +123,9 @@ export async function PUT(
       include: { kategori: { select: { id: true, nama: true } } }
     })
 
+    // Broadcast realtime ke seluruh anggota grup (data perusahaan sama)
+    emitDataChange(['papers'], user)
+
     return NextResponse.json(paper)
   } catch (error) {
     console.error('Error updating paper:', error)
@@ -164,6 +168,9 @@ export async function DELETE(
 
     // If user has no more master data, set master_cleared flag to prevent auto-reseed
     await checkAndSetMasterCleared(user.id)
+
+    // Broadcast realtime ke seluruh anggota grup (data perusahaan sama)
+    emitDataChange(['papers'], user)
 
     return NextResponse.json({ message: 'Paper deleted successfully' })
   } catch (error) {

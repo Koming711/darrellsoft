@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getServerUser, getDataFilter, requireAuth } from '@/lib/server-auth'
+import { getServerUser, getDataFilter, requireAuth, requireGroupMenu } from '@/lib/server-auth'
+import { emitDataChange } from '@/lib/realtime-data'
 import { hitungGabungan, buildSnapshot, parseSnapshot, type GabunganMetodeProfit } from '@/lib/gabungan-calc'
 
 // ============================================================
@@ -26,6 +27,11 @@ export async function PATCH(
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'hitung-cetakan')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
     const dataFilter = await getDataFilter(user)
     const { id } = await params
@@ -154,6 +160,8 @@ export async function PATCH(
       },
     })
 
+    emitDataChange(['riwayat-cetakan'], user)
+
     return NextResponse.json(updated)
   } catch (error) {
     console.error('Error updating gabungan cetakan:', error)
@@ -168,6 +176,11 @@ export async function DELETE(
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'hitung-cetakan')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
     const dataFilter = await getDataFilter(user)
     const { id } = await params
@@ -179,6 +192,8 @@ export async function DELETE(
 
     // Hapus HANYA dokumen gabungan — kedua riwayat sumber tetap utuh.
     await db.gabunganHitungCetakan.delete({ where: { id: doc.id } })
+
+    emitDataChange(['riwayat-cetakan'], user)
 
     return NextResponse.json({ ok: true, deletedId: doc.id })
   } catch (error) {

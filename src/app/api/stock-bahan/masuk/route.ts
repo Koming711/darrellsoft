@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getServerUser, getDataFilter, requireAuth, canAccessRecord } from '@/lib/server-auth'
+import { getServerUser, getDataFilter, requireAuth, canAccessRecord, requireGroupMenu } from '@/lib/server-auth'
+import { emitDataChange } from '@/lib/realtime-data'
 import { sanitizeError } from '@/lib/api-error'
 import { recalcBahan, nextStkNumber, todayStr } from '@/lib/stock-bahan-server'
 
@@ -62,6 +63,11 @@ export async function POST(request: NextRequest) {
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'stock-bahan')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
     const body = await request.json()
     const { bahanId, tanggal, qty, hargaBeli, suplierId, suplierNama, nomorNota, catatan } = body
@@ -99,6 +105,9 @@ export async function POST(request: NextRequest) {
     })
 
     await recalcBahan(bahan.id)
+
+    emitDataChange(['stock-bahan'], user)
+
     return NextResponse.json(created, { status: 201 })
   } catch (error: any) {
     console.error('Error creating stok masuk:', error)
@@ -113,6 +122,11 @@ export async function PUT(request: NextRequest) {
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'stock-bahan')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
     const body = await request.json()
     const { id, tanggal, qty, hargaBeli, suplierId, suplierNama, nomorNota, catatan } = body
@@ -145,6 +159,9 @@ export async function PUT(request: NextRequest) {
 
     await recalcBahan(existing.bahanId)
     const fresh = await db.bahanMasuk.findUnique({ where: { id } })
+
+    emitDataChange(['stock-bahan'], user)
+
     return NextResponse.json(fresh)
   } catch (error: any) {
     console.error('Error updating stok masuk:', error)
@@ -159,6 +176,11 @@ export async function DELETE(request: NextRequest) {
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'stock-bahan')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
 
     const id = request.nextUrl.searchParams.get('id')
@@ -171,6 +193,9 @@ export async function DELETE(request: NextRequest) {
 
     await db.bahanMasuk.delete({ where: { id } })
     await recalcBahan(existing.bahanId)
+
+    emitDataChange(['stock-bahan'], user)
+
     return NextResponse.json({ success: true })
   } catch (error: any) {
     console.error('Error deleting stok masuk:', error)

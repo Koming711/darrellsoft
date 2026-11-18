@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getServerUser, requireAuth } from '@/lib/server-auth'
+import { getServerUser, requireAuth, requireGroupMenu, canAccessRecord } from '@/lib/server-auth'
+import { emitDataChange } from '@/lib/realtime-data'
 
 export async function PUT(
   request: NextRequest,
@@ -9,6 +10,11 @@ export async function PUT(
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'hitung-ongkos-cetak')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
     const { id } = await params
     const body = await request.json()
@@ -18,8 +24,11 @@ export async function PUT(
       return NextResponse.json({ error: 'Riwayat tidak ditemukan' }, { status: 404 })
     }
 
-    if (item.userId !== user.id) {
-      return NextResponse.json({ error: 'Akses ditolak' }, { status: 403 })
+    // Grup-aware: record milik sendiri ATAU sesama anggota grup (data
+    // perusahaan sama). FIX: sebelumnya strict ownership (userId !== user.id
+    // → 403) sehingga anggota grup selalu gagal mengubah riwayat milik Owner.
+    if (!(await canAccessRecord(user, item.userId))) {
+      return NextResponse.json({ error: 'Riwayat tidak ditemukan' }, { status: 404 })
     }
 
     const updated = await db.riwayatOngkosCetak.update({
@@ -44,6 +53,8 @@ export async function PUT(
       }
     })
 
+    emitDataChange(['printing-costs'], user)
+
     return NextResponse.json(updated)
   } catch (error) {
     console.error('Error updating riwayat ongkos cetak:', error)
@@ -58,6 +69,11 @@ export async function DELETE(
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'hitung-ongkos-cetak')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
     const { id } = await params
 
@@ -66,11 +82,16 @@ export async function DELETE(
       return NextResponse.json({ error: 'Riwayat tidak ditemukan' }, { status: 404 })
     }
 
-    if (item.userId !== user.id) {
-      return NextResponse.json({ error: 'Akses ditolak' }, { status: 403 })
+    // Grup-aware: konsisten dgn PUT — riwayat milik sesama anggota grup
+    // adalah data perusahaan bersama.
+    if (!(await canAccessRecord(user, item.userId))) {
+      return NextResponse.json({ error: 'Riwayat tidak ditemukan' }, { status: 404 })
     }
 
     await db.riwayatOngkosCetak.delete({ where: { id } })
+
+    emitDataChange(['printing-costs'], user)
+
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error('Error deleting riwayat ongkos cetak:', error)

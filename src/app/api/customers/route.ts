@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getServerUser, getDataFilter, requireAuth , requireGroupMenu } from '@/lib/server-auth'
+import { emitDataChange } from '@/lib/realtime-data'
 import { sanitizeError } from '@/lib/api-error'
 import { containsI } from '@/lib/search'
 
@@ -30,7 +31,7 @@ export async function GET(request: NextRequest) {
       (async () => {
         if (!user) return [] as { dataJson: string | null }[]
         return db.documentHistory.findMany({
-          where: { userId: user.id, docType: 'invoice' },
+          where: { docType: 'invoice', ...filter },
           select: { dataJson: true },
         })
       })(),
@@ -103,6 +104,8 @@ export async function POST(request: NextRequest) {
         userId: user?.id || null
       }
     })
+
+    emitDataChange(['customers'], user)
 
     return NextResponse.json(customer, { status: 201 })
   } catch (error: unknown) {

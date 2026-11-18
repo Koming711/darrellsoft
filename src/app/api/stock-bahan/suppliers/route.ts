@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getServerUser, getDataFilter, requireAuth, canAccessRecord } from '@/lib/server-auth'
+import { getServerUser, getDataFilter, requireAuth, canAccessRecord, requireGroupMenu } from '@/lib/server-auth'
+import { emitDataChange } from '@/lib/realtime-data'
 import { sanitizeError } from '@/lib/api-error'
 
 /**
@@ -46,6 +47,11 @@ export async function POST(request: NextRequest) {
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'stock-bahan')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
     const body = await request.json()
     const { nama, kontak, whatsapp, alamat, catatan } = body
@@ -65,6 +71,9 @@ export async function POST(request: NextRequest) {
         userId: user?.id || null,
       },
     })
+
+    emitDataChange(['stock-bahan'], user)
+
     return NextResponse.json(created, { status: 201 })
   } catch (error: any) {
     console.error('Error creating stock supplier:', error)
@@ -79,6 +88,11 @@ export async function PUT(request: NextRequest) {
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'stock-bahan')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
     const body = await request.json()
     const { id, nama, kontak, whatsapp, alamat, catatan, aktif } = body
@@ -104,6 +118,9 @@ export async function PUT(request: NextRequest) {
         aktif: aktif !== undefined ? Boolean(aktif) : existing.aktif,
       },
     })
+
+    emitDataChange(['stock-bahan'], user)
+
     return NextResponse.json(updated)
   } catch (error: any) {
     console.error('Error updating stock supplier:', error)
@@ -118,6 +135,11 @@ export async function DELETE(request: NextRequest) {
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'stock-bahan')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
 
     const id = request.nextUrl.searchParams.get('id')
@@ -143,6 +165,9 @@ export async function DELETE(request: NextRequest) {
     }
 
     await db.stockSupplier.delete({ where: { id } })
+
+    emitDataChange(['stock-bahan'], user)
+
     return NextResponse.json({ success: true })
   } catch (error: any) {
     console.error('Error deleting stock supplier:', error)

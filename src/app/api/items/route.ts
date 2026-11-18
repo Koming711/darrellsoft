@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getServerUser, requireAuth } from '@/lib/server-auth'
+import { getServerUser, requireAuth, getDataFilter, canAccessRecord, requireGroupMenu } from '@/lib/server-auth'
+import { emitDataChange } from '@/lib/realtime-data'
 import { sanitizeError } from '@/lib/api-error'
 import { containsI } from '@/lib/search'
 
@@ -27,21 +28,21 @@ export async function GET(request: NextRequest) {
     const customerId = (sp.get('customerId') ?? '').trim()
     const allParam = sp.get('all') === '1'
 
-    const where: Record<string, unknown> = { userId: user.id }
+    const where: Record<string, unknown> = await getDataFilter(user)
     if (q) {
       where.OR = [{ nama: containsI(q) }, { kode: containsI(q) }]
     }
     if (activeParam !== '0' && activeParam !== 'all') where.isActive = true
     if (customerId && customerId !== 'all') {
       const customer = await db.customer.findUnique({ where: { id: customerId } })
-      if (!customer || customer.userId !== user.id) {
+      if (!customer || !(await canAccessRecord(user, customer.userId))) {
         return NextResponse.json({ error: 'Pelanggan tidak ditemukan' }, { status: 404 })
       }
       // all=1 → semua barang master tetap dikembalikan (dropdown Buat Invoice);
       // harga khusus tetap dihitung per barang terdaftar di bawah.
       if (!allParam) {
         const regs = await db.barangCustomer.findMany({
-          where: { userId: user.id, customerId },
+          where: { customerId, ...(await getDataFilter(user)) },
           select: { barangId: true },
         })
         where.id = { in: regs.map((r) => r.barangId) }
@@ -116,6 +117,11 @@ export async function POST(request: NextRequest) {
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'master-barang')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
 
     const body = await request.json().catch(() => null)
@@ -153,10 +159,11 @@ export async function POST(request: NextRequest) {
     }
 
     // Pilih customer (opsional) — barang akan didaftarkan untuk customer tsb
+    // (milik sendiri atau sesama anggota grup — data perusahaan sama)
     const customerId = typeof body.customerId === 'string' ? body.customerId.trim() : ''
     if (customerId) {
       const customer = await db.customer.findUnique({ where: { id: customerId } })
-      if (!customer || customer.userId !== user.id) {
+      if (!customer || !(await canAccessRecord(user, customer.userId))) {
         return NextResponse.json({ error: 'Pelanggan tidak ditemukan' }, { status: 404 })
       }
     }
@@ -173,6 +180,8 @@ export async function POST(request: NextRequest) {
         create: { barangId: item.id, customerId, price: standardPrice, userId: user.id },
       })
     }
+
+    emitDataChange(['items'], user)
 
     return NextResponse.json({
       item: {

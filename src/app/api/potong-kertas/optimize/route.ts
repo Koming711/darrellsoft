@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getServerUser, getDataFilter, requireAuth } from '@/lib/server-auth'
+import { getServerUser, getDataFilter, requireAuth, requireGroupMenu } from '@/lib/server-auth'
 import { rankPaperCandidates, type RankCandidateInput } from '@/lib/cutting-optimizer'
 
 export const runtime = 'nodejs'
@@ -20,6 +20,12 @@ export async function POST(request: NextRequest) {
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    // (kalkulasi read-only — tidak ada perubahan data, tanpa emit realtime)
+    const menuErr = await requireGroupMenu(request, 'potong-kertas')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
     const dataFilter = await getDataFilter(user)
     const body = await request.json().catch(() => null)

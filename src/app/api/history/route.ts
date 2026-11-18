@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getServerUser, getDataFilter, requireAuth , requireGroupMenu } from '@/lib/server-auth';
+import { emitDataChange } from '@/lib/realtime-data';
 import { generateDocumentHistoryNumber, previewDocumentHistoryNumber } from '@/lib/doc-number';
 
 // Prefix mapping for doc types
@@ -19,12 +20,21 @@ export async function POST(req: NextRequest) {
     const authErr = requireAuth(req);
     if (authErr) return authErr;
 
-    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
-    const menuErr = await requireGroupMenu(req, 'invoice')
-    if (menuErr) return menuErr
-
     const body = await req.json();
     const { docType, tanggal, pihakKedua, total, dataJson } = body;
+
+    // RBAC grup: menu mengikuti docType dokumen yang disimpan
+    // ('invoice'/'invoice-pelunasan'→invoice, 'purchase-order'→purchase-order,
+    //  'surat-jalan'→surat-jalan, selain itu → invoice)
+    const MENU_BY_DOC_TYPE: Record<string, string> = {
+      'invoice': 'invoice',
+      'invoice-pelunasan': 'invoice',
+      'purchase-order': 'purchase-order',
+      'surat-jalan': 'surat-jalan',
+    };
+    const menuId = MENU_BY_DOC_TYPE[docType] || 'invoice';
+    const menuErr = await requireGroupMenu(req, menuId);
+    if (menuErr) return menuErr;
 
     if (!docType || !dataJson) {
       return NextResponse.json({ error: 'docType, dataJson wajib diisi' }, { status: 400 });
@@ -93,6 +103,8 @@ export async function POST(req: NextRequest) {
         userId: user!.id,
       },
     });
+
+    emitDataChange(['invoice'], user);
 
     return NextResponse.json({ success: true, id: history.id, nomor });
   } catch (error) {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getServerUser, getDataFilter, requireAuth , requireGroupMenu } from '@/lib/server-auth'
+import { emitDataChange } from '@/lib/realtime-data'
 import { generatePotongKertasNumber, previewPotongKertasNumber } from '@/lib/doc-number'
 import { validatePhotoDataUrl } from '@/lib/image-compress'
 
@@ -85,6 +86,8 @@ export async function POST(request: NextRequest) {
         userId: user?.id || null,
       }
     })
+
+    emitDataChange(['riwayat-potong-kertas'], user)
 
     return NextResponse.json(riwayat, { status: 201 })
   } catch (error) {

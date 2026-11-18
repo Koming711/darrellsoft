@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getServerUser, requireAuth, canAccessRecord } from '@/lib/server-auth'
+import { getServerUser, requireAuth, requireGroupMenu, canAccessRecord, getDataFilter } from '@/lib/server-auth'
+import { emitDataChange } from '@/lib/realtime-data'
 import { sanitizeError } from '@/lib/api-error'
 import { nextNomorMutasi, todayJakarta } from '@/lib/stock-bahan-server'
 
@@ -37,6 +38,11 @@ export async function POST(request: NextRequest) {
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'purchase-order')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
 
     const body = await request.json()
@@ -91,9 +97,12 @@ export async function POST(request: NextRequest) {
     const tanggalTerimaStr = todayJakarta()
 
     // ===== Persiapan di luar transaksi (read-only + generate nomor) =====
-    // Muat bahan milik user sekali — pencocokan nama dilakukan di JS agar
+    // Muat bahan milik grup/user sekali (getDataFilter = grup-aware, bahan
+    // adalah data perusahaan bersama) — pencocokan nama dilakukan di JS agar
     // portabel antara SQLite (lokal) & Postgres (produksi).
-    const existingBahans = await db.bahan.findMany({ where: { userId } })
+    const existingBahans = await db.bahan.findMany({
+      where: { ...(await getDataFilter(user)) },
+    })
     const byName = new Map<string, (typeof existingBahans)[number]>()
     for (const b of existingBahans) byName.set(b.nama.trim().toLowerCase(), b)
 
@@ -201,6 +210,9 @@ export async function POST(request: NextRequest) {
         data: { dataJson: updatedDataJson },
       })
     }, { timeout: 20_000 })
+
+    // PO pages notify entity 'invoice' by convention; stok bahan ikut berubah
+    emitDataChange(['invoice', 'stock-bahan'], user)
 
     return NextResponse.json({
       success: true,

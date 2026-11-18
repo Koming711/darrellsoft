@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { getServerUser, requireAuth, getDataFilter } from '@/lib/server-auth'
 
 export async function POST(req: NextRequest) {
   try {
+    const authErr = requireAuth(req)
+    if (authErr) return authErr
+    const user = getServerUser(req)!
     const body = await req.json()
-    const { docType, nomor, tanggal, pihakKedua, total, dataJson, userId } = body
+    const { docType, nomor, tanggal, pihakKedua, total, dataJson } = body
 
     if (!docType || !nomor || !dataJson) {
       return NextResponse.json({ error: 'docType, nomor, and dataJson are required' }, { status: 400 })
@@ -18,7 +22,7 @@ export async function POST(req: NextRequest) {
         pihakKedua: pihakKedua || '',
         total: total || '',
         dataJson,
-        userId: userId || null,
+        userId: user.id,
       },
     })
 
@@ -31,10 +35,16 @@ export async function POST(req: NextRequest) {
 
 export async function GET(req: NextRequest) {
   try {
+    const authErr = requireAuth(req)
+    if (authErr) return authErr
+    const user = getServerUser(req)!
     const { searchParams } = new URL(req.url)
     const docType = searchParams.get('docType')
 
-    const where: Record<string, string> = {}
+    const where: Record<string, unknown> = {
+      // Scope data perusahaan: dokumen milik sendiri / sesama anggota grup
+      ...(await getDataFilter(user)),
+    }
     if (docType) where.docType = docType
 
     const docs = await db.documentHistory.findMany({

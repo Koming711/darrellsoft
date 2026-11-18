@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getServerUser, requireAuth } from '@/lib/server-auth'
+import { getServerUser, requireAuth, requireGroupMenu, canAccessRecord } from '@/lib/server-auth'
+import { emitDataChange } from '@/lib/realtime-data'
 import { sanitizeError } from '@/lib/api-error'
 
 type Params = { params: Promise<{ id: string }> }
@@ -28,6 +29,11 @@ export async function PUT(request: NextRequest, { params }: Params) {
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'biaya')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
     const { id } = await params
 
@@ -35,8 +41,11 @@ export async function PUT(request: NextRequest, { params }: Params) {
     if (!existing) {
       return NextResponse.json({ error: 'Biaya tidak ditemukan' }, { status: 404 })
     }
-    if (existing.userId !== user?.id) {
-      return NextResponse.json({ error: 'Akses ditolak' }, { status: 403 })
+    // Grup-aware: record milik sendiri ATAU sesama anggota grup (data
+    // perusahaan sama). FIX: sebelumnya strict ownership (userId !== user.id
+    // → 403) sehingga anggota grup selalu gagal mengubah biaya milik Owner.
+    if (!(await canAccessRecord(user, existing.userId))) {
+      return NextResponse.json({ error: 'Biaya tidak ditemukan' }, { status: 404 })
     }
 
     const body = await request.json()
@@ -82,6 +91,9 @@ export async function PUT(request: NextRequest, { params }: Params) {
     }
 
     const updated = await db.expense.update({ where: { id }, data })
+
+    emitDataChange(['biaya'], user)
+
     return NextResponse.json({ expense: mapExpense(updated) })
   } catch (error) {
     console.error('Error updating expense:', error)
@@ -97,6 +109,11 @@ export async function DELETE(request: NextRequest, { params }: Params) {
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'biaya')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
     const { id } = await params
 
@@ -104,11 +121,15 @@ export async function DELETE(request: NextRequest, { params }: Params) {
     if (!existing) {
       return NextResponse.json({ error: 'Biaya tidak ditemukan' }, { status: 404 })
     }
-    if (existing.userId !== user?.id) {
-      return NextResponse.json({ error: 'Akses ditolak' }, { status: 403 })
+    // Grup-aware: konsisten dgn PUT — biaya milik sesama anggota grup
+    // adalah data perusahaan bersama.
+    if (!(await canAccessRecord(user, existing.userId))) {
+      return NextResponse.json({ error: 'Biaya tidak ditemukan' }, { status: 404 })
     }
 
     await db.expense.delete({ where: { id } })
+
+    emitDataChange(['biaya'], user)
 
     return NextResponse.json({ ok: true })
   } catch (error) {

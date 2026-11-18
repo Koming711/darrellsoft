@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getServerUser, getDataFilter, requireAuth } from '@/lib/server-auth'
+import { getServerUser, getDataFilter, requireAuth, requireGroupMenu } from '@/lib/server-auth'
+import { emitDataChange } from '@/lib/realtime-data'
 import { generateGabunganCetakanNumber, previewGabunganCetakanNumber } from '@/lib/doc-number'
 import { hitungGabungan, buildSnapshot, type GabunganMetodeProfit } from '@/lib/gabungan-calc'
 
@@ -81,6 +82,11 @@ export async function POST(request: NextRequest) {
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'hitung-cetakan')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
     const dataFilter = await getDataFilter(user)
     const body = await request.json()
@@ -130,6 +136,8 @@ export async function POST(request: NextRequest) {
         userId: user.id,
       },
     })
+
+    emitDataChange(['riwayat-cetakan'], user)
 
     return NextResponse.json(doc, { status: 201 })
   } catch (error) {

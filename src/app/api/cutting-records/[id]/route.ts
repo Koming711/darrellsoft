@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getServerUser, requireAuth } from '@/lib/server-auth'
+import { getServerUser, requireAuth, requireGroupMenu, canAccessRecord } from '@/lib/server-auth'
+import { emitDataChange } from '@/lib/realtime-data'
 import { sanitizeError } from '@/lib/api-error'
 
 // GET /api/cutting-records/[id] — detail
@@ -18,8 +19,10 @@ export async function GET(
     if (!record) {
       return NextResponse.json({ error: 'Riwayat potong tidak ditemukan' }, { status: 404 })
     }
-    if (record.userId !== user?.id) {
-      return NextResponse.json({ error: 'Akses ditolak' }, { status: 403 })
+    // Grup-aware: record milik sendiri ATAU sesama anggota grup (data
+    // perusahaan sama) — konsisten dgn GET list yang memakai getDataFilter.
+    if (!(await canAccessRecord(user, record.userId))) {
+      return NextResponse.json({ error: 'Riwayat potong tidak ditemukan' }, { status: 404 })
     }
 
     return NextResponse.json(record)
@@ -40,6 +43,11 @@ export async function PUT(
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'potong-kertas')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
     const { id } = await params
     const body = await request.json()
@@ -54,8 +62,10 @@ export async function PUT(
     if (!existing) {
       return NextResponse.json({ error: 'Riwayat potong tidak ditemukan' }, { status: 404 })
     }
-    if (existing.userId !== user?.id) {
-      return NextResponse.json({ error: 'Akses ditolak' }, { status: 403 })
+    // Grup-aware: konsisten dgn GET — riwayat milik sesama anggota grup
+    // adalah data perusahaan bersama.
+    if (!(await canAccessRecord(user, existing.userId))) {
+      return NextResponse.json({ error: 'Riwayat potong tidak ditemukan' }, { status: 404 })
     }
 
     // Validasi
@@ -89,6 +99,8 @@ export async function PUT(
       },
     })
 
+    emitDataChange(['riwayat-potong-kertas'], user)
+
     return NextResponse.json(record)
   } catch (error: unknown) {
     console.error('Error updating cutting record:', error)
@@ -107,6 +119,11 @@ export async function DELETE(
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'potong-kertas')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
     const { id } = await params
 
@@ -114,11 +131,16 @@ export async function DELETE(
     if (!existing) {
       return NextResponse.json({ error: 'Riwayat potong tidak ditemukan' }, { status: 404 })
     }
-    if (existing.userId !== user?.id) {
-      return NextResponse.json({ error: 'Akses ditolak' }, { status: 403 })
+    // Grup-aware: konsisten dgn GET/PUT — riwayat milik sesama anggota grup
+    // adalah data perusahaan bersama.
+    if (!(await canAccessRecord(user, existing.userId))) {
+      return NextResponse.json({ error: 'Riwayat potong tidak ditemukan' }, { status: 404 })
     }
 
     await db.cuttingRecord.delete({ where: { id } })
+
+    emitDataChange(['riwayat-potong-kertas'], user)
+
     return NextResponse.json({ success: true })
   } catch (error: unknown) {
     console.error('Error deleting cutting record:', error)

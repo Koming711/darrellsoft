@@ -7,7 +7,7 @@
 // — pola sama dengan pengaturan per-user lainnya.
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getServerUser, requireAuth } from '@/lib/server-auth'
+import { getServerUser, requireAuth, requireGroupMenu } from '@/lib/server-auth'
 import { sanitizeError } from '@/lib/api-error'
 
 export const dynamic = 'force-dynamic'
@@ -58,6 +58,10 @@ export async function POST(request: NextRequest) {
   if (authErr) return authErr
   const user = getServerUser(request)
   if (!user) return NextResponse.json({ error: 'Anda harus login terlebih dahulu' }, { status: 401 })
+
+  // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+  const menuErr = await requireGroupMenu(request, 'biaya')
+  if (menuErr) return menuErr
 
   try {
     const body = await request.json().catch(() => ({}))

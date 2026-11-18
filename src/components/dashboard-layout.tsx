@@ -5,6 +5,7 @@ import { Sidebar } from './sidebar-desktop'
 import { MobileHeader, MobileBottomNav } from './sidebar'
 import { CompanyDataPopup } from './company-data-popup'
 import { NotificationPopupHost } from './notification-popup-host'
+import { RealtimeDataSync } from './realtime-data-sync'
 import { EnableNotificationPrompt } from './enable-notification-prompt'
 import { SubscriptionGate } from './subscription-gate'
 import { SubscriptionWaitingPopup } from './subscription-waiting-popup'
@@ -831,6 +832,10 @@ export function DashboardLayout({ children, title, subtitle }: DashboardLayoutPr
 
       {/* ===== NOTIFIKASI OTOMATIS: popup in-app + suara (semua role) ===== */}
       <NotificationPopupHost />
+
+      {/* ===== REALTIME DATA-SYNC: WebSocket 'data-change' → refetch halaman
+           anggota grup tanpa polling database (hemat kuota Supabase) ===== */}
+      <RealtimeDataSync />
 
       {/* ===== PROMPT IZIN NOTIFIKASI PERTAMA KALI (install/login pertama) ===== */}
       {user && <EnableNotificationPrompt />}

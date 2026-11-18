@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getServerUser, getDataFilter, requireAuth, canAccessRecord } from '@/lib/server-auth'
+import { getServerUser, getDataFilter, requireAuth, canAccessRecord, requireGroupMenu } from '@/lib/server-auth'
+import { emitDataChange } from '@/lib/realtime-data'
 import { sanitizeError } from '@/lib/api-error'
 import { nextNomorMutasi, todayJakarta, isIzinkanMinus } from '@/lib/stock-bahan-server'
 
@@ -63,6 +64,11 @@ export async function POST(request: NextRequest) {
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'stock-bahan')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
     const userId = user?.id || null
     const body = await request.json()
@@ -122,6 +128,8 @@ export async function POST(request: NextRequest) {
         db.bahan.findUnique({ where: { id: bahanId } }),
       ])
 
+      emitDataChange(['stock-bahan'], user)
+
       return NextResponse.json(
         { ...updatedBahan, nomorTransaksi: nomor },
         { status: 201 }
@@ -163,6 +171,8 @@ export async function POST(request: NextRequest) {
         db.bahan.update({ where: { id: bahanId }, data: { stok: stokBaru } }),
       ])
 
+      emitDataChange(['stock-bahan'], user)
+
       return NextResponse.json(mutasi, { status: 201 })
     }
 
@@ -198,6 +208,8 @@ export async function POST(request: NextRequest) {
       db.bahan.update({ where: { id: bahanId }, data: { stok: stokFisik } }),
     ])
 
+    emitDataChange(['stock-bahan'], user)
+
     return NextResponse.json(mutasi, { status: 201 })
   } catch (error: any) {
     console.error('Error creating mutasi bahan:', error)
@@ -224,6 +236,11 @@ export async function PUT(request: NextRequest) {
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'stock-bahan')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
     const body = await request.json()
     const { id } = body
@@ -344,6 +361,8 @@ export async function PUT(request: NextRequest) {
         })
       }
     }
+
+    emitDataChange(['stock-bahan'], user)
 
     return NextResponse.json({ ok: true, bahan: updatedBahan })
   } catch (error: any) {

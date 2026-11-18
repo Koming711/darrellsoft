@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getServerUser, requireAuth } from '@/lib/server-auth'
+import { getServerUser, requireAuth, getDataFilter, canAccessRecord, requireGroupMenu } from '@/lib/server-auth'
+import { emitDataChange } from '@/lib/realtime-data'
 import { sanitizeError, isSchemaMissingError } from '@/lib/api-error'
 import { ensurePgSchema } from '@/lib/auto-seed'
 
@@ -37,9 +38,12 @@ function toFlat(reg: {
   }
 }
 
-async function loadFlat(customerId?: string | null) {
+async function loadFlat(
+  customerId: string | null | undefined,
+  dataFilter: Record<string, unknown>
+) {
   const regs = await db.barangCustomer.findMany({
-    where: customerId ? { customerId } : {},
+    where: customerId ? { customerId, ...dataFilter } : dataFilter,
     include: { barang: { select: { nama: true, satuan: true } } },
     orderBy: { createdAt: 'desc' },
   })
@@ -64,20 +68,19 @@ export async function GET(request: NextRequest) {
     if (authErr) return authErr
     const user = getServerUser(request)!
     const customerId = request.nextUrl.searchParams.get('customerId')
+    // Scope data perusahaan: BarangCustomer milik sendiri / sesama anggota grup
+    const dataFilter = await getDataFilter(user)
 
     if (customerId) {
-      // Pastikan customer benar-benar milik user (strict per-user isolation)
+      // Grup-aware: customer milik sendiri ATAU sesama anggota grup
       const customer = await db.customer.findUnique({ where: { id: customerId } })
-      if (!customer) {
+      if (!customer || !(await canAccessRecord(user, customer.userId))) {
         return NextResponse.json({ error: 'Customer tidak ditemukan' }, { status: 404 })
-      }
-      if (customer.userId !== user.id) {
-        return NextResponse.json({ error: 'Akses ditolak' }, { status: 403 })
       }
     }
 
     try {
-      const items = await loadFlat(customerId)
+      const items = await loadFlat(customerId, dataFilter)
       return NextResponse.json(items, {
         headers: { 'Cache-Control': 'no-store, max-age=0' }
       })
@@ -87,7 +90,7 @@ export async function GET(request: NextRequest) {
       if (!isSchemaMissingError(error)) throw error
       console.warn('GET /api/customer-items: schema lama terdeteksi, jalankan migrasi & retry')
       await ensurePgSchema()
-      const items = await loadFlat(customerId)
+      const items = await loadFlat(customerId, dataFilter)
       return NextResponse.json(items, {
         headers: { 'Cache-Control': 'no-store, max-age=0' }
       })
@@ -111,6 +114,11 @@ export async function POST(request: NextRequest) {
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'harga-customer')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
     const body = await request.json()
     const { customerId, name, satuan, harga } = body
@@ -123,11 +131,8 @@ export async function POST(request: NextRequest) {
     }
 
     const customer = await db.customer.findUnique({ where: { id: customerId } })
-    if (!customer) {
+    if (!customer || !(await canAccessRecord(user, customer.userId))) {
       return NextResponse.json({ error: 'Customer tidak ditemukan' }, { status: 404 })
-    }
-    if (customer.userId !== user.id) {
-      return NextResponse.json({ error: 'Akses ditolak' }, { status: 403 })
     }
 
     const nama = String(name).trim()
@@ -154,6 +159,8 @@ export async function POST(request: NextRequest) {
       update: { price: hargaNum },
       create: { barangId: barang.id, customerId, price: hargaNum, userId: user.id },
     })
+
+    emitDataChange(['harga-customer', 'customers'], user)
 
     return NextResponse.json(
       toFlat({ ...reg, barang: { nama: barang.nama, satuan: barang.satuan } }),

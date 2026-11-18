@@ -18,6 +18,13 @@
 //   - userId ada    → dikirim ke room user:<id> (targeted)
 //   - userId kosong → dikirim ke room admins (broadcast admin)
 //
+// Broadcast event 'data-change' (sinkronisasi realtime data perusahaan):
+//   POST /emit { kind:'data-change', entities:[...], userIds:[...], actorId }
+//   → event 'data-change' { entities, actorId, at } ke room user:<id>
+//     untuk setiap userId. Dipanggil API Next.js setelah mutasi data bisnis
+//     (lihat src/lib/realtime-data.ts) — client meng-respawn refetch tanpa
+//     polling database (hemat kuota Supabase).
+//
 // Endpoint internal (dipakai server Next.js, BUKAN browser):
 //   POST http://127.0.0.1:3004/emit   header x-notif-secret
 //   GET  http://127.0.0.1:3004/health
@@ -47,12 +54,16 @@ const io = new Server(httpServer, {
 })
 
 io.on('connection', (socket) => {
+  console.log(`[conn] ${socket.id} (${io.engine.clientsCount} clients)`)
   socket.on('auth', (data: { userId?: string; role?: string } = {}) => {
     try {
       const role = String(data?.role || 'user')
       if (role === 'admin' || role === 'superadmin') socket.join('admins')
       const userId = data?.userId ? String(data.userId).slice(0, 64) : ''
-      if (userId) socket.join(`user:${userId}`)
+      if (userId) {
+        socket.join(`user:${userId}`)
+        console.log(`[auth] ${socket.id} → user:${userId} (role=${role})`)
+      }
     } catch (err) {
       console.error('auth error:', err)
     }
@@ -94,6 +105,36 @@ const internalServer = createServer((req, res) => {
       if (oversized) return
       try {
         const data = JSON.parse(body || '{}')
+
+        // ---- data-change: sinkronisasi realtime data perusahaan ----
+        if (data.kind === 'data-change') {
+          const entities = Array.isArray(data.entities)
+            ? data.entities.map((e: unknown) => String(e).slice(0, 40)).slice(0, 10)
+            : []
+          const userIds = Array.isArray(data.userIds)
+            ? data.userIds.map((u: unknown) => String(u).slice(0, 64)).slice(0, 64)
+            : []
+          if (entities.length === 0 || userIds.length === 0) {
+            res.writeHead(400, { 'Content-Type': 'application/json' })
+            res.end(JSON.stringify({ error: 'entities & userIds wajib' }))
+            return
+          }
+          const payload = {
+            entities,
+            actorId: data.actorId ? String(data.actorId).slice(0, 64) : '',
+            at: Date.now(),
+          }
+          let delivered = 0
+          for (const uid of userIds) {
+            io.to(`user:${uid}`).emit('data-change', payload)
+            delivered++
+          }
+          res.writeHead(200, { 'Content-Type': 'application/json' })
+          res.end(JSON.stringify({ ok: true, delivered }))
+          return
+        }
+
+        // ---- notif:new (jalur lama, tidak berubah) ----
         const title = String(data.title || '').slice(0, 120)
         if (!title) {
           res.writeHead(400, { 'Content-Type': 'application/json' })

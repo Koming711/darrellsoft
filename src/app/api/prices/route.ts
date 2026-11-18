@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getServerUser, requireAuth } from '@/lib/server-auth'
+import { getServerUser, requireAuth, getDataFilter, canAccessRecord, requireGroupMenu } from '@/lib/server-auth'
+import { emitDataChange } from '@/lib/realtime-data'
 import { sanitizeError } from '@/lib/api-error'
 
 /**
@@ -22,13 +23,13 @@ export async function GET(request: NextRequest) {
     }
 
     const customer = await db.customer.findUnique({ where: { id: customerId } })
-    if (!customer || customer.userId !== user.id) {
+    if (!customer || !(await canAccessRecord(user, customer.userId))) {
       return NextResponse.json({ error: 'Pelanggan tidak ditemukan' }, { status: 404 })
     }
 
     const [items, customPrices] = await Promise.all([
-      db.barang.findMany({ where: { userId: user.id, isActive: true }, orderBy: { nama: 'asc' } }),
-      db.barangCustomer.findMany({ where: { userId: user.id, customerId } }),
+      db.barang.findMany({ where: { ...(await getDataFilter(user)), isActive: true }, orderBy: { nama: 'asc' } }),
+      db.barangCustomer.findMany({ where: { customerId, ...(await getDataFilter(user)) } }),
     ])
     const customMap = new Map(customPrices.map((cp) => [cp.barangId, cp.price]))
 
@@ -63,6 +64,11 @@ export async function PUT(request: NextRequest) {
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'harga-customer')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
 
     const body = await request.json().catch(() => null)
@@ -76,7 +82,7 @@ export async function PUT(request: NextRequest) {
     }
 
     const customer = await db.customer.findUnique({ where: { id: customerId } })
-    if (!customer || customer.userId !== user.id) {
+    if (!customer || !(await canAccessRecord(user, customer.userId))) {
       return NextResponse.json({ error: 'Pelanggan tidak ditemukan' }, { status: 404 })
     }
 
@@ -118,7 +124,7 @@ export async function PUT(request: NextRequest) {
 
     const itemIds = [...new Set(entries.map((e) => e.itemId))]
     const foundItems = await db.barang.findMany({
-      where: { id: { in: itemIds }, userId: user.id },
+      where: { id: { in: itemIds }, ...(await getDataFilter(user)) },
       select: { id: true },
     })
     if (foundItems.length !== itemIds.length) {
@@ -130,11 +136,11 @@ export async function PUT(request: NextRequest) {
       if (e.price === null) {
         // null = hapus custom (kembali ke harga standar)
         await db.barangCustomer.deleteMany({
-          where: { userId: user.id, customerId, barangId: e.itemId },
+          where: { customerId, barangId: e.itemId, ...(await getDataFilter(user)) },
         })
       } else {
         const existing = await db.barangCustomer.findFirst({
-          where: { userId: user.id, customerId, barangId: e.itemId },
+          where: { customerId, barangId: e.itemId, ...(await getDataFilter(user)) },
         })
         if (existing) {
           await db.barangCustomer.update({ where: { id: existing.id }, data: { price: e.price } })
@@ -146,6 +152,8 @@ export async function PUT(request: NextRequest) {
       }
       saved += 1
     }
+
+    emitDataChange(['harga-customer'], user)
 
     return NextResponse.json({ saved })
   } catch (error: unknown) {

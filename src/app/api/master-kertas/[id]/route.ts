@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getServerUser, requireAuth } from '@/lib/server-auth'
+import { getServerUser, requireAuth, requireGroupMenu, canAccessRecord } from '@/lib/server-auth'
+import { emitDataChange } from '@/lib/realtime-data'
 import { sanitizeError } from '@/lib/api-error'
 
 // GET /api/master-kertas/[id] — detail
@@ -18,8 +19,10 @@ export async function GET(
     if (!paper) {
       return NextResponse.json({ error: 'Data kertas tidak ditemukan' }, { status: 404 })
     }
-    if (paper.userId !== user?.id) {
-      return NextResponse.json({ error: 'Akses ditolak' }, { status: 403 })
+    // Grup-aware: record milik sendiri ATAU sesama anggota grup (data
+    // perusahaan sama) — konsisten dgn GET list yang memakai getDataFilter.
+    if (!(await canAccessRecord(user, paper.userId))) {
+      return NextResponse.json({ error: 'Data kertas tidak ditemukan' }, { status: 404 })
     }
 
     return NextResponse.json(paper)
@@ -40,6 +43,11 @@ export async function PUT(
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'master-harga-kertas')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
     const { id } = await params
     const body = await request.json()
@@ -49,8 +57,11 @@ export async function PUT(
     if (!existing) {
       return NextResponse.json({ error: 'Data kertas tidak ditemukan' }, { status: 404 })
     }
-    if (existing.userId !== user?.id) {
-      return NextResponse.json({ error: 'Akses ditolak' }, { status: 403 })
+
+    // Grup-aware: anggota grup (owner/admin/staf) berbagi data perusahaan —
+    // boleh memperbarui bahan milik sesama anggota grup.
+    if (!(await canAccessRecord(user, existing.userId))) {
+      return NextResponse.json({ error: 'Data kertas tidak ditemukan' }, { status: 404 })
     }
 
     // Validasi sederhana
@@ -76,6 +87,8 @@ export async function PUT(
       },
     })
 
+    emitDataChange(['master-kertas'], user)
+
     return NextResponse.json(paper)
   } catch (error: unknown) {
     console.error('Error updating master kertas:', error)
@@ -94,6 +107,11 @@ export async function DELETE(
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'master-harga-kertas')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
     const { id } = await params
 
@@ -101,11 +119,17 @@ export async function DELETE(
     if (!existing) {
       return NextResponse.json({ error: 'Data kertas tidak ditemukan' }, { status: 404 })
     }
-    if (existing.userId !== user?.id) {
-      return NextResponse.json({ error: 'Akses ditolak' }, { status: 403 })
+
+    // Grup-aware: konsisten dgn PUT — bahan milik sesama anggota grup
+    // adalah data perusahaan bersama.
+    if (!(await canAccessRecord(user, existing.userId))) {
+      return NextResponse.json({ error: 'Data kertas tidak ditemukan' }, { status: 404 })
     }
 
     await db.masterKertas.delete({ where: { id } })
+
+    emitDataChange(['master-kertas'], user)
+
     return NextResponse.json({ success: true })
   } catch (error: unknown) {
     console.error('Error deleting master kertas:', error)

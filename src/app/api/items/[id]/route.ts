@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getServerUser, requireAuth } from '@/lib/server-auth'
+import { getServerUser, requireAuth, canAccessRecord, requireGroupMenu } from '@/lib/server-auth'
+import { emitDataChange } from '@/lib/realtime-data'
 import { sanitizeError, isSchemaMissingError } from '@/lib/api-error'
 import { ensurePgSchema } from '@/lib/auto-seed'
 
@@ -35,11 +36,17 @@ export async function PUT(
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'master-barang')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
     const { id } = await params
 
     const existing = await db.barang.findUnique({ where: { id } })
-    if (!existing || existing.userId !== user.id) {
+    // Grup-aware: item milik sendiri ATAU sesama anggota grup (data perusahaan sama)
+    if (!existing || !(await canAccessRecord(user, existing.userId))) {
       return NextResponse.json({ error: 'Item tidak ditemukan' }, { status: 404 })
     }
 
@@ -120,7 +127,7 @@ export async function PUT(
       const customerId = typeof body.customerId === 'string' ? body.customerId.trim() : ''
       if (customerId && customerId !== 'none' && customerId !== 'keep') {
         const customer = await db.customer.findUnique({ where: { id: customerId } })
-        if (!customer || customer.userId !== user.id) {
+        if (!customer || !(await canAccessRecord(user, customer.userId))) {
           return NextResponse.json({ error: 'Pelanggan tidak ditemukan' }, { status: 404 })
         }
         await db.barangCustomer.upsert({
@@ -140,6 +147,8 @@ export async function PUT(
         },
       },
     })
+
+    emitDataChange(['items'], user)
 
     return NextResponse.json({
       item: {
@@ -178,6 +187,11 @@ export async function DELETE(
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'master-barang')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
     const { id } = await params
 
@@ -185,7 +199,8 @@ export async function DELETE(
     // (Pola sama dgn GET /api/harga-customer — cegah "Gagal menghapus barang".)
     const attempt = async (): Promise<'ok' | 'notfound'> => {
       const existing = await db.barang.findUnique({ where: { id } })
-      if (!existing || existing.userId !== user.id) return 'notfound'
+      // Grup-aware: item milik sendiri ATAU sesama anggota grup (data perusahaan sama)
+      if (!existing || !(await canAccessRecord(user, existing.userId))) return 'notfound'
       await db.barang.delete({ where: { id } })
       return 'ok'
     }
@@ -203,6 +218,9 @@ export async function DELETE(
     if (result === 'notfound') {
       return NextResponse.json({ error: 'Item tidak ditemukan' }, { status: 404 })
     }
+
+    emitDataChange(['items'], user)
+
     return NextResponse.json({ ok: true })
   } catch (error: unknown) {
     console.error('Error deleting item:', error)

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getServerUser, requireAuth, canAccessRecord } from '@/lib/server-auth'
+import { getServerUser, requireAuth, requireGroupMenu, canAccessRecord } from '@/lib/server-auth'
+import { emitDataChange } from '@/lib/realtime-data'
 
 // GET single surat jalan
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -32,6 +33,11 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'surat-jalan')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
 
     const { id } = await params
@@ -53,6 +59,9 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       where: { id },
       data: body,
     })
+
+    emitDataChange(['surat-jalan'], user)
+
     return NextResponse.json(suratJalan)
   } catch (error) {
     console.error('PUT /api/surat-jalan/[id] error:', error)
@@ -65,6 +74,11 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'surat-jalan')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
 
     const { id } = await params
@@ -79,6 +93,9 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     }
 
     await db.suratJalan.delete({ where: { id } })
+
+    emitDataChange(['surat-jalan'], user)
+
     return NextResponse.json({ message: 'Surat Jalan deleted' })
   } catch (error) {
     console.error('DELETE /api/surat-jalan/[id] error:', error)

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getServerUser, requireAuth } from '@/lib/server-auth'
+import { getServerUser, requireAuth, requireGroupMenu, canAccessRecord } from '@/lib/server-auth'
+import { emitDataChange } from '@/lib/realtime-data'
 import { validatePhotoDataUrl } from '@/lib/image-compress'
 
 export async function PUT(
@@ -10,6 +11,11 @@ export async function PUT(
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'hitung-cetakan')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
     const { id } = await params
     const body = await request.json()
@@ -19,8 +25,11 @@ export async function PUT(
       return NextResponse.json({ error: 'Riwayat tidak ditemukan' }, { status: 404 })
     }
 
-    if (item.userId !== user.id) {
-      return NextResponse.json({ error: 'Akses ditolak' }, { status: 403 })
+    // Grup-aware: record milik sendiri ATAU sesama anggota grup (data
+    // perusahaan sama). FIX: sebelumnya strict ownership (userId !== user.id
+    // → 403) sehingga anggota grup selalu gagal mengubah riwayat milik Owner.
+    if (!(await canAccessRecord(user, item.userId))) {
+      return NextResponse.json({ error: 'Riwayat tidak ditemukan' }, { status: 404 })
     }
 
     const updated = await db.riwayatCetakan.update({
@@ -77,6 +86,8 @@ export async function PUT(
       }
     })
 
+    emitDataChange(['riwayat-cetakan'], user)
+
     return NextResponse.json(updated)
   } catch (error) {
     console.error('Error updating riwayat cetakan:', error)
@@ -91,6 +102,11 @@ export async function DELETE(
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'hitung-cetakan')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
     const { id } = await params
 
@@ -100,11 +116,11 @@ export async function DELETE(
       return NextResponse.json({ error: 'Riwayat tidak ditemukan' }, { status: 404 })
     }
 
-    // Strict ownership: only the owner can delete their own records.
+    // Grup-aware access (sendiri / sesama anggota grup), dengan pengecualian:
     // Pengecualian: catatan YATIM (pemilik sudah dihapus / tanpa pemilik)
     // boleh dibersihkan oleh user login mana pun — tanpa ini catatan tidak
     // pernah bisa dihapus siapa pun.
-    if (item.userId !== user.id) {
+    if (!(await canAccessRecord(user, item.userId))) {
       let orphaned = !item.userId
       if (!orphaned) {
         const owner = await db.pengguna.findUnique({ where: { id: item.userId }, select: { id: true } })
@@ -116,6 +132,9 @@ export async function DELETE(
     }
 
     await db.riwayatCetakan.delete({ where: { id } })
+
+    emitDataChange(['riwayat-cetakan'], user)
+
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error('Error deleting riwayat cetakan:', error)

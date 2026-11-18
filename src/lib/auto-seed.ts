@@ -1,4 +1,5 @@
 import { db } from '@/lib/db'
+import { getGroupContext } from '@/lib/server-auth'
 
 // In-memory flag to avoid repeated seeding within the same serverless instance
 let globalSeedChecked = false
@@ -248,6 +249,31 @@ export async function seedUserData(userId: string): Promise<void> {
   if (seededUsers.has(userId)) return
 
   try {
+    // ANTI-DUPLIKASI DATA PERUSAHAAN: anggota grup AKTIF TIDAK PERNAH di-seed
+    // dgn master data default — ia bekerja pada dataset perusahaan grup yang
+    // sama (scope memberIds via getDataFilter). Bila di-seed, grup akan melihat
+    // duplikat ivory/duplex/customer default ("database perusahaan terpisah
+    // per anggota"). Owner yg MENCIPTAKAN grup juga di-skip bila sudah ada
+    // master data milik anggota lain yg terlihat via scope grup.
+    try {
+      const ctx = await getGroupContext(userId)
+      if (ctx && ctx.memberIds.length > 0) {
+        const companyPapers = await db.paper.count({ where: { userId: { in: ctx.memberIds } } })
+        if (companyPapers > 0) {
+          seededUsers.add(userId)
+          return
+        }
+        // Grup memang masih kosong total (mis. grup baru): biarkan owner saja
+        // yang men-seed (anggota non-owner tidak).
+        if (ctx.peran !== 'owner') {
+          seededUsers.add(userId)
+          return
+        }
+      }
+    } catch {
+      /* bukan anggota grup / error lookup → lanjut perilaku lama */
+    }
+
     // Check if user already has papers (quick check — if yes, they've been seeded)
     const existingPapers = await db.paper.count({ where: { userId } })
     if (existingPapers > 0) {

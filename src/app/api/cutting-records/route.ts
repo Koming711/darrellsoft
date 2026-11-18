@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getServerUser, getDataFilter, requireAuth } from '@/lib/server-auth'
+import { getServerUser, getDataFilter, requireAuth, requireGroupMenu } from '@/lib/server-auth'
+import { emitDataChange } from '@/lib/realtime-data'
 import { sanitizeError } from '@/lib/api-error'
 import { containsI } from '@/lib/search'
 
@@ -42,6 +43,11 @@ export async function POST(request: NextRequest) {
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'potong-kertas')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
     const body = await request.json()
     const {
@@ -81,6 +87,8 @@ export async function POST(request: NextRequest) {
         userId: user?.id || null,
       },
     })
+
+    emitDataChange(['riwayat-potong-kertas'], user)
 
     return NextResponse.json(record, { status: 201 })
   } catch (error: unknown) {

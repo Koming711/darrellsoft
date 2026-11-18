@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getServerUser, requireAuth } from '@/lib/server-auth'
+import { getServerUser, requireAuth, requireGroupMenu, canAccessRecord } from '@/lib/server-auth'
+import { emitDataChange } from '@/lib/realtime-data'
 
 /**
  * Check if a user has no more master data across all 4 tables.
@@ -40,9 +41,10 @@ export async function GET(
       return NextResponse.json({ error: 'Finishing not found' }, { status: 404 })
     }
 
-    // Strict ownership: only the owner can access their own records
-    if (finishing.userId !== user?.id) {
-      return NextResponse.json({ error: 'Akses ditolak' }, { status: 403 })
+    // Grup-aware: record milik sendiri ATAU sesama anggota grup (data
+    // perusahaan sama) — konsisten dgn GET list yang memakai getDataFilter.
+    if (!(await canAccessRecord(user, finishing.userId))) {
+      return NextResponse.json({ error: 'Finishing not found' }, { status: 404 })
     }
 
     return NextResponse.json(finishing)
@@ -60,6 +62,11 @@ export async function PUT(
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'master-finishing')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
     const { id } = await params
 
@@ -68,9 +75,10 @@ export async function PUT(
       return NextResponse.json({ error: 'Finishing not found' }, { status: 404 })
     }
 
-    // Strict ownership: only the owner can edit their own records
-    if (existing.userId !== user?.id) {
-      return NextResponse.json({ error: 'Akses ditolak' }, { status: 403 })
+    // Grup-aware: anggota grup (owner/admin/staf) berbagi data perusahaan —
+    // boleh memperbarui finishing milik sesama anggota grup.
+    if (!(await canAccessRecord(user, existing.userId))) {
+      return NextResponse.json({ error: 'Finishing not found' }, { status: 404 })
     }
 
     const body = await request.json()
@@ -87,6 +95,8 @@ export async function PUT(
       }
     })
 
+    emitDataChange(['finishings'], user)
+
     return NextResponse.json(finishing)
   } catch (error) {
     console.error('Error updating finishing:', error)
@@ -102,6 +112,11 @@ export async function DELETE(
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'master-finishing')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
     const { id } = await params
 
@@ -110,9 +125,10 @@ export async function DELETE(
       return NextResponse.json({ error: 'Finishing not found' }, { status: 404 })
     }
 
-    // Strict ownership: only the owner can delete their own records
-    if (existing.userId !== user?.id) {
-      return NextResponse.json({ error: 'Akses ditolak' }, { status: 403 })
+    // Grup-aware: konsisten dgn PUT — finishing milik sesama anggota grup
+    // adalah data perusahaan bersama.
+    if (!(await canAccessRecord(user, existing.userId))) {
+      return NextResponse.json({ error: 'Finishing not found' }, { status: 404 })
     }
 
     await db.finishing.delete({
@@ -121,6 +137,8 @@ export async function DELETE(
 
     // If user has no more master data, set master_cleared flag to prevent auto-reseed
     await checkAndSetMasterCleared(user.id)
+
+    emitDataChange(['finishings'], user)
 
     return NextResponse.json({ message: 'Finishing deleted successfully' })
   } catch (error) {

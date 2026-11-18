@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getServerUser, requireAuth } from '@/lib/server-auth'
+import { getServerUser, requireAuth, canAccessRecord, requireGroupMenu } from '@/lib/server-auth'
+import { emitDataChange } from '@/lib/realtime-data'
 import { sanitizeError } from '@/lib/api-error'
 
 /**
@@ -32,7 +33,7 @@ function toFlat(reg: {
   }
 }
 
-/** Muat registrasi + verifikasi pemilik via customer.userId (strict per-user isolation). */
+/** Muat registrasi (ownership diverifikasi terpisah via canAccessRecord — grup-aware). */
 async function findOwned(id: string, userId: string) {
   return db.barangCustomer.findUnique({
     where: { id },
@@ -47,15 +48,19 @@ export async function PUT(
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'harga-customer')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
     const { id } = await params
 
     const existing = await findOwned(id, user.id)
-    if (!existing) {
+    // Grup-aware: registrasi milik sendiri ATAU sesama anggota grup
+    // (BarangCustomer.userId bila ada, else lewat customer pemiliknya).
+    if (!existing || !(await canAccessRecord(user, existing.userId ?? existing.customer?.userId ?? null))) {
       return NextResponse.json({ error: 'Barang tidak ditemukan' }, { status: 404 })
-    }
-    if (existing.customer?.userId !== user.id) {
-      return NextResponse.json({ error: 'Akses ditolak' }, { status: 403 })
     }
 
     const body = await request.json()
@@ -78,6 +83,8 @@ export async function PUT(
       })
     })
 
+    emitDataChange(['harga-customer', 'customers'], user)
+
     return NextResponse.json(toFlat(reg))
   } catch (error: any) {
     console.error('Error updating customer item:', error)
@@ -99,18 +106,24 @@ export async function DELETE(
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'harga-customer')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
     const { id } = await params
 
     const existing = await findOwned(id, user.id)
-    if (!existing) {
+    // Grup-aware: konsisten dgn PUT — registrasi milik sesama anggota grup
+    // adalah data perusahaan bersama.
+    if (!existing || !(await canAccessRecord(user, existing.userId ?? existing.customer?.userId ?? null))) {
       return NextResponse.json({ error: 'Barang tidak ditemukan' }, { status: 404 })
-    }
-    if (existing.customer?.userId !== user.id) {
-      return NextResponse.json({ error: 'Akses ditolak' }, { status: 403 })
     }
 
     await db.barangCustomer.delete({ where: { id } })
+
+    emitDataChange(['harga-customer', 'customers'], user)
 
     return NextResponse.json({ success: true })
   } catch (error: any) {

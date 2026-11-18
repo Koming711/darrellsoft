@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getServerUser, requireAuth } from '@/lib/server-auth'
+import { getServerUser, requireAuth, requireGroupMenu, canAccessRecord } from '@/lib/server-auth'
+import { emitDataChange } from '@/lib/realtime-data'
 
 /**
  * Check if a user has no more master data across all 4 tables.
@@ -42,9 +43,10 @@ export async function GET(
       )
     }
 
-    // Strict ownership: only the owner can access their own records
-    if (printingCost.userId !== user?.id) {
-      return NextResponse.json({ error: 'Akses ditolak' }, { status: 403 })
+    // Grup-aware: record milik sendiri ATAU sesama anggota grup (data
+    // perusahaan sama) — konsisten dgn GET list yang memakai getDataFilter.
+    if (!(await canAccessRecord(user, printingCost.userId))) {
+      return NextResponse.json({ error: 'Printing cost not found' }, { status: 404 })
     }
 
     return NextResponse.json(printingCost)
@@ -64,6 +66,11 @@ export async function PUT(
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'master-ongkos-cetak')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
     const { id } = await params
 
@@ -72,9 +79,10 @@ export async function PUT(
       return NextResponse.json({ error: 'Printing cost not found' }, { status: 404 })
     }
 
-    // Strict ownership: only the owner can edit their own records
-    if (existing.userId !== user?.id) {
-      return NextResponse.json({ error: 'Akses ditolak' }, { status: 403 })
+    // Grup-aware: anggota grup (owner/admin/staf) berbagi data perusahaan —
+    // boleh memperbarui ongkos cetak milik sesama anggota grup.
+    if (!(await canAccessRecord(user, existing.userId))) {
+      return NextResponse.json({ error: 'Printing cost not found' }, { status: 404 })
     }
 
     const body = await request.json()
@@ -105,6 +113,8 @@ export async function PUT(
       }
     })
 
+    emitDataChange(['printing-costs'], user)
+
     return NextResponse.json(printingCost)
   } catch (error) {
     console.error('Error updating printing cost:', error)
@@ -122,6 +132,11 @@ export async function DELETE(
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'master-ongkos-cetak')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
     const { id } = await params
 
@@ -130,9 +145,10 @@ export async function DELETE(
       return NextResponse.json({ error: 'Printing cost not found' }, { status: 404 })
     }
 
-    // Strict ownership: only the owner can delete their own records
-    if (existing.userId !== user?.id) {
-      return NextResponse.json({ error: 'Akses ditolak' }, { status: 403 })
+    // Grup-aware: konsisten dgn PUT — ongkos cetak milik sesama anggota grup
+    // adalah data perusahaan bersama.
+    if (!(await canAccessRecord(user, existing.userId))) {
+      return NextResponse.json({ error: 'Printing cost not found' }, { status: 404 })
     }
 
     await db.printingCost.delete({
@@ -141,6 +157,8 @@ export async function DELETE(
 
     // If user has no more master data, set master_cleared flag to prevent auto-reseed
     await checkAndSetMasterCleared(user.id)
+
+    emitDataChange(['printing-costs'], user)
 
     return NextResponse.json({ message: 'Printing cost deleted successfully' })
   } catch (error) {

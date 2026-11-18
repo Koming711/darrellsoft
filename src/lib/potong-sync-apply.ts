@@ -176,16 +176,21 @@ export async function applyPkToHcSync(
  * Auto-sync semua Hitung Cetakan yang terhubung ke satu riwayat Potong Kertas.
  * Dipakai PUT /api/riwayat-potong-kertas/[id] setelah record PK berhasil diupdate.
  * Tidak melempar exception — hasil berisi ringkasan updated/failed.
+ *
+ * ownerIds: satu userId ATAU daftar userId (anggota grup perusahaan) — HC
+ * yang dibuat anggota grup lain juga ikut disinkronkan (data perusahaan
+ * bersama), bukan hanya HC milik pemilik PK.
  */
-export async function autoSyncLinkedHc(pk: RiwayatPotongKertas, ownerId: string): Promise<{
+export async function autoSyncLinkedHc(pk: RiwayatPotongKertas, ownerIds: string | string[]): Promise<{
   total: number
   updated: number
   failed: number
   changed: SourceFieldChange[]
 } | null> {
   try {
+    const ids = Array.isArray(ownerIds) ? ownerIds : [ownerIds]
     const linkedHcs = await db.riwayatCetakan.findMany({
-      where: { pkRiwayatId: pk.id, userId: ownerId },
+      where: { pkRiwayatId: pk.id, userId: { in: ids } },
     })
     if (linkedHcs.length === 0) return null
     let updatedCount = 0

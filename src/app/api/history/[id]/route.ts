@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { getServerUser, requireAuth, canAccessRecord } from '@/lib/server-auth';
+import { getServerUser, requireAuth, requireGroupMenu, canAccessRecord } from '@/lib/server-auth';
+import { emitDataChange } from '@/lib/realtime-data';
 
 // GET /api/history/[id] — Get a single history entry (per-user isolation)
 export async function GET(
@@ -39,6 +40,11 @@ export async function PUT(
   try {
     const authErr = requireAuth(request);
     if (authErr) return authErr;
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'invoice');
+    if (menuErr) return menuErr;
+
     const user = getServerUser(request)!;
 
     const { id } = await params;
@@ -79,6 +85,8 @@ export async function PUT(
       data: updateData,
     });
 
+    emitDataChange(['invoice'], user);
+
     return NextResponse.json({ success: true, data: updated });
   } catch (error) {
     console.error('Error updating history entry:', error);
@@ -95,6 +103,11 @@ export async function POST(
   try {
     const authErr = requireAuth(request);
     if (authErr) return authErr;
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'invoice');
+    if (menuErr) return menuErr;
+
     const user = getServerUser(request)!;
 
     const { id } = await params;
@@ -144,6 +157,8 @@ export async function POST(
       }
     }
 
+    emitDataChange(['invoice'], user);
+
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('Error restoring history entry:', error);
@@ -160,6 +175,11 @@ export async function DELETE(
   try {
     const authErr = requireAuth(request);
     if (authErr) return authErr;
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'invoice');
+    if (menuErr) return menuErr;
+
     const user = getServerUser(request)!;
 
     const { id } = await params;
@@ -225,6 +245,8 @@ export async function DELETE(
         console.error('Error cleaning linked pelunasan docs:', cleanupErr);
       }
     }
+
+    emitDataChange(['invoice'], user);
 
     return NextResponse.json({ success: true });
   } catch (error) {
