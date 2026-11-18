@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getServerUser, requireAuth } from '@/lib/server-auth'
+import {
+  getServerUser,
+  requireAuth,
+  requireGroupMenu,
+  canAccessRecord,
+  getDataFilter,
+} from '@/lib/server-auth'
 
 /**
  * Check if a user has no more master data across all 4 tables.
@@ -42,9 +48,10 @@ export async function GET(
       )
     }
 
-    // Strict ownership: only the owner can access their own records
-    if (paper.userId !== user?.id) {
-      return NextResponse.json({ error: 'Akses ditolak' }, { status: 403 })
+    // Grup-aware: record milik sendiri ATAU sesama anggota grup (data
+    // perusahaan sama) — konsisten dgn GET list yang memakai getDataFilter.
+    if (!(await canAccessRecord(user, paper.userId))) {
+      return NextResponse.json({ error: 'Paper not found' }, { status: 404 })
     }
 
     return NextResponse.json(paper)
@@ -64,6 +71,11 @@ export async function PUT(
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'master-harga-kertas')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
     const { id } = await params
 
@@ -72,19 +84,23 @@ export async function PUT(
       return NextResponse.json({ error: 'Paper not found' }, { status: 404 })
     }
 
-    // Strict ownership: only the owner can edit their own records
-    if (existing.userId !== user?.id) {
-      return NextResponse.json({ error: 'Akses ditolak' }, { status: 403 })
+    // Grup-aware: anggota grup (owner/admin/staf) berbagi data perusahaan —
+    // boleh memperbarui bahan milik sesama anggota grup. FIX: sebelumnya
+    // strict ownership (userId !== user.id → 403) sehingga anggota grup
+    // selalu gagal "memperbarui kertas" untuk bahan yang dibuat Owner.
+    if (!(await canAccessRecord(user, existing.userId))) {
+      return NextResponse.json({ error: 'Paper not found' }, { status: 404 })
     }
 
     const body = await request.json()
     const { name, grammage, width, height, pricePerRim, kategoriId, suplier } = body
 
-    // Kategori opsional (null = Tanpa kategori) — validasi milik user agar tidak kena FK error
+    // Kategori opsional (null = Tanpa kategori) — validasi pakai getDataFilter
+    // (grup-aware) agar kategori milik sesama anggota grup juga valid.
     let validKategoriId: string | null = null
     if (kategoriId) {
       const kategori = await db.kategori.findFirst({
-        where: { id: String(kategoriId), userId: user?.id || null }
+        where: { id: String(kategoriId), ...(await getDataFilter(user)) }
       })
       if (!kategori) {
         return NextResponse.json({ error: 'Kategori tidak ditemukan' }, { status: 400 })
@@ -123,6 +139,11 @@ export async function DELETE(
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'master-harga-kertas')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
     const { id } = await params
 
@@ -131,9 +152,10 @@ export async function DELETE(
       return NextResponse.json({ error: 'Paper not found' }, { status: 404 })
     }
 
-    // Strict ownership: only the owner can delete their own records
-    if (existing.userId !== user?.id) {
-      return NextResponse.json({ error: 'Akses ditolak' }, { status: 403 })
+    // Grup-aware: konsisten dgn PUT — bahan milik sesama anggota grup
+    // adalah data perusahaan bersama.
+    if (!(await canAccessRecord(user, existing.userId))) {
+      return NextResponse.json({ error: 'Paper not found' }, { status: 404 })
     }
 
     await db.paper.delete({

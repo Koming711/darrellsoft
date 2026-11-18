@@ -1,4 +1,22 @@
 ---
+Task ID: 52
+Agent: Main
+Task: Grup — role admin gagal "memperbarui kertas" di Master Bahan; API paper kini grup-aware
+
+Work Log:
+- LAPORAN USER: "di akun grup, ada role owner, staf dan admin. di role admin (darrenn) gagal memperbarui kertas. fix" — akun darrenn (GrupAnggota peran 'admin', grup 'aliong', izin lengkap termasuk master-harga-kertas) selalu kena toast "Gagal memperbarui kertas" saat menyimpan edit bahan di halaman Master Bahan.
+- AKAR MASALAH: GET list /api/papers memakai getDataFilter (grup-aware — anggota melihat bahan milik Owner), tapi /api/papers/[id] PUT/GET/DELETE masih strict ownership (`existing.userId !== user.id` → 403 "Akses ditolak") dan validasi kategori memakai `userId: user.id` saja. Bahan & kategori milik Owner (aliong) terlihat di daftar darrenn, namun setiap PUT selalu 403 → frontend menampilkan "Gagal memperbarui kertas". Pola lama ini tidak konsisten dgn API lain yang sudah grup-aware (barang, stock-bahan, invoices, surat-jalan, harga-customer, dll).
+- FIX /api/papers/[id]/route.ts: (1) PUT — tambah `requireGroupMenu(request,'master-harga-kertas')` (RBAC menu grup, pola sama spt stock-bahan/customers) + ownership diganti `canAccessRecord(user, existing.userId)` (record milik sendiri ATAU sesama anggota grup = data perusahaan sama); (2) validasi kategori memakai `getDataFilter(user)` sehingga kategori milik Owner juga valid; (3) DELETE & GET single — same grup-aware access (konsistensi; delete bahan Owner oleh anggota kini sah).
+- FIX /api/papers/route.ts POST: tambah requireGroupMenu('master-harga-kertas') + validasi kategori grup-aware (dropdown kategori di Master Bahan memang scope grup). GET list tidak diubah (sudah getDataFilter).
+- VERIFIKASI API (curl header auth sbg darrenn): PUT bahan milik owner 403→200 ✓; PUT bahan milik akun luar grup → 404 (tetap terisolasi) ✓; POST dgn kategori owner → 201 ✓; DELETE record test sendiri → 200 ✓; negatif RBAC — izin darrenn sementara dipangkas tanpa 'master-harga-kertas' → 403 "Akses ditolak: menu ini tidak diizinkan oleh Owner grup." ✓ (200 pd tes pertama hanyalah grupCache 3 dtk yg belum kadaluarsa — TTL sama spt API lain).
+- VERIFIKASI BROWSER E2E (login darrenn): Master Bahan → Edit "ivory 79x109 (Rp 1.356.233)" milik Owner → pilih kategori "Kertas" milik Owner → Simpan → toast "Kertas berhasil diperbarui" ✓ → kembalikan kategori ke "Tanpa kategori" → Simpan → sukses ✓. dev.log bersih (PUT 200).
+- CLEANUP/RESTORE: nilai bahan test dikembalikan persis (kategoriId null, pricePerRim 1356233, suplier 'surya jaya'); izin darrenn dipulihkan 25 item persis; record test TEST-DELETE-ME dihapus; password darrenn (bcrypt) dibackup & dipulihkan persis setelah E2E login test.
+- CATATAN: getGroupContext server-auth masih cache in-process per-route (TTL 3 dtk) — perubahan izin Owner bisa telat terlihat ≤3 dtk di route yg baru saja menangani request; perilaku sama spt API lain, tidak diubah di task ini.
+
+Stage Summary:
+- Anggota grup (role admin/staf dgn izin 'master-harga-kertas') kini BISA memperbarui/menghapus/tambah bahan di Master Bahan, termasuk bahan & kategori milik sesama anggota grup (data perusahaan bersama) — selaras dgn daftar yang memang grup-aware. Isolasi antar-grup & RBAC menu tetap ketat: record grup lain 404, anggota tanpa izin menu 403. Tidak ada perubahan UI; root cause murni server-side ownership check.
+
+---
 Task ID: 51
 Agent: Main
 Task: Pusat Notifikasi — notif yang sudah dibaca hilang OTOMATIS dari daftar

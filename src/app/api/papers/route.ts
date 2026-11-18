@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getServerUser, getDataFilter, requireAuth } from '@/lib/server-auth'
+import {
+  getServerUser,
+  getDataFilter,
+  requireAuth,
+  requireGroupMenu,
+} from '@/lib/server-auth'
 import { sanitizeError } from '@/lib/api-error'
 
 export async function GET(request: NextRequest) {
@@ -27,6 +32,11 @@ export async function POST(request: NextRequest) {
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr
+
+    // RBAC grup: anggota grup hanya boleh mengakses menu yang diizinkan Owner
+    const menuErr = await requireGroupMenu(request, 'master-harga-kertas')
+    if (menuErr) return menuErr
+
     const user = getServerUser(request)!
     const body = await request.json()
     const { name, grammage, width, height, pricePerRim, kategoriId, suplier } = body
@@ -38,11 +48,13 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Kategori opsional — validasi milik user agar tidak menandang FK error
+    // Kategori opsional — validasi pakai getDataFilter (grup-aware) agar
+    // kategori milik sesama anggota grup juga valid (dropdown kategori
+    // di Master Bahan memakai cakupan grup yang sama).
     let validKategoriId: string | null = null
     if (kategoriId) {
       const kategori = await db.kategori.findFirst({
-        where: { id: String(kategoriId), userId: user?.id || null }
+        where: { id: String(kategoriId), ...(await getDataFilter(user)) }
       })
       if (!kategori) {
         return NextResponse.json(
