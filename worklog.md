@@ -18071,3 +18071,23 @@ Work Log:
 Stage Summary:
 - Kotak Invoice Terbaru di beranda kini menampilkan nama customer di atas (besar) dan nomor invoice + tanggal di bawah (kecil); strip Operasional dipindah ke bawah kotak Invoice Terbaru.
 - 1 file diubah (src/app/pembukaan/page.tsx); semua fungsi utuh. Deployment menunggu instruksi user.
+
+---
+Task ID: 35
+Agent: Main
+Task: Beranda — kotak Invoice Terbaru ditukar (nama customer di atas besar, nomor invoice di bawah kecil) + posisi Operasional dipindah ke bawah Invoice Terbaru
+
+Work Log:
+- Perintah user: "dihalaman beranda, dikotak invoice terbaru. nama customer diatas (besar), nomor invoice dibawah (kecil) ditukar, rapikan lagi tampilannya. posisi operasional di beranda dipindah ke bawah invoice terbaru. check and fix".
+- Analisis: /pembukaan (beranda) sebelumnya merender baris invoice dgn NOMOR di atas (text-sm font-medium) dan "namaCustomer · tanggal" di bawah (text-xs redup) — persis keadaan "tertukar" yang dirasakan user. Urutan section sebelumnya: Grafik+Status → Peringkat → Operasional → Invoice Terbaru+Pengingat → Piutang → Menu Pintas.
+- Perubahan (hanya src/app/pembukaan/page.tsx, tanpa perubahan API/schema/data):
+  1. Baris Invoice Terbaru ditukar: baris 1 = nama customer (text-sm font-medium truncate), baris 2 = "{nomor invoice} · {tanggal}" (text-xs muted) — semua info tetap ada, tampilan rapikan.
+  2. Section strip Operasional (Laba Kotor / Purchase Order / Biaya Operasional / Jatuh Tempo ≤7 Hari) dipindah utuh ke bawah grid Invoice Terbaru + Pengingat Jatuh Tempo, sebelum Piutang Dagang → urutan baru: Grafik+Status → Peringkat → Invoice Terbaru+Pengingat → OPERASIONAL → Piutang → Menu Pintas.
+- Metode aman: 3 Edit berurutan (bukan MultiEdit — pelajaran Task 32) + verifikasi rg sesudahnya (1 blok Operasional, tidak ada duplikasi; urutan komentar section benar).
+- Verifikasi dev (agent-browser, admin/268899): eslint file bersih; DOM check — baris 1 "The Kat" (font-medium) / baris 2 "INV/11/26/0007 · 04 Nov 2026" (muted); Operasional sesudah grid invoice & sebelum Piutang (compareDocumentPosition); screenshot desktop 1440px + mobile 390px rapi; klik baris invoice → /invoice?detail=... benar; console & dev.log tanpa error. Catatan: klik uji pertama "The Kat" via find text malah membuka Pelanggan Teratas (elemen lain bernama sama) — salah locator tester, bukan bug; diulang via aria-label "Buka detail invoice …".
+- DEPLOY (sekali jalan bersama antrian): `bash scripts/deploy.sh` + token → deployment darrellsoft-gdrcsohl2-koming711s-projects.vercel.app → Aliased https://www.darrellsoft.com → revert sqlite + regenerate client sukses (tanpa perubahan schema; push Supabase no-op).
+- Verifikasi produksi (agent-browser): login admin → perangkat → /pembukaan: DOM baris 1 "Budi Susanto" (big) / "INV/10/26/0004 · 02 Okt 2026" (small); Operasional sesudah grid invoice & sebelum Menu Pintas; screenshot mobile (default) & desktop 1440px — keduanya sesuai; klik baris invoice INV/10/26/0004 → /invoice?detail=cmvcimbz9... benar; console tanpa error. Task 32 ikut terverifikasi masih live: grep 41 chunk produksi → marker "barang-opsi" (2 chunk) & "Qty: " (2 chunk). Halaman harga-customer produksi kosong (tanpa harga khusus) → pengujian dropdown tidak membuat data uji di produksi (patuhi aturan); keputusan pakai grep chunk sebagai bukti deploy.
+- Task 33 & 34 ditemukan SUDAH tuntas pada sesi sebelumnya (entri worklog lengkap): produksi sebelum deploy ini = Tasks 24+25+26+27+30+32+34; deploy ini menambah Task 35 di atasnya.
+
+Stage Summary:
+- www.darrellsoft.com kini menjalankan Tasks 24+25+26+27+30+32+34+35: di kotak Invoice Terbaru beranda, nama customer tampil besar di atas dan nomor invoice · tanggal kecil di bawah; strip Operasional (Laba Kotor, Purchase Order, Biaya Operasional, Jatuh Tempo ≤7 Hari) kini berada tepat di bawah kotak Invoice Terbaru/Pengingat Jatuh Tempo. Tanpa perubahan data/schema; semua interaksi (klik baris → detail invoice) terverifikasi di dev & produksi.
