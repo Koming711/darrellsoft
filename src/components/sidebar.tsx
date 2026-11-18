@@ -9,7 +9,6 @@ import { ThemeToggle } from './theme-toggle'
 import { LanguageToggle } from './language-toggle'
 import { NotificationBell } from './notification-bell'
 import { CustomerNotificationBell } from './customer-notification-bell'
-import { toast } from 'sonner'
 import {
   Calculator,
   Scissors,
@@ -391,10 +390,10 @@ export function Sidebar({ username, role, onLogout, isOpen = true, onToggle, per
   }
 
   // Determine which menu items are accessible:
-  // - hak-akses & pengguna: HIDDEN if not allowed (not shown at all)
-  // - other features: show with PRO badge if not allowed (visible but locked)
+  // PERMINTAAN USER (Matrix Hak Akses): menu/fitur yang TIDAK dicentang di
+  // matrix Hak Akses DISEMBUNYIKAN TOTAL dari menu — tidak ada lagi menu
+  // terkunci dgn badge PRO; yang tampil hanya menu yang diizinkan role tsb.
   // - ANGGOTA GRUP (RBAC Owner): menu yang tidak diizinkan Owner DISEMBUNYIKAN
-  const HIDDEN_WHEN_DENIED = ['hak-akses', 'panel-admin']
   const grupInfo = getGrupInfo()
   const isAnggotaGrup = !!grupInfo && grupInfo.peran !== 'owner'
   // Admin sistem (admin/superadmin) tidak mengelola grup pelanggan — menu
@@ -407,7 +406,7 @@ export function Sidebar({ username, role, onLogout, isOpen = true, onToggle, per
       const accessible = hasFeatureAccess(role, item.featureId)
       return { ...item, isPro: !accessible }
     })
-    .filter(item => !item.isPro || !HIDDEN_WHEN_DENIED.includes(item.featureId))
+    .filter(item => !item.isPro)
     .filter(item => !isAdminSistem || item.featureId !== 'grup-saya')
     .filter(item => {
       if (!isAnggotaGrup) return true
@@ -480,12 +479,7 @@ export function Sidebar({ username, role, onLogout, isOpen = true, onToggle, per
               )}
               <Link
                 href={item.href}
-                onClick={(e) => {
-                  if (item.isPro) {
-                    e.preventDefault()
-                    toast.error(t('pro_feature_locked'))
-                    return
-                  }
+                onClick={() => {
                   startNavigation()
                   window.dispatchEvent(new CustomEvent('navigation-start'))
                   if (onToggle) onToggle()
@@ -493,7 +487,6 @@ export function Sidebar({ username, role, onLogout, isOpen = true, onToggle, per
                 title={t(item.titleKey)}
                 className={cn(
                   'flex items-center justify-center w-full py-2.5 rounded-lg transition-colors relative',
-                  item.isPro ? 'opacity-60 cursor-not-allowed' : '',
                   isActive(item.href)
                     ? 'sidebar-active'
                     : 'hover:bg-white/10'
@@ -501,11 +494,6 @@ export function Sidebar({ username, role, onLogout, isOpen = true, onToggle, per
                 style={isActive(item.href) ? { backgroundColor: 'rgba(255,255,255,0.15)', color: '#ffffff' } : { color: '#f1f5f9' }}
               >
                 <item.icon className="w-5 h-5 flex-shrink-0" />
-                {item.isPro && (
-                  <span className="absolute top-0 right-0 text-[8px] font-black leading-none px-1 py-0.5 rounded-sm bg-amber-500 text-white shadow">
-                    PRO
-                  </span>
-                )}
               </Link>
             </div>
             )
@@ -552,9 +540,9 @@ export function MobileBottomNav({ role, onMoreClick, username, onLogout }: Mobil
     return pathname.startsWith(href)
   }
 
-  // Bottom nav items — show all, but mark locked ones with PRO badge.
-  // Locked items appear in the bar (visible) but clicking shows a toast instead of navigating.
-  // This mirrors the desktop sidebar & "Lainnya" popup behavior so PRO features are discoverable.
+  // Bottom nav items — PERMINTAAN USER (Matrix Hak Akses): menu yang tidak
+  // dicentang di matrix DISEMBUNYIKAN dari bottom bar (dulu tampil terkunci
+  // dgn badge PRO). Bar hanya berisi menu yang diizinkan role.
   // ANGGOTA GRUP (RBAC Owner): menu yang tidak diizinkan DISEMBUNYIKAN dari bottom bar.
   const grupInfoNav = getGrupInfo()
   const isAnggotaNav = !!grupInfoNav && grupInfoNav.peran !== 'owner'
@@ -578,19 +566,19 @@ export function MobileBottomNav({ role, onMoreClick, username, onLogout }: Mobil
       const accessible = hasFeatureAccess(role, item.featureId)
       return { ...item, isPro: !accessible }
     })
+    // Menu tidak dicentang di matrix → tidak muncul di bottom bar
+    .filter(item => !item.isPro)
 
-  // All menu items for the "Lainnya" popup — mirror desktop sidebar behavior:
-  // - hak-akses & pengguna: HIDDEN if not allowed
-  // - other features: show with PRO badge if not allowed (visible but locked)
-  // - anggota grup: menu yang tidak diizinkan Owner disembunyikan
-  const HIDDEN_WHEN_DENIED = ['hak-akses', 'panel-admin']
+  // All menu items for the "Lainnya" popup — PERMINTAAN USER (Matrix Hak Akses):
+  // menu yang tidak dicentang DISEMBUNYIKAN TOTAL (tanpa badge PRO/terkunci).
+  // anggota grup: menu yang tidak diizinkan Owner disembunyikan
   const allMenuItems = menuItems
     .map(item => {
       if (!role || role === 'superadmin') return { ...item, isPro: false }
       const accessible = hasFeatureAccess(role, item.featureId)
       return { ...item, isPro: !accessible }
     })
-    .filter(item => !item.isPro || !HIDDEN_WHEN_DENIED.includes(item.featureId))
+    .filter(item => !item.isPro)
     .filter(item => !isAdminNav || item.featureId !== 'grup-saya')
     .filter(item => !isAnggotaNav || bolehGrupNav(item.featureId))
 
@@ -644,10 +632,6 @@ export function MobileBottomNav({ role, onMoreClick, username, onLogout }: Mobil
               }))}
               isActiveHref={isActive}
               onOpenItem={item => {
-                if (item.isPro) {
-                  toast.error(t('pro_feature_locked'))
-                  return
-                }
                 startNavigation()
                 window.dispatchEvent(new CustomEvent('navigation-start'))
                 setShowPopup(false)
@@ -689,18 +673,12 @@ export function MobileBottomNav({ role, onMoreClick, username, onLogout }: Mobil
               <Link
                 key={item.href}
                 href={item.href}
-                onClick={(e) => {
-                  if (item.isPro) {
-                    e.preventDefault()
-                    toast.error(t('pro_feature_locked'))
-                    return
-                  }
+                onClick={() => {
                   startNavigation()
                   window.dispatchEvent(new CustomEvent('navigation-start'))
                 }}
                 className={cn(
                   'relative flex flex-col items-center justify-center gap-0.5 flex-1 min-w-0 h-full transition-colors',
-                  item.isPro ? 'opacity-70' : '',
                   active
                     ? 'text-white'
                     : 'text-blue-200/70'
@@ -710,11 +688,6 @@ export function MobileBottomNav({ role, onMoreClick, username, onLogout }: Mobil
                 <span className={cn('text-[10px] leading-tight truncate w-full text-center px-0.5', active ? 'font-bold' : 'font-medium')}>
                   {t(item.shortTitleKey)}
                 </span>
-                {item.isPro && (
-                  <span className="absolute top-0.5 right-1 text-[7px] font-black leading-none px-0.5 py-0.5 rounded-sm bg-amber-500 text-white shadow">
-                    PRO
-                  </span>
-                )}
               </Link>
             )
           })}

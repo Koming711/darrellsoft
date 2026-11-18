@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { requireAuth, getServerUser } from '@/lib/server-auth'
 import { ensureSeedData } from '@/lib/auto-seed'
 import { isSystemSettingKey } from '@/lib/settings-shared'
+import { invalidateRolePermsCache } from '@/lib/role-perms-cache'
 
 /**
  * Multi-tenant settings API.
@@ -122,6 +123,12 @@ export async function POST(request: NextRequest) {
         update: { value },
         create: { key, value: value || '' },
       })
+      // PERMINTAAN USER (Matrix Hak Akses): begitu matriks disimpan, buang
+      // cache heartbeat verify-session agar TIDAK menimpa localStorage
+      // perangkat dgn data lama (menu yang di-uncheck bisa "muncul lagi"
+      // selama ≤60 detik). Tanpa ini, propagasi perubahan matriks bisa
+      // tertunda penuh TTL.
+      if (key === 'role_permissions') invalidateRolePermsCache()
       return NextResponse.json(setting)
     }
 

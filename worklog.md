@@ -18249,3 +18249,28 @@ Work Log:
 
 Stage Summary:
 - Halaman "Pengguna & Pembeli" (/administrasi/pengguna) dihapus seluruhnya beserta 3 grup API eksklusifnya (9 route). Rute lama jadi redirect ke Panel Admin › Pengguna › Baru sehingga notifikasi lama tetap bisa diklik. Matriks Hak Akses bersih dari 4 baris terkait, landing Administrasi hanya menyisakan Hak Akses, dan semua sistem pendukung (permission, i18n, sidebar, drawer, sync, RBAC owner) dibersihkan dari referensi. Data Pengguna/Pembeli/CalonPembeli di DB TIDAK disentuh.
+
+---
+Task ID: 43
+Agent: Main
+Task: Matrix Hak Akses — menu/fitur tidak dicentang = TIDAK MUNCUL (bukan terkunci PRO)
+
+Work Log:
+- Perintah user: "dihalaman Matrix Hak Akses, apabila fitur/menu tidak di centang, maka fitur/menu tidak muncul. fix"
+- Kondisi awal: menu yang tidak dicentang di matriks masih TAMPIL di navigasi dgn badge kuning "PRO" + toast "Fitur PRO — hubungi admin untuk mengaktifkan" (hanya hak-akses & panel-admin yang disembunyikan via HIDDEN_WHEN_DENIED).
+- PERUBAHAN (3 mekanisme nav + akar masalah sinkronisasi):
+  1. sidebar-desktop.tsx — menuWithAccess kini .filter(item => !item.isPro): SEMUA menu tak-diizinkan disembunyikan total dari rail desktop; badge PRO, opacity terkunci, toast guard, import toast dihapus.
+  2. sidebar.tsx — (a) rail mobile legacy: filter sama + badge/toast dihapus; (b) MobileBottomNav visibleItems: menu tak-diizinkan tidak lagi masuk bottom bar (bar hanya berisi menu yang diizinkan); (c) popup "Lainnya" allMenuItems: HIDDEN_WHEN_DENIED diganti filter !isPro (semua menu terkunci hilang dari drawer); badge PRO + toast guard + opacity dihapus; import toast dihapus. HIDDEN_WHEN_DENIED tidak diperlukan lagi (2 file).
+  3. AKAR MASALAH FLICKER (ditemukan saat E2E): cache in-memory 'role_permissions' (TTL 60 dtk) module-level di route verify-session TIDAK bisa diinvalidasi saat matriks disimpan → heartbeat 10 dtk menimpa localStorage dgn data stale ≤60 dtk → menu yang baru di-uncheck "muncul lagi" sesaat. Fix: cache dipindah ke lib/role-perms-cache.ts yang disimpan di globalThis (Next.js bundle tiap route terpisah — module-level lib tidak dibagi antar route; globalThis dibagi satu proses) + POST /api/settings memanggil invalidateRolePermsCache() tepat setelah upsert key 'role_permissions'.
+- Verifikasi (agent-browser, login admin asli, viewport desktop 1280 & mobile 390):
+  * Uncheck "Surat Jalan" utk role Admin di matrix → Simpan → rail desktop & popup Lainnya langsung tanpa "Surat Jalan" TANPA reload; localStorage tersinkron.
+  * Stabilitas: tunggu 30 dtk (3 heartbeat) → tetap tersembunyi, TIDAK flicker balik (bukti invalidasi cache bekerja; sebelum fix terbukti muncul balik dgn lsSuratJalan balik true).
+  * Re-check + Simpan → menu muncul balik live (rail & bottom bar).
+  * Uncheck "Potong Kertas" → bottom bar mobile menyusut 5 → 4 item (Beranda/Cetakan/Invoice/Hg-Cust + Lainnya); re-check → balik 5.
+  * Akses langsung /surat-jalan saat tidak dicentang → layar "Fitur Belum Tersedia — Fitur Surat Jalan belum diaktifkan untuk akun Anda" (guard rute dashboard-layout, pre-existing, berfungsi).
+  * Console bersih tanpa error; eslint 5 file bersih.
+- CLEANUP: kedua centang test (potong-kertas & surat-jalan role Admin) dipulihkan ke nilai awal TRUE via API yang sama (postStatus 200, query balik terkonfirmasi; UI bottom bar & rail balik normal).
+- BELUM dideploy — menunggu instruksi deploy user.
+
+Stage Summary:
+- Matriks Hak Akses kini benar-benar mengatur tampilan menu: yang tidak dicentang LANGSUNG TIDAK MUNCUL di sidebar desktop, rail mobile, bottom bar, dan popup "Lainnya" — tanpa lagi menu terkunci berbadge PRO. Perubahan matriks menyebar ke semua perangkat dalam satu heartbeat (≤10 dtk) tanpa flicker stale-cache. Tidak ada perubahan data DB (hanya 2 centang test dikembalikan ke nilai awal).

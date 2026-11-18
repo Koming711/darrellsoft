@@ -40,7 +40,6 @@ import { hasFeatureAccess, getGrupInfo } from '@/lib/permissions'
 import { useLanguage } from '@/contexts/language-context'
 import { TranslationKey } from '@/lib/i18n'
 import { startNavigation } from '@/components/navigation-progress'
-import { toast } from 'sonner'
 
 // ===== Theme tokens — DS logo blue background =====
 const SIDEBAR_BG = '#1e40af'
@@ -430,10 +429,10 @@ export function Sidebar({ username, role, onLogout, permVersion: _permVersion }:
   }
 
   // Determine which menu items are accessible:
-  // - hak-akses & pengguna: HIDDEN if not allowed (not shown at all)
-  // - other features: show with PRO badge if not allowed (visible but locked)
+  // PERMINTAAN USER (Matrix Hak Akses): menu/fitur yang TIDAK dicentang di
+  // matrix Hak Akses DISEMBUNYIKAN TOTAL dari sidebar — tidak ada lagi menu
+  // terkunci dgn badge PRO; yang tampil hanya menu yang diizinkan role tsb.
   // - ANGGOTA GRUP (RBAC Owner): menu yang tidak diizinkan Owner DISEMBUNYIKAN
-  const HIDDEN_WHEN_DENIED = ['hak-akses', 'panel-admin']
   const grupInfo = getGrupInfo()
   const isAnggotaGrup = !!grupInfo && grupInfo.peran !== 'owner'
   // Admin sistem (admin/superadmin) tidak mengelola grup pelanggan — menu
@@ -446,7 +445,8 @@ export function Sidebar({ username, role, onLogout, permVersion: _permVersion }:
       const accessible = hasFeatureAccess(role, item.featureId)
       return { ...item, isPro: !accessible }
     })
-    .filter((item) => !item.isPro || !HIDDEN_WHEN_DENIED.includes(item.featureId))
+    // Semua menu yang tidak diizinkan (tidak dicentang di matrix) disembunyikan
+    .filter((item) => !item.isPro)
     .filter((item) => !isAdminSistem || item.featureId !== 'grup-saya')
     .filter((item) => {
       if (!isAnggotaGrup) return true
@@ -560,12 +560,7 @@ export function Sidebar({ username, role, onLogout, permVersion: _permVersion }:
                     <li key={item.href}>
                       <Link
                         href={item.href}
-                        onClick={(e) => {
-                          if (item.isPro) {
-                            e.preventDefault()
-                            toast.error(t('pro_feature_locked'))
-                            return
-                          }
+                        onClick={() => {
                           startNavigation()
                           window.dispatchEvent(new CustomEvent('navigation-start'))
                         }}
@@ -576,7 +571,6 @@ export function Sidebar({ username, role, onLogout, permVersion: _permVersion }:
                           'flex items-center rounded-lg py-2.5 transition-colors relative',
                           'group-focus-within/sb:w-full group-focus-within/sb:justify-start group-focus-within/sb:gap-3 group-focus-within/sb:px-3',
                           railHover ? 'w-full justify-start gap-3 px-3' : 'w-fit justify-center px-2',
-                          item.isPro ? 'opacity-60 cursor-not-allowed' : '',
                           active
                             ? 'bg-white/15 font-medium text-white'
                             : 'text-blue-100 hover:bg-white/10 hover:text-white'
@@ -591,11 +585,6 @@ export function Sidebar({ username, role, onLogout, permVersion: _permVersion }:
                         >
                           {t(item.titleKey)}
                         </span>
-                        {item.isPro && (
-                          <span className="absolute top-0 right-0 text-[8px] font-black leading-none px-1 py-0.5 rounded-sm bg-amber-500 text-white shadow">
-                            PRO
-                          </span>
-                        )}
                       </Link>
                     </li>
                   )

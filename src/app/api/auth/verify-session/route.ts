@@ -10,6 +10,7 @@ import {
   validateDeviceSession,
   getSingleDeviceMessage,
 } from '@/lib/device-session'
+import { getRolePermsCache, setRolePermsCache } from '@/lib/role-perms-cache'
 
 /**
  * OPTIMASI KUOTA SUPABASE (Task 34):
@@ -19,10 +20,10 @@ import {
  *   (sebelumnya 2x per poll — duplikat murni).
  * - setting 'role_permissions' (jarang berubah) di-cache in-memory 60 detik
  *   per instance → perubahan hak akses admin tetap menyebar ≤60 detik.
+ *   Cache dipindah ke lib/role-perms-cache.ts agar POST /api/settings bisa
+ *   meng-invalidasinya saat Matrix Hak Akses disimpan (tanpa invalidasi,
+ *   heartbeat menimpa data baru dgn cache stale selama ≤60 detik).
  */
-
-let rolePermsCache: { value: string; at: number } | null = null
-const ROLE_PERMS_TTL_MS = 60_000
 
 export async function POST(request: NextRequest) {
   try {
@@ -140,14 +141,16 @@ export async function POST(request: NextRequest) {
     let subPermissions = JSON.parse(JSON.stringify(defaultSubPermissions))
     try {
       // Cache TTL 60 detik: setting ini jarang berubah & heartbeat 10 detik
-      // tidak perlu membacanya setiap kali (hemat kuota, propagasi ≤60 detik).
+      // tidak perlu membacanya setiap kali (hemat kuota, propagasi ≤10 detik
+      // karena cache di-invalidasi saat matriks disimpan).
       let customPermsValue = ''
-      if (rolePermsCache && Date.now() - rolePermsCache.at < ROLE_PERMS_TTL_MS) {
-        customPermsValue = rolePermsCache.value
+      const cachedPerms = getRolePermsCache()
+      if (cachedPerms !== null) {
+        customPermsValue = cachedPerms
       } else {
         const customPermsSetting = await db.setting.findUnique({ where: { key: 'role_permissions' } })
         customPermsValue = customPermsSetting?.value || ''
-        rolePermsCache = { value: customPermsValue, at: Date.now() }
+        setRolePermsCache(customPermsValue)
       }
       if (customPermsValue) {
         const allPerms = JSON.parse(customPermsValue)
