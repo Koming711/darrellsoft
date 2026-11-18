@@ -18274,3 +18274,27 @@ Work Log:
 
 Stage Summary:
 - Matriks Hak Akses kini benar-benar mengatur tampilan menu: yang tidak dicentang LANGSUNG TIDAK MUNCUL di sidebar desktop, rail mobile, bottom bar, dan popup "Lainnya" — tanpa lagi menu terkunci berbadge PRO. Perubahan matriks menyebar ke semua perangkat dalam satu heartbeat (≤10 dtk) tanpa flicker stale-cache. Tidak ada perubahan data DB (hanya 2 centang test dikembalikan ke nilai awal).
+
+---
+Task ID: 44
+Agent: Main
+Task: Kotak "Hak Akses Menu (RBAC)" halaman Grup — hapus pilihan "Pengaturan Notifikasi"
+
+Work Log:
+- Perintah user: "dihalaman edit anggota grup. kotak Hak Akses Menu (RBAC), delete pengaturan notifikasi"
+- Lokasi: kotak RBAC di dialog Tambah & Edit Anggota halaman /grup (keduanya render dari konstanta MENU_IZIN yang sama; /grup/anggota tidak punya baris ini). Pengaturan Notifikasi = izin yang membuat Owner bisa membuka menu notifikasi ke anggota grup.
+- PERUBAHAN (5 file):
+  1. grup/page.tsx — entry { id: 'pengaturan-notifikasi' } DIHAPUS dari MENU_IZIN (hilang dari kotak RBAC Tambah & Edit sekaligus); teks penjelasan seksi PENGATURAN di kedua dialog disesuaikan (tidak lagi menyebut Pengaturan Notifikasi/"kedua izin"); badge izin di tabel desktop & kartu mobile kini memfilter izin yang tidak ada lagi di MENU_IZIN agar data lama tidak tampil sebagai teks mentah.
+  2. lib/server-auth.ts — entry 'pengaturan-notifikasi' DIHAPUS dari GRUP_MENU_IZIN (whitelist server). Kedua route /api/grup/anggota (POST) & /[id] (PATCH) memakai validIzin() yang MEMFILTER (bukan reject) → izin lama yang masih menyimpan id ini otomatis dibuang begitu anggota disimpan ulang; tidak ada error 400.
+  3. lib/permissions.ts — hasFeatureAccess(): anggota grup kini SELALU false untuk 'pengaturan-notifikasi' (hard-block), sehingga anggota dengan data izin lama pun langsung kehilangan menu tanpa menunggu disimpan ulang Owner. Owner grup & akun non-grup tidak terpengaruh (baris matriks Hak Akses per-role tetap ada — tidak dihapus dari matriks).
+  4. sidebar-desktop.tsx — SEKSI_KONTROL_IZIN.setting kini ['pengaturan'] saja (perilaku identik karena anggota tak mungkin punya izin notifikasi lagi) + komentar seksi diperbarui.
+  5. sidebar.tsx — 2 komentar anggota-grup disesuaikan (tidak lagi menyebut pengaturan-notifikasi sebagai izin yang bisa dicentang).
+- Verifikasi:
+  * eslint 5 file bersih; rg konfirmasi tidak ada lagi entry di MENU_IZIN/GRUP_MENU_IZIN (sisa hanya komentar).
+  * E2E dev (agent-browser, login admin, mock grup_info peran 'staf' dengan izin yang MASIH memuat 'pengaturan-notifikasi' — simulasi data lama): rail sidebar menampilkan tepat [Beranda, Potong Kertas, Paket Saya, Pilih Paket, Pengaturan] — menu "Pengaturan Notifikasi" TIDAK MUNCUL walau ada di izin (hard-block bekerja); "Pengaturan" tetap tampil; seksi LANGGANAN tetap muncul.
+  * Setelah mock dibersihkan: rail admin normal kembali 29 menu (Pengaturan Notifikasi kembali utk owner/non-grup — sesuai desain matriks). Console & dev.log bersih.
+  * Dialog RBAC tidak bisa di-UI-test (butuh login Owner grup; password akun dev asli tidak diketahui & tidak boleh diubah) — diverifikasi lewat code-truth: kedua dialog render langsung dari MENU_IZIN yang sudah tanpa entry tsb, dan validIzin() server memfilter.
+- BELUM dideploy — menunggu instruksi deploy user.
+
+Stage Summary:
+- "Pengaturan Notifikasi" tidak lagi tersedia di kotak Hak Akses Menu (RBAC) halaman Grup (Tambah & Edit Anggota): Owner tidak bisa lagi memberikannya ke anggota. Data izin lama otomatis dibuang server saat anggota disimpan ulang dan diblokir langsung di sidebar, jadi anggota grup tidak akan pernah melihat menu Pengaturan Notifikasi. Baris "Pengaturan Notifikasi" di Matriks Hak Akses (per-role) dan akses Owner/non-grup TIDAK berubah. Data DB tidak disentuh.

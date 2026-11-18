@@ -189,10 +189,10 @@ export const GRUP_MENU_IZIN: { id: string; label: string }[] = [
   { id: 'master-toko-pemasok', label: 'Master Toko Pemasok' },
   { id: 'stock-bahan', label: 'Stock Bahan' },
   // Lainnya
+  // PERMINTAAN USER: "Pengaturan Notifikasi" DIHAPUS dari kotak Hak Akses
+  // Menu (RBAC) halaman Grup — tidak lagi bisa diberikan ke anggota grup;
+  // nilai izin lama dgn id ini otomatis dibuang validIzin() saat disimpan.
   { id: 'pengaturan', label: 'Pengaturan' },
-  // Pengaturan Notifikasi — bila TIDAK dicentang, menu "Pengaturan Notifikasi"
-  // disembunyikan dari anggota grup (owner & non-grup tetap selalu melihat).
-  { id: 'pengaturan-notifikasi', label: 'Pengaturan Notifikasi' },
   // Langganan — bila TIDAK dicentang, menu Langganan disembunyikan dari
   // anggota grup (owner & non-grup tetap selalu melihat).
   { id: 'langganan-saya', label: 'Langganan' },

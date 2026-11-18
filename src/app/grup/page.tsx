@@ -132,13 +132,13 @@ const MENU_IZIN: { id: string; label: string; grup: string }[] = [
   { id: 'stock-bahan', label: 'Stock Bahan', grup: 'Master Cetak' },
   // Pengaturan — seksi TERSENDIRI di kotak RBAC. Bila TIDAK dicentang: menu
   // Pengaturan disembunyikan dari anggota grup (owner & non-grup tetap selalu
-  // melihat).
+  // melihat). Judul seksi "SETTING" di sidebar anggota hilang bila izin di
+  // seksi ini tidak dicentang.
+  // PERMINTAAN USER: "Pengaturan Notifikasi" DIHAPUS dari kotak RBAC ini —
+  // anggota grup tidak pernah mendapat menu tsb (izin lama yang masih
+  // menyimpan 'pengaturan-notifikasi' otomatis dibuang validIzin() server
+  // saat disimpan, dan sidebar memblokir nilai lama).
   { id: 'pengaturan', label: 'Pengaturan', grup: 'Pengaturan' },
-  // Pengaturan Notifikasi — bila TIDAK dicentang: menu "Pengaturan Notifikasi"
-  // disembunyikan dari anggota grup (owner & non-grup tetap selalu melihat).
-  // Judul seksi "SETTING" di sidebar anggota hilang HANYA bila kedua izin di
-  // seksi ini tidak ada yang dicentang.
-  { id: 'pengaturan-notifikasi', label: 'Pengaturan Notifikasi', grup: 'Pengaturan' },
   // Langganan — seksi TERSENDIRI di kotak RBAC. Bila TIDAK dicentang: menu
   // Langganan disembunyikan dari anggota grup DAN judul seksi "LANGGANAN"
   // tidak muncul di sidebar anggota (owner & non-grup tetap selalu melihat).
@@ -611,7 +611,8 @@ function KartuAnggota({
                         <td className="p-2.5">
                           {a.peran === 'owner' ? 'Semua akses' : a.izin.length === 0 ? <span className="text-muted-foreground">—</span> : (
                             <div className="flex max-w-[220px] flex-wrap gap-1">
-                              {a.izin.map((z) => (
+                              {/* Izin yang tidak ada lagi di MENU_IZIN (mis. data lama 'pengaturan-notifikasi') tidak ditampilkan */}
+                              {a.izin.filter((z) => MENU_IZIN.some((m) => m.id === z)).map((z) => (
                                 <Badge key={z} variant="outline" className="text-[10px]">
                                   {MENU_IZIN.find((m) => m.id === z)?.label ?? z}
                                 </Badge>
@@ -660,7 +661,8 @@ function KartuAnggota({
                   </div>
                   {!ringkas && a.peran !== 'owner' && a.izin.length > 0 && (
                     <div className="mt-2 flex flex-wrap gap-1">
-                      {a.izin.map((z) => (
+                      {/* Izin yang tidak ada lagi di MENU_IZIN (mis. data lama 'pengaturan-notifikasi') tidak ditampilkan */}
+                      {a.izin.filter((z) => MENU_IZIN.some((m) => m.id === z)).map((z) => (
                         <Badge key={z} variant="outline" className="text-[10px]">{MENU_IZIN.find((m) => m.id === z)?.label ?? z}</Badge>
                       ))}
                     </div>
@@ -1019,9 +1021,9 @@ function HalamanTambahAnggota({
                     )}
                     {namaGrup === 'Pengaturan' && (
                       <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
-                        Bila TIDAK dicentang: menu Pengaturan / Pengaturan Notifikasi disembunyikan
-                        dari anggota. Judul seksi &quot;SETTING&quot; di sidebar anggota hilang bila
-                        kedua izin di seksi ini tidak ada yang dicentang.
+                        Bila TIDAK dicentang: menu Pengaturan disembunyikan dari
+                        anggota. Judul seksi &quot;SETTING&quot; di sidebar anggota hilang bila
+                        izin di seksi ini tidak dicentang.
                       </p>
                     )}
                   </div>
@@ -1228,9 +1230,9 @@ function HalamanEditAnggota({
                     )}
                     {namaGrup === 'Pengaturan' && (
                       <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
-                        Bila TIDAK dicentang: menu Pengaturan / Pengaturan Notifikasi disembunyikan
-                        dari anggota. Judul seksi &quot;SETTING&quot; di sidebar anggota hilang bila
-                        kedua izin di seksi ini tidak ada yang dicentang.
+                        Bila TIDAK dicentang: menu Pengaturan disembunyikan dari
+                        anggota. Judul seksi &quot;SETTING&quot; di sidebar anggota hilang bila
+                        izin di seksi ini tidak dicentang.
                       </p>
                     )}
                   </div>

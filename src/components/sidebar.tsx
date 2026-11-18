@@ -411,8 +411,8 @@ export function Sidebar({ username, role, onLogout, isOpen = true, onToggle, per
     .filter(item => {
       if (!isAnggotaGrup) return true
       // Anggota grup: hanya lihat menu yang diizinkan Owner + halaman akun.
-      // 'langganan-saya', 'pengaturan' & 'pengaturan-notifikasi' TIDAK bypass —
-      // mengikuti centangan RBAC Owner (kotak Hak Akses Menu halaman Grup Saya).
+      // 'langganan-saya' & 'pengaturan' TIDAK bypass — mengikuti centangan
+      // RBAC Owner (kotak Hak Akses Menu halaman Grup Saya).
       // Item bypass (Grup Saya & Beli Paket) IKUT HILANG bila izin "Langganan"
       // tidak dicentang — selaras dgn seksi LANGGANAN di sidebar desktop.
       if (['grup-saya', 'pilih-paket'].includes(item.featureId)) {
@@ -549,8 +549,8 @@ export function MobileBottomNav({ role, onMoreClick, username, onLogout }: Mobil
   // Admin sistem tidak melihat menu grup pelanggan (sama dgn sidebar desktop)
   const isAdminNav = role === 'admin' || role === 'superadmin'
   // ANGGOTA GRUP (RBAC Owner): menu yang tidak diizinkan DISEMBUNYIKAN dari bottom bar.
-  // 'pengaturan' & 'pengaturan-notifikasi' mengikuti izin Owner (bypass dihapus —
-  // konsisten dengan sidebar desktop). Item bypass (Grup Saya & Beli Paket)
+  // 'pengaturan' mengikuti izin Owner (bypass dihapus — konsisten dengan
+  // sidebar desktop). Item bypass (Grup Saya & Beli Paket)
   // ikut hilang bila izin "Langganan" tidak dicentang — selaras sidebar desktop.
   const bolehGrupNav = (featureId: string) => {
     if (['grup-saya', 'pilih-paket'].includes(featureId)) {

@@ -312,12 +312,15 @@ const sectionOrder: { key: string | undefined; labelKey: TranslationKey }[] = [
 // seksi (judul + seluruh item di dalamnya, TERMASUK item bypass spt Grup Saya
 // & Beli Paket) disembunyikan dari sidebar:
 // - seksi LANGGANAN hilang bila izin "Langganan" tidak dicentang.
-// - seksi SETTING hilang bila izin "Pengaturan" & "Pengaturan Notifikasi"
-//   tidak ada yang dicentang (seksi kosong → tidak dirender sama sekali).
+// - seksi SETTING hilang bila izin "Pengaturan" tidak dicentang (seksi kosong
+//   → tidak dirender sama sekali). "Pengaturan Notifikasi" sudah DIHAPUS dari
+//   kotak RBAC halaman Grup — menu ini tidak pernah untuk anggota grup.
 // Owner grup & akun non-grup selalu melihat semua seksi.
 const SEKSI_KONTROL_IZIN: Record<string, string[]> = {
   langganan: ['langganan-saya'],
-  setting: ['pengaturan', 'pengaturan-notifikasi'],
+  // 'pengaturan-notifikasi' DIHAPUS dari kotak RBAC halaman Grup (anggota tak
+  // pernah memilikinya) — seksi SETTING kini hanya dikontrol izin Pengaturan.
+  setting: ['pengaturan'],
 }
 // Item halaman akun yang tetap boleh lewat cek izin per-item (nama grup di
 // sidebar lama). Blokir level SEKSI tetap berlaku via SEKSI_KONTROL_IZIN.
