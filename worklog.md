@@ -18049,3 +18049,25 @@ Work Log:
 
 Stage Summary:
 - www.darrellsoft.com kini menjalankan Tasks 24+25+26+27+30+32+34: health endpoint tanpa query DB, API monitoring gangguan ber-key (dedupe, tanpa write rutin), kartu Status Server di panel admin dengan riwayat gangguan + notifikasi Super Admin otomatis, heartbeat 10 detik jauh lebih hemat kuota (query dedupe + cache TTL + throttle write), region default sin1, cron harian Vercel. Keep-warm 5 menit tinggal 1 langkah user: aktifkan workflow GitHub (tambahkan scope 'workflow' pada token / buat file via web) ATAU pasang monitor gratis (UptimeRobot/cron-job.org → /api/health). Tanpa itu pun, kunjungan pertama setelah idle kini hanya cold start singkat (runtime + engine hangat via ping berkala platform/cron harian), bukan "server mati 1 jam".
+
+---
+Task ID: 35
+Agent: Main
+Task: "dihalaman beranda, dikotak invoice terbaru. nama customer diatas (besar), nomor invoice dibawah (kecil) ditukar, rapikan lagi tampilannya. posisi operasional di beranda dipindah ke bawah invoice terbaru. check and fix"
+
+Work Log:
+- KONTEKS: saat sesi ini berjalan, perubahan kode ditemukan SUDAH diterapkan di working tree src/app/pembukaan/page.tsx (mtime 07:32 UTC, belum di-commit; terindikasi dikerjakan sesi paralel dengan permintaan yang sama — dialog uji milik sesi lain terlihat aktif di browser bersama saat verifikasi, dan angka kartu dev berubah antar-load). Sesi ini menuntaskan: verifikasi menyeluruh, dokumentasi, dan commit.
+- PERUBAHAN (2, murni tata tampilan, tanpa logika baru):
+  1. Kotak "Invoice Terbaru": urutan baris DITUKAR — nama customer kini di atas (text-sm font-medium, teks gelap, truncate), nomor invoice · tanggal di bawah (text-xs muted, truncate). Total + badge tipe/status di kanan, klik → detail invoice, aria-label: tidak berubah.
+  2. Strip "Operasional" (Laba Kotor / Purchase Order / Biaya Operasional / Jatuh Tempo ≤7 Hari) dipindah dari ATAS grid ke BAWAH grid "Invoice Terbaru + Pengingat Jatuh Tempo". Urutan beranda kini: Grafik/Status → Peringkat → Invoice+Pengingat → Operasional → Piutang Dagang → Menu Pintas. Kartu "Pengingat Jatuh Tempo" sengaja tidak diubah (permintaan hanya kotak Invoice Terbaru).
+- VERIFIKASI (agent-browser, login admin asli → /pembukaan):
+  * Desktop 1280: 6 baris invoice pada y 1019–1324, section Operasional y 1421–1536 → benar berada di bawah kotak invoice; scrollWidth = innerWidth = 1280 (tanpa overflow).
+  * Struktur baris terbukti 2x dengan data live: p[0] "The Kat" (text-sm font-medium) / p[1] "INV/11/26/0007 · 04 Nov 2026" (text-xs muted); pemeriksaan kedua "Budi Susanto" / "INV/10/26/0004 · 02 Okt 2026" — struktur konsisten meski data berubah.
+  * Mobile (viewport sempit): urutan DOM = Invoice Terbaru → Operasional → Piutang Dagang → Menu Pintas (mobile 1 kolom = urutan visual).
+  * eslint src/app/pembukaan/page.tsx bersih; dev server 200; tanpa page error dari perubahan ini.
+- CATATAN: angka kartu beranda berubah antar-load selama pengujian karena sesi paralel sedang menguji pada DB dev yang sama — bukan efek perubahan ini.
+- Deploy: BELUM diminta
+
+Stage Summary:
+- Kotak Invoice Terbaru di beranda kini menampilkan nama customer di atas (besar) dan nomor invoice + tanggal di bawah (kecil); strip Operasional dipindah ke bawah kotak Invoice Terbaru.
+- 1 file diubah (src/app/pembukaan/page.tsx); semua fungsi utuh. Deployment menunggu instruksi user.

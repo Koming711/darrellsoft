@@ -818,52 +818,6 @@ export default function PembukaanPage() {
           </Card>
         </div>
 
-        {/* ===== Strip operasional ===== */}
-        <section aria-label="Operasional">
-          <p className="text-[10px] uppercase tracking-wider text-stone-400 dark:text-zinc-500 font-semibold mb-2">Operasional</p>
-          <div className={`grid grid-cols-2 ${canSeeFinance ? 'lg:grid-cols-4' : ''} gap-3`}>
-            {bisaLihatProfit && (
-              <OpsCard
-                loading={loading}
-                icon={TrendingUp}
-                label="Laba Kotor"
-                value={formatRupiah(s?.cards.margin ?? 0)}
-                hint="bulan ini"
-                onClick={() => navigate('/laporan/rugi-laba')}
-              />
-            )}
-            {canSeeFinance && (
-              <>
-                <OpsCard
-                  loading={loading}
-                  icon={ClipboardList}
-                  label="Purchase Order"
-                  value={`${s?.ops.poCount ?? 0}`}
-                  hint="dibuat bulan ini"
-                  onClick={() => navigate('/purchase-order')}
-                />
-                <OpsCard
-                  loading={loading}
-                  icon={Wallet}
-                  label="Biaya Operasional"
-                  value={formatRupiah(s?.cards.expenseThisMonth ?? 0)}
-                  hint="bulan ini"
-                  onClick={() => navigate('/biaya-operasional')}
-                />
-              </>
-            )}
-            <OpsCard
-              loading={loading}
-              icon={AlarmClock}
-              label="Jatuh Tempo ≤7 Hari"
-              value={`${s?.cards.dueSoonCount ?? 0}`}
-              hint="termasuk terlambat"
-              onClick={() => navigate('/riwayat-pembayaran')}
-              tone={s?.cards.dueSoonCount ? 'amber' : 'emerald'}
-            />
-          </div>
-        </section>
-
         {/* ===== Invoice terbaru + Pengingat jatuh tempo ===== */}
         <div className="grid grid-cols-1 gap-4 md:gap-6 lg:grid-cols-5">
           <Card className="lg:col-span-3 p-0 gap-0 dark:border-zinc-800">
@@ -905,9 +859,9 @@ export default function PembukaanPage() {
                         className="w-full flex items-center gap-3 px-2 md:px-3 py-3 rounded-lg hover:bg-stone-50 dark:hover:bg-zinc-800 transition-colors text-left min-h-[52px]"
                       >
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium truncate text-stone-900 dark:text-zinc-100">{inv.number}</p>
+                          <p className="text-sm font-medium truncate text-stone-900 dark:text-zinc-100">{inv.customerName}</p>
                           <p className="text-xs text-muted-foreground truncate">
-                            {inv.customerName} · {formatTanggalID(inv.date)}
+                            {inv.number} · {formatTanggalID(inv.date)}
                           </p>
                         </div>
                         <div className="text-right shrink-0">
@@ -976,6 +930,52 @@ export default function PembukaanPage() {
             </CardContent>
           </Card>
         </div>
+
+        {/* ===== Strip operasional ===== */}
+        <section aria-label="Operasional">
+          <p className="text-[10px] uppercase tracking-wider text-stone-400 dark:text-zinc-500 font-semibold mb-2">Operasional</p>
+          <div className={`grid grid-cols-2 ${canSeeFinance ? 'lg:grid-cols-4' : ''} gap-3`}>
+            {bisaLihatProfit && (
+              <OpsCard
+                loading={loading}
+                icon={TrendingUp}
+                label="Laba Kotor"
+                value={formatRupiah(s?.cards.margin ?? 0)}
+                hint="bulan ini"
+                onClick={() => navigate('/laporan/rugi-laba')}
+              />
+            )}
+            {canSeeFinance && (
+              <>
+                <OpsCard
+                  loading={loading}
+                  icon={ClipboardList}
+                  label="Purchase Order"
+                  value={`${s?.ops.poCount ?? 0}`}
+                  hint="dibuat bulan ini"
+                  onClick={() => navigate('/purchase-order')}
+                />
+                <OpsCard
+                  loading={loading}
+                  icon={Wallet}
+                  label="Biaya Operasional"
+                  value={formatRupiah(s?.cards.expenseThisMonth ?? 0)}
+                  hint="bulan ini"
+                  onClick={() => navigate('/biaya-operasional')}
+                />
+              </>
+            )}
+            <OpsCard
+              loading={loading}
+              icon={AlarmClock}
+              label="Jatuh Tempo ≤7 Hari"
+              value={`${s?.cards.dueSoonCount ?? 0}`}
+              hint="termasuk terlambat"
+              onClick={() => navigate('/riwayat-pembayaran')}
+              tone={s?.cards.dueSoonCount ? 'amber' : 'emerald'}
+            />
+          </div>
+        </section>
 
         {/* ===== Piutang Dagang (sisa pembayaran invoice DP & invoice belum lunas — invoice pelunasan = piutang dagang) ===== */}
         <Card className="p-0 gap-0 dark:border-zinc-800">
