@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-11-19-v238'
+export const CURRENT_VERSION = '2026-11-19-v239'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,36 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-11-19-v239',
+    date: { id: '19 November 2026', en: '19 November 2026' },
+    title: {
+      id: 'Push Notification Sistem Operasi untuk Pendaftaran User Baru (Admin & Super Admin)',
+      en: 'OS-Level Push Notification for New Registrations (Admins & Super Admins)',
+    },
+    items: [
+      {
+        id: 'Pendaftaran user baru kini mengirim PUSH NOTIFIKASI sistem operasi ke seluruh perangkat Admin & Super Admin — muncul di notification bar, lock screen, dan layar depan HP meskipun aplikasi tidak sedang dibuka (Web Push API + Service Worker + Push Subscription)',
+        en: 'New registrations now send OS-level push notifications to all Admin & Super Admin devices — appears in the notification bar, lock screen, and home screen even when the app is closed (Web Push API + Service Worker + Push Subscription)',
+      },
+      {
+        id: 'Notifikasi sistem berjudul "DARRELLSOFT – PENDAFTARAN USER BARU!" dengan detail nama, perusahaan, email, WhatsApp, paket, waktu, dan status verifikasi; ikon logo Darrellsoft; ditekan → langsung membuka halaman Verifikasi Pembayaran dengan pendaftar di-highlight',
+        en: 'The system notification is titled "DARRELLSOFT – NEW USER REGISTRATION!" with name, company, email, WhatsApp, plan, time, and verification status; Darrellsoft logo icon; tapping it opens the Payment Verification page with the registrant highlighted',
+      },
+      {
+        id: 'Perangkat yang izin notifikasinya aktif terdaftar otomatis (Web Push Subscription per perangkat); logout menghapus registrasi perangkat dan login kembali mendaftarkannya ulang secara senyap — tanpa polling, tanpa koneksi realtime tambahan (hemat kuota)',
+        en: 'Devices with granted permission are registered automatically (per-device Web Push Subscription); logout removes the device registration and re-login silently re-registers it — no polling, no extra realtime connections (quota-friendly)',
+      },
+      {
+        id: 'Pengaturan suara notifikasi kini juga berlaku untuk push OS (Pengaturan → Notifikasi) — suara mati membuat push hadir senyap; mode senyap & Do Not Disturb perangkat selalu dihormati',
+        en: 'The notification sound setting now also applies to OS push (Settings → Notifications) — sound off makes push arrive silently; device silent mode & Do Not Disturb are always respected',
+      },
+      {
+        id: 'Panduan iOS: notifikasi di iPhone/iPad memerlukan PWA terpasang di Home Screen — prompt kini menampilkan langkah Add to Home Screen untuk perangkat iOS yang belum memasang aplikasi',
+        en: 'iOS guidance: notifications on iPhone/iPad require the PWA installed to Home Screen — the prompt now shows Add to Home Screen steps for iOS devices without the installed app',
+      },
+    ],
+  },
   {
     version: '2026-11-19-v238',
     date: { id: '19 November 2026', en: '19 November 2026' },

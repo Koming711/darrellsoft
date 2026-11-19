@@ -11,9 +11,17 @@
 // - Jika izin diblokir → tampilkan panduan membuka pengaturan izin browser.
 // - "Nanti Saja" → notifikasi in-app tetap berjalan; tombol Aktifkan
 //   tersedia di Pengaturan → Notifikasi.
+// - iOS/iPadOS (Safari): Web Push WAJIB dari PWA yang sudah di-Add to Home
+//   Screen (standalone). Bila belum → tampilkan panduan, JANGAN minta izin
+//   (permintaan di tab biasa iOS tidak pernah mengizinkan push).
+// - AUTO-ENSURE (admin/superadmin): bila izin sudah granted tapi perangkat
+//   belum terdaftar di server (mis. setelah logout menghapus registrasi,
+//   atau data device hilang), daftarkan ULANG secara senyap sekali per
+//   sesi — tanpa prompt, tanpa mengganggu (Task 60: setiap admin yang
+//   sudah mengaktifkan izin harus terus menerima notifikasi pendaftaran).
 
 import { useEffect, useState } from 'react'
-import { Bell, BellOff, ShieldCheck, X } from 'lucide-react'
+import { Bell, BellOff, Share2, ShieldCheck, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { useLanguage } from '@/contexts/language-context'
 import { getAuthUser } from '@/lib/auth'
@@ -25,23 +33,70 @@ import {
 } from '@/lib/push-client'
 
 const ASKED_KEY = 'notif-permission-asked-v1'
+const ENSURED_PREFIX = 'push-ensured-'
+
+function isIosLike(): boolean {
+  if (typeof navigator === 'undefined') return false
+  const ua = navigator.userAgent.toLowerCase()
+  const iosUa = /iphone|ipad|ipod/.test(ua)
+  // iPadOS 13+ menyamar sebagai Mac dengan sentuh
+  const ipadOsMac = /macintosh/.test(ua) && (navigator as Navigator & { maxTouchPoints?: number }).maxTouchPoints! > 1
+  return iosUa || ipadOsMac
+}
+
+function isStandalone(): boolean {
+  if (typeof window === 'undefined') return false
+  return (
+    window.matchMedia('(display-mode: standalone)').matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true
+  )
+}
 
 export function EnableNotificationPrompt() {
   const { language } = useLanguage()
   const [visible, setVisible] = useState(false)
+  const [iosNeedsPwa, setIosNeedsPwa] = useState(false)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
     try {
-      // Hanya user yang sudah login (prompt dipasang di DashboardLayout)
+      // Hanya user yang sudah login (prompt dipasang di DashboardLayout &
+      // Panel Admin Langganan)
       const user = getAuthUser()
       if (!user?.id) return
+      const isAdminRole = user.role === 'admin' || user.role === 'superadmin'
+
+      // ---- AUTO-ENSURE: admin/superadmin + izin granted → pastikan device
+      // terdaftar (sekali per sesi browser per user). Fire-and-forget.
+      if (isAdminRole && isPushSupported() && currentPermission() === 'granted') {
+        const ensuredKey = `${ENSURED_PREFIX}${user.id}`
+        if (!sessionStorage.getItem(ensuredKey)) {
+          sessionStorage.setItem(ensuredKey, '1')
+          subscribePush()
+            .then((res) => {
+              if (res.ok) console.log('Push device terdaftar (auto-ensure)')
+              else sessionStorage.removeItem(ensuredKey) // coba lagi berikutnya
+            })
+            .catch(() => {
+              try { sessionStorage.removeItem(ensuredKey) } catch {}
+            })
+        }
+      }
+
       // Sudah pernah dimunculkan / sudah dijawab → jangan tanya lagi
       if (localStorage.getItem(ASKED_KEY) === '1') return
       // Izin sudah diputuskan browser → jangan tanya lagi
       if (currentPermission() !== 'default') return
       // Browser/perangkat tidak mendukung push → jangan tanya (in-app tetap jalan)
       if (!isPushSupported()) return
+
+      // iOS belum standalone (belum Add to Home Screen) → jangan minta izin;
+      // tampilkan panduan PWA (permintaan izin di tab biasa iOS pasti gagal).
+      if (isIosLike() && !isStandalone()) {
+        setIosNeedsPwa(true)
+        const timer = setTimeout(() => setVisible(true), 4000)
+        return () => clearTimeout(timer)
+      }
 
       // Delay kecil agar tidak bentrok dengan UI saat pertama masuk
       const timer = setTimeout(() => setVisible(true), 4000)
@@ -107,16 +162,22 @@ export function EnableNotificationPrompt() {
       <div className="rounded-xl border bg-background shadow-2xl overflow-hidden">
         <div className="flex items-start gap-3 p-4 pb-2">
           <div className="mt-0.5 flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-600 dark:bg-amber-950 dark:text-amber-400">
-            <Bell className="h-5 w-5" />
+            {iosNeedsPwa ? <Share2 className="h-5 w-5" /> : <Bell className="h-5 w-5" />}
           </div>
           <div className="min-w-0 flex-1">
             <h3 className="text-sm font-bold leading-snug">
-              {language === 'en' ? 'ENABLE DARRELLSOFT NOTIFICATIONS' : 'AKTIFKAN NOTIFIKASI DARRELLSOFT'}
+              {iosNeedsPwa
+                ? (language === 'en' ? 'INSTALL DARRELLSOFT TO HOME SCREEN' : 'PASANG DARRELLSOFT KE HOME SCREEN')
+                : (language === 'en' ? 'ENABLE DARRELLSOFT NOTIFICATIONS' : 'AKTIFKAN NOTIFIKASI DARRELLSOFT')}
             </h3>
             <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
-              {language === 'en'
-                ? 'Enable notifications so you never miss important information from Darrellsoft.'
-                : 'Aktifkan notifikasi agar Anda tidak ketinggalan informasi penting dari Darrellsoft.'}
+              {iosNeedsPwa
+                ? (language === 'en'
+                  ? 'On iPhone/iPad, notifications only work from the installed app. Tap the Share button in Safari > "Add to Home Screen", open Darrellsoft from the new icon, then enable notifications.'
+                  : 'Di iPhone/iPad, notifikasi hanya berfungsi dari aplikasi yang dipasang. Tekan tombol Bagikan di Safari > "Tambahkan ke Home Screen", buka Darrellsoft dari ikon baru, lalu aktifkan notifikasi.')
+                : (language === 'en'
+                  ? 'Enable notifications so you never miss important information from Darrellsoft.'
+                  : 'Aktifkan notifikasi agar Anda tidak ketinggalan informasi penting dari Darrellsoft.')}
             </p>
           </div>
           <button
@@ -129,48 +190,58 @@ export function EnableNotificationPrompt() {
           </button>
         </div>
 
-        <div className="px-4 pb-3">
-          <p className="text-[11px] font-medium text-muted-foreground">
-            {language === 'en' ? 'By enabling notifications, you will receive:' : 'Dengan mengaktifkan notifikasi, Anda akan menerima:'}
-          </p>
-          <ul className="mt-1.5 space-y-1 text-[11px] text-muted-foreground">
-            <li className="flex items-center gap-1.5">
-              <ShieldCheck className="h-3 w-3 flex-shrink-0 text-emerald-500" />
-              {language === 'en' ? 'Important notifications from the app.' : 'Pemberitahuan penting dari aplikasi.'}
-            </li>
-            <li className="flex items-center gap-1.5">
-              <Bell className="h-3 w-3 flex-shrink-0 text-amber-500" />
-              {language === 'en' ? 'Subscription renewal reminders.' : 'Pengingat masa berlangganan.'}
-            </li>
-            <li className="flex items-center gap-1.5">
-              <BellOff className="h-3 w-3 flex-shrink-0 text-slate-400" />
-              {language === 'en' ? 'Account & service info per your access rights.' : 'Informasi akun & layanan sesuai hak akses Anda.'}
-            </li>
-          </ul>
-        </div>
+        {!iosNeedsPwa && (
+          <div className="px-4 pb-3">
+            <p className="text-[11px] font-medium text-muted-foreground">
+              {language === 'en' ? 'By enabling notifications, you will receive:' : 'Dengan mengaktifkan notifikasi, Anda akan menerima:'}
+            </p>
+            <ul className="mt-1.5 space-y-1 text-[11px] text-muted-foreground">
+              <li className="flex items-center gap-1.5">
+                <ShieldCheck className="h-3 w-3 flex-shrink-0 text-emerald-500" />
+                {language === 'en' ? 'Important notifications from the app.' : 'Pemberitahuan penting dari aplikasi.'}
+              </li>
+              <li className="flex items-center gap-1.5">
+                <Bell className="h-3 w-3 flex-shrink-0 text-amber-500" />
+                {language === 'en' ? 'Subscription renewal reminders.' : 'Pengingat masa berlangganan.'}
+              </li>
+              <li className="flex items-center gap-1.5">
+                <BellOff className="h-3 w-3 flex-shrink-0 text-slate-400" />
+                {language === 'en' ? 'Account & service info per your access rights.' : 'Informasi akun & layanan sesuai hak akses Anda.'}
+              </li>
+            </ul>
+          </div>
+        )}
 
         <div className="flex items-center gap-2 border-t bg-muted/40 px-4 py-3">
-          <button
-            type="button"
-            onClick={enable}
-            disabled={busy}
-            className="inline-flex h-9 flex-1 items-center justify-center rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60"
-          >
-            {busy
-              ? language === 'en'
-                ? 'Enabling…'
-                : 'Mengaktifkan…'
-              : language === 'en'
-                ? 'Enable Notifications'
-                : 'Aktifkan Notifikasi'}
-          </button>
-          <button
-            type="button"
-            onClick={dismiss}
-            className="inline-flex h-9 items-center justify-center rounded-lg border px-3 text-xs font-medium transition-colors hover:bg-muted"
-          >
-            {language === 'en' ? 'Maybe Later' : 'Nanti Saja'}
-          </button>
+          {iosNeedsPwa ? (
+            <button
+              type="button"
+              onClick={dismiss}
+              className="inline-flex h-9 flex-1 items-center justify-center rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+            >
+              {language === 'en' ? 'Got it' : 'Mengerti'}
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={enable}
+                disabled={busy}
+                className="inline-flex h-9 flex-1 items-center justify-center rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60"
+              >
+                {busy
+                  ? (language === 'en' ? 'Enabling…' : 'Mengaktifkan…')
+                  : (language === 'en' ? 'Enable Notifications' : 'Aktifkan Notifikasi')}
+              </button>
+              <button
+                type="button"
+                onClick={dismiss}
+                className="inline-flex h-9 items-center justify-center rounded-lg border px-3 text-xs font-medium transition-colors hover:bg-muted"
+              >
+                {language === 'en' ? 'Maybe Later' : 'Nanti Saja'}
+              </button>
+            </>
+          )}
         </div>
       </div>
     </div>

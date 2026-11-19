@@ -155,6 +155,14 @@ export default function PengaturanNotifikasiPage() {
     setSoundOn(on)
     saveToggle(SOUND_MUTE_KEY, on ? '0' : '1')
     if (on) playNotifSound('info')
+    // Sinkron ke server (Setting push_sound:<userId>) — dipakai server saat
+    // membangun payload PUSH (silent notification) untuk SEMUA perangkat user.
+    // Fire-and-forget: preferensi push tidak boleh menggagalkan toggle in-app.
+    authFetch('/api/notifications/push-sound', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ on }),
+    }).catch(() => {})
   }
 
   // Volume ringtone (0–100) — tersimpan per perangkat; demo bunyi pendek

@@ -24,6 +24,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { getAuthUser } from '@/lib/auth'
 import { NotificationBell } from '@/components/notification-bell'
 import { NotificationPopupHost } from '@/components/notification-popup-host'
+import { EnableNotificationPrompt } from '@/components/enable-notification-prompt'
 import { HubTabs, type HubTab } from './hub-tabs'
 import { AdminSidebar, type AdminTab } from './admin-sidebar'
 import { BerandaContent } from './beranda-content'
@@ -197,6 +198,11 @@ function AdminPanelInner() {
           Catatan: dashboard-layout (aplikasi utama) punya host sendiri —
           keduanya tidak pernah termuat bersamaan karena beda route. */}
       <NotificationPopupHost />
+
+      {/* Task 60: izin push notification (penjelasan → minta izin → subscribe)
+          juga tersedia di Panel Admin Langganan — admin yang bekerja di panel
+          tetap mendapat penawaran aktivasi push OS untuk pendaftaran baru. */}
+      <EnableNotificationPrompt />
 
       <AdminSidebar
         open={drawerOpen}

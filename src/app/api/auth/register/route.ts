@@ -219,7 +219,10 @@ export async function POST(request: NextRequest) {
             `Status: MENUNGGU VERIFIKASI`,
           refKey: `[ref:reg:${calon.id}]`,
           type: 'registration',
-          link: '/panel-admin?tab=pelanggan&sub=baru',
+          // Deep-link: klik notifikasi (push OS / Pusat Notifikasi) langsung
+          // membuka halaman Verifikasi Pembayaran dgn baris pendaftar ini
+          // di-highlight (tombol VERIFIKASI/TOLAK tersedia di situ).
+          link: `/panel-admin?tab=pembayaran&verifikasi=${calon.id}`,
           // Ringkasan MINIMAL untuk popup realtime TERSTRUKTUR (sama dgn alur
           // /api/register lama) — TANPA password/data rahasia. Tanpa field ini
           // popup jatuh ke kartu generik: hilang tombol VERIFIKASI SEKARANG,

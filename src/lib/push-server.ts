@@ -93,11 +93,31 @@ export interface PushPayload {
   body: string
   link: string
   type: string
+  /** Suara notifikasi (default true). Diisi otomatis dari Setting
+   *  push_sound:<userId> — SW memakai ini utk silent notification. */
+  sound?: boolean
 }
 
 export interface PushResult {
   sent: number
   failed: number
+}
+
+/**
+ * Baca preferensi suara push milik user (Setting key push_sound:<userId>).
+ * Default: NYALA (tanpa baris Setting = suara aktif). Gagal DB → default.
+ * 1 SELECT kecil per penerima — event-driven (hanya saat push benar2 dikirim).
+ */
+async function readPushSoundPref(userId: string): Promise<boolean> {
+  try {
+    const row = await db.setting.findUnique({
+      where: { key: `push_sound:${userId}` },
+      select: { value: true },
+    })
+    return row?.value !== '0'
+  } catch {
+    return true
+  }
 }
 
 /**
@@ -122,12 +142,18 @@ export async function sendWebPushToUser(
     })
     if (devices.length === 0) return out
 
+    // Suara mengikuti preferensi user (tanpa Setting = nyala)
+    const wirePayload: PushPayload = {
+      ...payload,
+      sound: payload.sound ?? (await readPushSoundPref(userId)),
+    }
+
     await Promise.all(
       devices.map(async (d) => {
         try {
           await wp.sendNotification(
             { endpoint: d.endpoint, keys: { p256dh: d.p256dh, auth: d.auth } },
-            JSON.stringify(payload)
+            JSON.stringify(wirePayload)
           )
           out.sent++
           await db.pushDevice

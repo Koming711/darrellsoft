@@ -1,4 +1,4 @@
-const CACHE_NAME = 'darrell-soft-v238';
+const CACHE_NAME = 'darrell-soft-v239';
 // Cache data API TIDAK ikut versi deploy → data yang pernah dibuka
 // tetap tersedia offline meskipun aplikasi baru di-deploy.
 // v2: kunci cache kini PER-USER (lihat apiCacheKeyRequest) — cache lama
@@ -323,6 +323,11 @@ self.addEventListener('fetch', (event) => {
 //   (hindari dobel dengan popup in-app); teruskan payload ke halaman via
 //   postMessage → popup in-app yang menampilkan.
 // - App di background / ditutup → tampilkan notifikasi sistem (push OS).
+// - type 'registration' → judul OS spesifik per permintaan owner (Task 60):
+//   "DARRELLSOFT – PENDAFTARAN USER BARU!" (judul popup in-app TIDAK berubah).
+// - payload.sound === false → notifikasi senyap (silent) — menghormati
+//   pengaturan suara notifikasi user (Pengaturan → Notifikasi). Mode senyap
+//   & Do Not Disturb perangkat TETAP dihormati OS secara otomatis.
 self.addEventListener('push', (event) => {
   var payload = { id: '', title: 'Darrellsoft', body: '', link: '/', type: 'info' };
   try {
@@ -333,6 +338,27 @@ self.addEventListener('push', (event) => {
   } catch (e) {
     try { payload.body = event.data ? event.data.text() : ''; } catch (_) {}
   }
+
+  // Suara: default NYALA; pengaturan user (Setting push_sound:<uid>) dikirim
+  // server dalam payload.sound. Silent juga mematikan getaran.
+  var soundOn = payload.sound !== false;
+
+  // Judul OS untuk notifikasi pendaftaran akun baru (khusus Admin/Super Admin)
+  var osTitle = payload.title || 'Darrellsoft';
+  if (payload.type === 'registration') {
+    osTitle = 'DARRELLSOFT – PENDAFTARAN USER BARU!';
+  }
+
+  var options = {
+    body: payload.body || '',
+    icon: '/icon-192x192.png',
+    badge: '/icon-192x192.png',
+    tag: payload.id || payload.type || 'darrell-soft',
+    renotify: !!payload.id,
+    data: { link: payload.link || '/', id: payload.id, type: payload.type },
+    vibrate: soundOn ? [100, 50, 100] : undefined,
+    silent: !soundOn
+  };
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (clientList) {
@@ -346,15 +372,7 @@ self.addEventListener('push', (event) => {
         });
         return;
       }
-      return self.registration.showNotification(payload.title || 'Darrellsoft', {
-        body: payload.body || '',
-        icon: '/icon-192x192.png',
-        badge: '/icon-192x192.png',
-        tag: payload.id || payload.type || 'darrell-soft',
-        renotify: !!payload.id,
-        data: { link: payload.link || '/', id: payload.id, type: payload.type },
-        vibrate: [100, 50, 100]
-      });
+      return self.registration.showNotification(osTitle, options);
     })
   );
 });

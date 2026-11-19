@@ -117,6 +117,35 @@ export function setAuthUser(user: User): void {
 
 export function clearAuthUser(): void {
   if (typeof window === 'undefined') return
+  // PUSH UNSUBSCRIBE (keamanan perangkat bersama): saat sesi berakhir
+  // (logout manual / takeover perangkat kedua / sesi dicabut server),
+  // hapus registrasi push device INI milik akun yang keluar — orang lain
+  // yang memakai perangkat tidak boleh terus menerima push akun admin.
+  // Fire-and-forget; device akan terdaftar ulang otomatis (auto-ensure)
+  // bila akun yang sama login kembali di perangkat ini.
+  try {
+    const rawAuthPush = localStorage.getItem('auth')
+    const pushUser = rawAuthPush ? JSON.parse(rawAuthPush) : null
+    if (pushUser?.id && 'serviceWorker' in navigator && 'PushManager' in window) {
+      navigator.serviceWorker
+        .getRegistration()
+        .then(async (reg) => {
+          const sub = reg ? await reg.pushManager.getSubscription().catch(() => null) : null
+          if (!sub || !reg) return
+          const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+          headers['x-user-id'] = String(pushUser.id)
+          if (pushUser.role) headers['x-user-role'] = String(pushUser.role)
+          await fetch(
+            `/api/notifications/devices?endpoint=${encodeURIComponent(sub.endpoint)}`,
+            { method: 'DELETE', headers, keepalive: true }
+          ).catch(() => {})
+          await sub.unsubscribe().catch(() => {})
+        })
+        .catch(() => {})
+    }
+  } catch {
+    /* ignore */
+  }
   // LOGIN 1 PERANGKAT: cabut sesi perangkat ini di server (status → revoked)
   // sehingga akun boleh login kembali di perangkat lain. Hanya sesi milik
   // perangkat INI yang dicabut (identifikasi via device token) — fire-and-forget.
