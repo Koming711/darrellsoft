@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-11-19-v244'
+export const CURRENT_VERSION = '2026-11-19-v245'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,20 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-11-19-v245',
+    date: { id: '19 November 2026', en: '19 November 2026' },
+    title: {
+      id: 'Tombol Login Masuk di Beranda Lebih Kecil (Mobile)',
+      en: 'Smaller Login Button on Landing Page (Mobile)',
+    },
+    items: [
+      {
+        id: 'Tombol "Login Masuk" di pojok kanan atas beranda kini lebih kecil di layar mobile — tinggi lebih pendek, teks lebih kecil, dan ukuran teks memakai piksel tetap sehingga tidak ikut membesar saat pengaturan ukuran font aplikasi diperbesar',
+        en: 'The "Login" button in the top-right corner of the landing page is now smaller on mobile screens — shorter height, smaller text, and a fixed-pixel text size so it no longer grows when the app font-size setting is enlarged',
+      },
+    ],
+  },
   {
     version: '2026-11-19-v244',
     date: { id: '19 November 2026', en: '19 November 2026' },

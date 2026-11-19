@@ -1206,8 +1206,8 @@ export default function Home() {
               <LanguageToggle compact />
               <ThemeToggle className="text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10" />
             </div>
-            <Button onClick={() => goToLogin()} className="ripple-btn bg-gradient-to-r from-emerald-600 to-teal-400 hover:from-emerald-700 hover:to-teal-500 text-white shadow-md shadow-emerald-600/20 hover:shadow-lg hover:shadow-emerald-600/30 transition-all duration-300 text-xs px-2.5 py-1.5 h-8 whitespace-nowrap">
-              {t.nav_login} <ChevronRight className="ml-1 w-3 h-3" />
+            <Button onClick={() => goToLogin()} className="ripple-btn bg-gradient-to-r from-emerald-600 to-teal-400 hover:from-emerald-700 hover:to-teal-500 text-white shadow-md shadow-emerald-600/20 hover:shadow-lg hover:shadow-emerald-600/30 transition-all duration-300 text-[11px] px-2 py-1 h-7 whitespace-nowrap">
+              {t.nav_login} <ChevronRight className="ml-0.5 size-2.5" />
             </Button>
           </div>
         </div>

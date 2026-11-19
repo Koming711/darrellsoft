@@ -18702,3 +18702,24 @@ Work Log:
 
 Stage Summary:
 - DEPLOY SUKSES: www.darrellsoft.com kini menjalankan v244 (membawa v242+v243). Build Ready in 2m, alias dipasang otomatis, db push no-op (nol migrasi), schema lokal kembali sqlite. Verifikasi 6 titik lolos semua: health 200 fresh-boot, SW v244 + marker tes push, changelog v244, i18n Tes Push Sistem, kelas responsif QRIS v243, kelas fit-mobile v242 di chunk /daftar. Nol perubahan data produksi; token hanya dipakai sementara di env shell dan tidak pernah disimpan.
+
+---
+Task ID: 70
+Agent: Main
+Task: Perkecil lagi tombol "Login Masuk" di navbar landing page tampilan mobile — perintah owner "dihalaman landing tampilan mobile, tombol login masuk dikecilin lagi. fix"
+
+Work Log:
+- Kondisi awal (src/app/page.tsx baris 1209): tombol mobile "Login Masuk" = text-xs px-2.5 py-1.5 h-8 (tinggi 32px @root 16px; 36px @root 18px karena owner memakai app_font_size=large → semua utility rem ikut membesar — itulah kenapa terasa besar lagi). Tombol desktop (hidden md:flex) tidak disentuh.
+- FIX (src/app/page.tsx, hanya tombol mobile): text-xs px-2.5 py-1.5 h-8 → text-[11px] px-2 py-1 h-7 (tinggi 28px; teks 11px PIKSEL TETAP sehingga tidak ikut membesar saat pengaturan font aplikasi diperbesar — akar keluhan "besar lagi" karena skala rem).
+- BUG TERSEMBUNYI DITEMUKAN & DIPERBAIKI: chevron tombol memakai w-3 h-3 (dan awalnya saya turunkan ke w-2.5 h-2.5) tapi terukur konsisten 16px di browser — akar masalah: rule bawaan shadcn Button `[&_svg:not([class*='size-'])]:size-4` ber-spesificity (0,1,1) > kelas utilitas (0,1,0), sehingga ukuran chevron SELALU dipaksa 16px (override diam sejak dulu; w-3 lama pun sebenarnya tak pernah 12px). Solusi benar: pakai class `size-2.5` (selector shadcn eksplisit mengecualikan svg ber-class size-*) → chevron kini benar-benar 10×10px.
+- VERSION BUMP: changelog.ts CURRENT_VERSION → '2026-11-19-v245' + entri changelog v245 (id/en); public/sw.js CACHE_NAME v244 → v245.
+- eslint page.tsx + changelog.ts = 0 error (2x run, termasuk setelah revisi size-2.5).
+- E2E REAL BROWSER (agent-browser, dev lokal, landing publik tanpa login):
+  * 390px: tombol terlihat 110×28px, font computed 11px, chevron 10×10px — semua target tercapai (dulu 32px tinggi + chevron 16px).
+  * 320px (layar terkecil): tetap 110×28px, jarak kanan 16px, TIDAK ada overflow-x (scrollWidth == innerWidth).
+  * Console & page errors: bersih. Screenshot /tmp/v245-mobile-390.png & /tmp/v245-mobile-320.png — tombol kecil rapi di navbar, tanpa overflow.
+  * Catatan: popup "Versi Baru!" tidak tampil di landing guest (logika popup konteks aplikasi) — bukti bump cukup dari kode changelog v245; akan terlihat di aplikasi setelah deploy.
+- BELUM DIDEPLY — menunggu perintah deploy owner (v245 akan naik bersama rilis berikutnya).
+
+Stage Summary:
+- Tombol "Login Masuk" navbar landing mobile kini KEASLI kecil: tinggi 28px, teks 11px piksel-tetap (kebal pengaturan font besar), chevron 10px (bug override shadcn size-4 ditemukan & dipatahkan dengan class size-*). Terverifikasi browser di 390px & 320px tanpa overflow, eslint bersih, versi v245 siap. Menunggu perintah deploy.
