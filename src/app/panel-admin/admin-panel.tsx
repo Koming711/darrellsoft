@@ -6,7 +6,7 @@
 // Konten = komponen lama yang sudah ada (tidak ditulis ulang) — sesuai
 // permintaan "ganti panel admin … dan sesuaikan dengan conten yang ada".
 
-import { Suspense, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import {
   Menu,
@@ -21,6 +21,9 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { getAuthUser } from '@/lib/auth'
+import { NotificationBell } from '@/components/notification-bell'
+import { NotificationPopupHost } from '@/components/notification-popup-host'
 import { HubTabs, type HubTab } from './hub-tabs'
 import { AdminSidebar, type AdminTab } from './admin-sidebar'
 import { BerandaContent } from './beranda-content'
@@ -117,6 +120,13 @@ function AdminPanelInner() {
   const activeSub = subs?.some((s) => s.key === rawSub) ? rawSub : subs?.[0]?.key || ''
 
   const [drawerOpen, setDrawerOpen] = useState(false)
+  // Role untuk ikon Pusat Notifikasi (hanya admin/superadmin yang me-render lonceng;
+  // selama belum terbaca komponen diam → tanpa flash).
+  const [role, setRole] = useState('')
+
+  useEffect(() => {
+    setRole(getAuthUser()?.role ?? '')
+  }, [])
 
   const navigate = (t: AdminTab, sub?: string) => {
     const q = sub ? `?tab=${t}&sub=${sub}` : `?tab=${t}`
@@ -180,6 +190,14 @@ function AdminPanelInner() {
 
   return (
     <>
+      {/* PERMINTAAN USER: popup realtime pendaftaran & ringtone JUGA aktif di
+          Panel Admin Langganan — admin yang sedang berada di panel tetap
+          menerima popup + suara tanpa membuka dashboard utama. Host dipasang
+          SATU kali di shell (koneksi socket singleton dibagi, tidak dobel).
+          Catatan: dashboard-layout (aplikasi utama) punya host sendiri —
+          keduanya tidak pernah termuat bersamaan karena beda route. */}
+      <NotificationPopupHost />
+
       <AdminSidebar
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
@@ -192,7 +210,9 @@ function AdminPanelInner() {
 
       {/* Kolom konten */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Bar atas MOBILE — hamburger drawer (desktop: cukup sidebar) */}
+        {/* Bar atas MOBILE — hamburger drawer (desktop: cukup sidebar).
+            PERMINTAAN USER: ikon Pusat Notifikasi (lonceng) ikut tampil di
+            ujung kanan bar — konsisten dgn header aplikasi utama. */}
         <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b bg-white px-3 shadow-sm dark:bg-slate-950 lg:hidden">
           <Button
             variant="ghost"
@@ -202,10 +222,11 @@ function AdminPanelInner() {
           >
             <Menu className="h-5 w-5" />
           </Button>
-          <div className="min-w-0 leading-tight">
+          <div className="min-w-0 flex-1 leading-tight">
             <div className="truncate text-sm font-bold">{SECTIONS[tab].title}</div>
             <div className="truncate text-[10px] text-muted-foreground">Panel Admin Langganan</div>
           </div>
+          <NotificationBell role={role} />
         </header>
 
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">

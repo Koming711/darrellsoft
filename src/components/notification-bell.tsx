@@ -248,8 +248,10 @@ export function NotificationBell({ role, className }: NotificationBellProps) {
     setOpen(false)
     startNavigation()
     window.dispatchEvent(new CustomEvent('navigation-start'))
-    // Halaman "Pengguna & Pembeli" dihapus — verifikasi pendaftar kini di Panel Admin.
-    router.push('/panel-admin?tab=pelanggan&sub=baru')
+    // PERMINTAAN USER: klik item pendaftaran di Pusat Notifikasi → LANGSUNG ke
+    // halaman VERIFIKASI PEMBAYARAN (Panel Admin → Pendaftar Baru, ?tab=pembayaran)
+    // — antrean bukti transfer yang menunggu verifikasi — bukan daftar Pengguna.
+    router.push('/panel-admin?tab=pembayaran')
     void reg
   }
 

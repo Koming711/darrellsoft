@@ -24,6 +24,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { getAuthUser } from '@/lib/auth'
+import { NotificationBell } from '@/components/notification-bell'
 import { useAdminCountsStore } from '@/stores/admin-counts-store'
 
 export type AdminTab =
@@ -165,16 +166,18 @@ export function AdminSidebar({
           </button>
         </div>
 
-        {/* Header desktop */}
+        {/* Header desktop — PERMINTAAN USER: ikon Pusat Notifikasi (lonceng)
+            juga tampil di Panel Admin Langganan, di ujung kanan header. */}
         <div className="hidden border-b border-border p-4 lg:block">
           <div className="flex items-center gap-2">
             <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-emerald-600">
               <ShieldCheck className="h-4 w-4 text-white" />
             </span>
-            <div className="min-w-0 leading-tight">
+            <div className="min-w-0 flex-1 leading-tight">
               <p className="truncate text-sm font-bold">Panel Admin Langganan</p>
               <p className="truncate text-[10px] capitalize text-muted-foreground">{role || 'admin'}</p>
             </div>
+            <NotificationBell role={role} />
           </div>
         </div>
 
