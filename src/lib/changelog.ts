@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-11-16-v233'
+export const CURRENT_VERSION = '2026-11-19-v236'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,40 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-11-19-v236',
+    date: { id: '19 November 2026', en: '19 November 2026' },
+    title: {
+      id: 'Satu Data Perusahaan untuk Semua Akun Grup + Riwayat Hari Ini Diperbaiki',
+      en: 'One Shared Company Dataset for Group Accounts + Today Tab Fixed',
+    },
+    items: [
+      {
+        id: 'Data perusahaan grup kini SATU dataset bersama: customer/invoice/pembayaran/stok bahan/riwayat yang dibuat owner maupun anggota langsung terlihat oleh semua akun berizin, tersinkron realtime antar anggota tanpa menunggu refresh',
+        en: 'Group company data is now ONE shared dataset: customers/invoices/payments/stock/history created by owner or members are instantly visible to all permitted accounts, synced realtime without refresh',
+      },
+      {
+        id: 'Perbaikan tab "Hari ini" di riwayat Potong Kertas & Hitung Cetakan: data yang dibuat pagi hari (00:00–07:00 WIB) tidak lagi lenyap dari periode Hari ini',
+        en: 'Fixed the "Today" tab in Potong Kertas & Hitung Cetakan history: records made early morning (WIB) no longer disappear from the Today period',
+      },
+      {
+        id: 'Perbaikan role Admin grup yang gagal memperbarui Master Bahan',
+        en: 'Fixed group Admin role failing to update Master Bahan (paper master)',
+      },
+      {
+        id: 'Menu yang tidak dicentang di Matrix Hak Akses kini disembunyikan total dari navigasi (tanpa badge PRO)',
+        en: 'Unchecked menus in the Access Matrix are now fully hidden from navigation (no more PRO badge)',
+      },
+      {
+        id: '"Pengaturan Notifikasi" dihapus dari kotak Hak Akses Menu halaman Grup',
+        en: '"Notification Settings" removed from the group Access Menu box',
+      },
+      {
+        id: 'Beranda: kotak Invoice Terbaru menjadi tabel di desktop (tetap kartu di mobile); Pusat Notifikasi bisa hapus per item & popover lebih ringkas di mobile',
+        en: 'Home: Latest Invoices becomes a table on desktop (cards on mobile); Notification Center supports per-item delete & a more compact mobile popover',
+      },
+    ],
+  },
   {
     version: '2026-11-16-v233',
     date: { id: '16 November 2026', en: '16 November 2026' },
