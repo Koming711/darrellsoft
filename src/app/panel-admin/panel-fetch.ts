@@ -27,7 +27,8 @@ export async function panelFetch<T = Record<string, unknown>>(
 
     if (res.status === 401 || d.code === 'UNAUTHENTICATED') {
       // Sesi kadaluarsa / tidak valid → bersihkan & login ulang
-      try { clearAuthUser() } catch { /* ignore */ }
+      // Task 68: keep push — akhir sesi paksa, bukan logout manual.
+      try { clearAuthUser({ keepPush: true }) } catch { /* ignore */ }
       if (typeof window !== 'undefined') {
         window.location.href = '/login'
       }

@@ -146,7 +146,9 @@ function LoginContent() {
         // Pemulihan diri: tombol "Gunakan Perangkat Ini" (takeover), atau
         // lewat admin (Hubungi Administrator / Panel Admin).
         if (data?.deviceConflict) {
-          clearAuthUser() // pastikan tidak ada sesi basi perangkat ini
+          // Task 68: perangkat ini DITOLAK (sesi aktif di perangkat lain) —
+          // keep push: subscription milik admin, bukan milik sesi.
+          clearAuthUser({ keepPush: true }) // pastikan tidak ada sesi basi perangkat ini
           setDeviceBlocked({
             warningMessage: typeof data.warningMessage === 'string' ? data.warningMessage : '',
             activeDevice: data.activeDevice || null,

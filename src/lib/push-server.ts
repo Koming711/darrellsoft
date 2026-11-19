@@ -9,6 +9,7 @@
 //   tandai device 404/410 tidak aktif, catat riwayat NotificationDelivery.
 // - Fire-and-forget friendly: error tidak pernah melempar ke alur utama.
 
+import { createECDH } from 'crypto'
 import { db } from '@/lib/db'
 import type { webpush as WebPushType } from 'web-push'
 
@@ -25,6 +26,37 @@ async function getWebPush(): Promise<WebPushModule | null> {
   return webpushPromise
 }
 
+/**
+ * Derive public key VAPID dari private key (ECDSA P-256).
+ * Dipakai untuk self-check: public & private HARUS satu pasangan.
+ * Public key yang TIDAK cocok dgn private menyebabkan SETIAP send gagal
+ * (403 UnauthorizedRegistration) — penyebab senyap push tidak pernah muncul.
+ * Mengembalikan '' bila private key tidak valid.
+ */
+function derivePublicFromPrivate(privateKeyB64u: string): string {
+  try {
+    const d = Buffer.from(privateKeyB64u, 'base64url')
+    if (d.length !== 32) return ''
+    const ecdh = createECDH('prime256v1')
+    ecdh.setPrivateKey(d)
+    return ecdh.getPublicKey('base64url') // titik publik uncompressed 65 byte
+  } catch {
+    return ''
+  }
+}
+
+/** Pastikan public & private benar-benar satu pasangan (auto-heal bila tidak). */
+function healVapidPair(publicKey: string, privateKey: string, subject: string) {
+  const derived = derivePublicFromPrivate(privateKey)
+  if (derived && derived !== publicKey) {
+    console.warn(
+      '[push-server] VAPID public key TIDAK cocok dengan private key — memakai public hasil derive agar pasangan valid (auto-heal). Update env VAPID_PUBLIC_KEY sesuai private key.'
+    )
+    return { publicKey: derived, privateKey, subject }
+  }
+  return { publicKey, privateKey, subject }
+}
+
 /** Ambil atau buat kunci VAPID (env → Setting DB → generate & simpan). */
 export async function getVapidKeys(): Promise<{
   publicKey: string
@@ -35,7 +67,7 @@ export async function getVapidKeys(): Promise<{
   let privateKey = process.env.VAPID_PRIVATE_KEY?.trim() || ''
   const subject = process.env.VAPID_SUBJECT?.trim() || 'mailto:support@darrellsoft.com'
 
-  if (publicKey && privateKey) return { publicKey, privateKey, subject }
+  if (publicKey && privateKey) return healVapidPair(publicKey, privateKey, subject)
 
   // Fallback: Setting DB (server-only read — tidak pernah masuk public-settings)
   try {
@@ -45,7 +77,7 @@ export async function getVapidKeys(): Promise<{
     const map = new Map(rows.map((r) => [r.key, r.value]))
     publicKey = publicKey || map.get('vapid_public') || ''
     privateKey = privateKey || map.get('vapid_private') || ''
-    if (publicKey && privateKey) return { publicKey, privateKey, subject }
+    if (publicKey && privateKey) return healVapidPair(publicKey, privateKey, subject)
 
     // Fallback terakhir: generate sekali & simpan (get-or-create, toleran race)
     const wp = await getWebPush()
@@ -121,9 +153,50 @@ async function readPushSoundPref(userId: string): Promise<boolean> {
 }
 
 /**
+ * Opsi pengiriman per tipe notifikasi (Task 68):
+ * - TTL: registration 2 jam (pendaftaran butuh tindakan cepat — jangan antar
+ *   notifikasi basi); tes 10 menit; lainnya 24 jam.
+ * - urgency high → Android (FCM) mengantar segera walau perangkat Doze /
+ *   layar mati — penting agar notifikasi pendaftaran muncul REALTIME.
+ * - topic → pesan pending pada push service saling menggantikan (tidak
+ *   menumpuk) untuk event yang sama.
+ */
+function pushOptions(
+  type: string
+): { TTL: number; urgency?: 'very-low' | 'low' | 'normal' | 'high'; topic?: string } {
+  if (type === 'registration') return { TTL: 2 * 60 * 60, urgency: 'high', topic: 'ds-reg' }
+  if (type === 'test') return { TTL: 10 * 60, urgency: 'high', topic: 'ds-test' }
+  return { TTL: 24 * 60 * 60, urgency: 'normal', topic: 'ds-info' }
+}
+
+/** Catat riwayat pengiriman push (1 baris agregat per notif+user) — anti duplikat + diagnosabilitas. */
+async function recordDelivery(
+  payloadId: string,
+  userId: string,
+  status: string,
+  error: string
+): Promise<void> {
+  await db.notificationDelivery
+    .upsert({
+      where: {
+        notificationId_userId_channel: {
+          notificationId: payloadId,
+          userId,
+          channel: 'push',
+        },
+      },
+      update: { status, error, sentAt: new Date() },
+      create: { notificationId: payloadId, userId, channel: 'push', status, error },
+    })
+    .catch(() => {})
+}
+
+/**
  * Kirim push ke semua perangkat AKTIF milik user.
  * - Endpoint 404/410 → device dimatikan (isActive=false).
- * - Riwayat dicatat di NotificationDelivery (unique per notif+user+channel).
+ * - Riwayat dicatat di NotificationDelivery (unique per notif+user+channel)
+ *   dengan KODE STATUS asli dari push service — agar penyebab kegagalan
+ *   (kunci VAPID salah, endpoint mati, payload rusak) langsung terbaca.
  * - Tidak pernah melempar error ke pemanggil.
  */
 export async function sendWebPushToUser(
@@ -134,13 +207,21 @@ export async function sendWebPushToUser(
   if (!userId) return out
   try {
     const wp = await ensureVapidConfigured()
-    if (!wp) return out
+    if (!wp) {
+      await recordDelivery(payload.id, userId, 'failed', 'webpush_module_unavailable')
+      return out
+    }
 
     const devices = await db.pushDevice.findMany({
       where: { userId, isActive: true },
       select: { id: true, endpoint: true, p256dh: true, auth: true },
     })
-    if (devices.length === 0) return out
+    if (devices.length === 0) {
+      // Tanpa perangkat aktif → push tidak dikirim. Catat agar terlihat di
+      // diagnostik (sebelumnya senyap total — terlihat seperti "push mati").
+      await recordDelivery(payload.id, userId, 'skipped', 'no_active_device')
+      return out
+    }
 
     // Suara mengikuti preferensi user (tanpa Setting = nyala)
     const wirePayload: PushPayload = {
@@ -148,12 +229,16 @@ export async function sendWebPushToUser(
       sound: payload.sound ?? (await readPushSoundPref(userId)),
     }
 
+    const opts = pushOptions(payload.type)
+    let firstError = ''
+
     await Promise.all(
       devices.map(async (d) => {
         try {
           await wp.sendNotification(
             { endpoint: d.endpoint, keys: { p256dh: d.p256dh, auth: d.auth } },
-            JSON.stringify(wirePayload)
+            JSON.stringify(wirePayload),
+            opts
           )
           out.sent++
           await db.pushDevice
@@ -166,6 +251,7 @@ export async function sendWebPushToUser(
               ? Number((err as { statusCode?: number }).statusCode)
               : 0
           const msg = err instanceof Error ? err.message : String(err ?? '')
+          if (!firstError) firstError = `${statusCode || 'ERR'}: ${msg.slice(0, 160)}`
           if (statusCode === 404 || statusCode === 410) {
             // Subscription kedaluwarsa / tidak ada → matikan device
             await db.pushDevice
@@ -177,30 +263,13 @@ export async function sendWebPushToUser(
       })
     )
 
-    // Riwayat pengiriman (1 baris agregat per notif+user) — anti duplikat
-    await db.notificationDelivery
-      .upsert({
-        where: {
-          notificationId_userId_channel: {
-            notificationId: payload.id,
-            userId,
-            channel: 'push',
-          },
-        },
-        update: {
-          status: out.sent > 0 ? 'sent' : 'failed',
-          error: out.failed > 0 ? `${out.failed} device gagal` : '',
-          sentAt: new Date(),
-        },
-        create: {
-          notificationId: payload.id,
-          userId,
-          channel: 'push',
-          status: out.sent > 0 ? 'sent' : 'failed',
-          error: out.failed > 0 ? `${out.failed} device gagal` : '',
-        },
-      })
-      .catch(() => {})
+    // Riwayat pengiriman — status + penyebab kegagalan asli (diagnosabilitas)
+    await recordDelivery(
+      payload.id,
+      userId,
+      out.sent > 0 ? 'sent' : 'failed',
+      out.failed > 0 ? `${out.failed} device gagal (${firstError})` : ''
+    )
   } catch (e) {
     console.warn('sendWebPushToUser error (diabaikan):', e)
   }

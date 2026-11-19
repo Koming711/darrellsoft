@@ -186,8 +186,13 @@ export function DashboardLayout({ children, title, subtitle }: DashboardLayoutPr
   }, [user?.id, pathname])
 
   // === LOGOUT HANDLER ===
-  const handleLogout = useCallback(() => {
-    clearAuthUser()
+  // Task 68: keepPush=true untuk akhir sesi PAKSA (kick Login 1 Perangkat,
+  // sesi dicabut, auto-logout inaktivitas, akun expired) — push subscription
+  // DIPERTAHANKAN agar perangkat tetap menerima notifikasi pendaftaran.
+  // Logout manual (tombol keluar) tetap memanggil tanpa argumen → push ikut
+  // dihapus (keamanan perangkat bersama).
+  const handleLogout = useCallback((keepPush?: boolean) => {
+    clearAuthUser({ keepPush: keepPush === true })
     invalidateSessionCache()
     // Putuskan koneksi realtime (socket.io) sesi ini — spesifikasi notif:
     // "unsubscribe ketika logout" — sesi berakhir, room admins/user ikut lepas.
@@ -562,7 +567,7 @@ export function DashboardLayout({ children, title, subtitle }: DashboardLayoutPr
       const autoLogoutSec = autoLogoutMin * 60
 
       if (elapsed >= autoLogoutSec) {
-        handleLogout()
+        handleLogout(true) // auto-logout inaktivitas — bukan pilihan user → keep push
         return
       }
 
@@ -750,7 +755,7 @@ export function DashboardLayout({ children, title, subtitle }: DashboardLayoutPr
                 </span>
               </button>
               <button
-                onClick={handleLogout}
+                onClick={() => handleLogout(true)} // akun expired — paksa, keep push
                 className="w-full bg-red-600 hover:bg-red-700 text-white font-semibold py-2.5 rounded-xl transition-colors"
                 autoFocus
               >
@@ -784,7 +789,7 @@ export function DashboardLayout({ children, title, subtitle }: DashboardLayoutPr
               <p className="text-sm text-red-700 dark:text-red-400 leading-relaxed">{sessionWarning}</p>
             </div>
             <button
-              onClick={handleLogout}
+              onClick={() => handleLogout(true)} // kick Login 1 Perangkat — paksa, keep push
               className="w-full bg-red-600 hover:bg-red-700 text-white font-semibold py-2.5 rounded-xl transition-colors"
               autoFocus
             >

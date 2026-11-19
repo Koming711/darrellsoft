@@ -115,36 +115,52 @@ export function setAuthUser(user: User): void {
   notifyAuthChange()
 }
 
-export function clearAuthUser(): void {
+/**
+ * Bersihkan sesi login di perangkat ini.
+ *
+ * Task 68 — KEBIJAKAN PUSH SUBSCRIPTION SAAT SESI BERAKHIR:
+ * - Logout MANUAL (user menekan tombol logout) → push subscription
+ *   dihancurkan + baris device dihapus (keamanan perangkat bersama).
+ * - Sesi berakhir PAKSA (kick device_conflict "Login 1 Perangkat", sesi
+ *   dicabut, auto-logout inaktivitas, sesi basi saat login, 401) → push
+ *   subscription DIPERTAHANKAN ({ keepPush: true }): perangkat tetap milik
+ *   admin yang sama dan wajib terus menerima notifikasi pendaftaran walau
+ *   sesi aplikasi di perangkat itu sedang tidak aktif. Sebelumnya SEMUA
+ *   akhir sesi menghancurkan subscription → setiap kali admin berpindah
+ *   perangkat, push di perangkat yang di-kick mati (FCM 410) dan notifikasi
+ *   "di luar aplikasi" tidak pernah muncul lagi sampai enable manual ulang.
+ */
+export function clearAuthUser(opts?: { keepPush?: boolean }): void {
+  const keepPush = opts?.keepPush === true
   if (typeof window === 'undefined') return
-  // PUSH UNSUBSCRIBE (keamanan perangkat bersama): saat sesi berakhir
-  // (logout manual / takeover perangkat kedua / sesi dicabut server),
-  // hapus registrasi push device INI milik akun yang keluar — orang lain
-  // yang memakai perangkat tidak boleh terus menerima push akun admin.
-  // Fire-and-forget; device akan terdaftar ulang otomatis (auto-ensure)
-  // bila akun yang sama login kembali di perangkat ini.
-  try {
-    const rawAuthPush = localStorage.getItem('auth')
-    const pushUser = rawAuthPush ? JSON.parse(rawAuthPush) : null
-    if (pushUser?.id && 'serviceWorker' in navigator && 'PushManager' in window) {
-      navigator.serviceWorker
-        .getRegistration()
-        .then(async (reg) => {
-          const sub = reg ? await reg.pushManager.getSubscription().catch(() => null) : null
-          if (!sub || !reg) return
-          const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-          headers['x-user-id'] = String(pushUser.id)
-          if (pushUser.role) headers['x-user-role'] = String(pushUser.role)
-          await fetch(
-            `/api/notifications/devices?endpoint=${encodeURIComponent(sub.endpoint)}`,
-            { method: 'DELETE', headers, keepalive: true }
-          ).catch(() => {})
-          await sub.unsubscribe().catch(() => {})
-        })
-        .catch(() => {})
+  // PUSH UNSUBSCRIBE (keamanan perangkat bersama): HANYA saat logout manual.
+  // Sesi berakhir paksa (device_conflict/dicabut server) TIDAK menghancurkan
+  // push — device akan terdaftar ulang otomatis (auto-ensure) bila akun yang
+  // sama login kembali di perangkat ini.
+  if (!keepPush) {
+    try {
+      const rawAuthPush = localStorage.getItem('auth')
+      const pushUser = rawAuthPush ? JSON.parse(rawAuthPush) : null
+      if (pushUser?.id && 'serviceWorker' in navigator && 'PushManager' in window) {
+        navigator.serviceWorker
+          .getRegistration()
+          .then(async (reg) => {
+            const sub = reg ? await reg.pushManager.getSubscription().catch(() => null) : null
+            if (!sub || !reg) return
+            const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+            headers['x-user-id'] = String(pushUser.id)
+            if (pushUser.role) headers['x-user-role'] = String(pushUser.role)
+            await fetch(
+              `/api/notifications/devices?endpoint=${encodeURIComponent(sub.endpoint)}`,
+              { method: 'DELETE', headers, keepalive: true }
+            ).catch(() => {})
+            await sub.unsubscribe().catch(() => {})
+          })
+          .catch(() => {})
+      }
+    } catch {
+      /* ignore */
     }
-  } catch {
-    /* ignore */
   }
   // LOGIN 1 PERANGKAT: cabut sesi perangkat ini di server (status → revoked)
   // sehingga akun boleh login kembali di perangkat lain. Hanya sesi milik
@@ -209,8 +225,8 @@ export function isAuthenticated(): boolean {
   return getAuthUser() !== null
 }
 
-export function logout(): void {
-  clearAuthUser()
+export function logout(opts?: { keepPush?: boolean }): void {
+  clearAuthUser(opts)
 }
 
 /**

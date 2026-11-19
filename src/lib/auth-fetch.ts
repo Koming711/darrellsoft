@@ -65,7 +65,10 @@ async function handleDeviceConflict(res: Response): Promise<void> {
     sessionStorage.setItem('deviceConflictKickAt', String(Date.now()))
   } catch {}
   try {
-    clearAuthUser()
+    // Task 68: kick device_conflict — keep push subscription. Perangkat tetap
+    // milik admin yang sama; hancurkan push = notifikasi "di luar aplikasi"
+    // mati permanen setiap kali admin berpindah perangkat (root cause 410).
+    clearAuthUser({ keepPush: true })
   } catch {}
   try {
     const last = Number(sessionStorage.getItem('deviceConflictKickAt') || 0)

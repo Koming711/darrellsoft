@@ -1,4 +1,4 @@
-const CACHE_NAME = 'darrell-soft-v243';
+const CACHE_NAME = 'darrell-soft-v244';
 // Cache data API TIDAK ikut versi deploy → data yang pernah dibuka
 // tetap tersedia offline meskipun aplikasi baru di-deploy.
 // v2: kunci cache kini PER-USER (lihat apiCacheKeyRequest) — cache lama
@@ -325,6 +325,9 @@ self.addEventListener('fetch', (event) => {
 // - App di background / ditutup → tampilkan notifikasi sistem (push OS).
 // - type 'registration' → judul OS spesifik per permintaan owner (Task 60):
 //   "DARRELLSOFT – PENDAFTARAN USER BARU!" (judul popup in-app TIDAK berubah).
+// - type 'test' → SELALU tampil sebagai notifikasi sistem (bypass cek fokus)
+//   karena tujuannya MENGETES jalur push OS: layar kunci, app lain, browser
+//   background. Judul: "DARRELLSOFT – TES PUSH BERHASIL!".
 // - payload.sound === false → notifikasi senyap (silent) — menghormati
 //   pengaturan suara notifikasi user (Pengaturan → Notifikasi). Mode senyap
 //   & Do Not Disturb perangkat TETAP dihormati OS secara otomatis.
@@ -348,6 +351,9 @@ self.addEventListener('push', (event) => {
   if (payload.type === 'registration') {
     osTitle = 'DARRELLSOFT – PENDAFTARAN USER BARU!';
   }
+  if (payload.type === 'test') {
+    osTitle = 'DARRELLSOFT – TES PUSH BERHASIL!';
+  }
 
   var options = {
     body: payload.body || '',
@@ -362,15 +368,19 @@ self.addEventListener('push', (event) => {
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (clientList) {
-      var focused = clientList.filter(function (c) {
-        return c.visibilityState === 'visible' || c.focused;
-      });
-      if (focused.length > 0) {
-        // App aktif → popup in-app saja (tanpa notifikasi sistem = tidak dobel)
-        focused.forEach(function (c) {
-          c.postMessage({ type: 'NOTIF_NEW', payload: payload });
+      // type 'test' → TIDAK melewati jalur popup in-app: tampilkan SELALU
+      // notifikasi sistem agar tes push benar-benar menguji jalur OS.
+      if (payload.type !== 'test') {
+        var focused = clientList.filter(function (c) {
+          return c.visibilityState === 'visible' || c.focused;
         });
-        return;
+        if (focused.length > 0) {
+          // App aktif → popup in-app saja (tanpa notifikasi sistem = tidak dobel)
+          focused.forEach(function (c) {
+            c.postMessage({ type: 'NOTIF_NEW', payload: payload });
+          });
+          return;
+        }
       }
       return self.registration.showNotification(osTitle, options);
     })

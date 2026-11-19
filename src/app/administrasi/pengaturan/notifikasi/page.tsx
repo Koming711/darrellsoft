@@ -21,6 +21,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Bell,
   BellOff,
+  BellRing,
   CalendarClock,
   Check,
   Monitor,
@@ -92,6 +93,7 @@ export default function PengaturanNotifikasiPage() {
   const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>('default')
   const [subscribed, setSubscribed] = useState(false)
   const [pushBusy, setPushBusy] = useState(false)
+  const [testPushBusy, setTestPushBusy] = useState(false)
   const [devices, setDevices] = useState<DeviceRow[]>([])
   const [loadingDevices, setLoadingDevices] = useState(true)
   const volumeDemoTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -255,6 +257,67 @@ export default function PengaturanNotifikasiPage() {
       loadDevices()
     } finally {
       setPushBusy(false)
+    }
+  }
+
+  // Tes Push Sistem (Task 68): kirim REAL Web Push ke SEMUA perangkat aktif
+  // akun ini — bukan popup in-app. Notifikasi tes selalu tampil sebagai
+  // notifikasi sistem (SW bypass cek fokus utk type 'test'), sehingga bisa
+  // diverifikasi di layar kunci / app lain / desktop Windows.
+  const handleTestPush = async () => {
+    if (!isPushSupported()) {
+      toast.info(
+        language === 'en'
+          ? 'Push is not supported on this device.'
+          : 'Push tidak didukung di perangkat ini.'
+      )
+      return
+    }
+    if (permission !== 'granted') {
+      toast.info(
+        language === 'en'
+          ? 'Enable notifications first, then send a test push.'
+          : 'Aktifkan notifikasi dulu, lalu kirim tes push.'
+      )
+      return
+    }
+    setTestPushBusy(true)
+    try {
+      const res = await authFetch('/api/notifications/test-push', { method: 'POST' })
+      const json = await res.json().catch(() => ({}))
+      const sent = Number(json?.sent || 0)
+      const failed = Number(json?.failed || 0)
+      if (!res.ok) {
+        toast.error(
+          language === 'en' ? 'Failed to send test push.' : 'Gagal mengirim tes push.'
+        )
+      } else if (sent > 0) {
+        toast.success(
+          (language === 'en'
+            ? `Test push sent to ${sent} device${sent > 1 ? 's' : ''}. Check the system notification on your device (lock screen / other apps / Windows desktop).`
+            : `Tes push terkirim ke ${sent} perangkat. Cek notifikasi sistem di perangkat Anda (layar kunci / aplikasi lain / desktop Windows).`),
+          { duration: 8000 }
+        )
+        loadDevices()
+      } else if (failed > 0) {
+        toast.error(
+          language === 'en'
+            ? 'Test push failed to deliver. Re-enable notifications on this device, or check the delivery log on the server.'
+            : 'Tes push gagal terkirim. Aktifkan ulang notifikasi di perangkat ini, atau cek log pengiriman di server.',
+          { duration: 8000 }
+        )
+      } else {
+        toast.info(
+          language === 'en'
+            ? 'No active push device on this account. Enable notifications on the device you want to receive pushes.'
+            : 'Tidak ada perangkat push aktif di akun ini. Aktifkan notifikasi pada perangkat yang ingin menerima push.',
+          { duration: 8000 }
+        )
+      }
+    } catch {
+      toast.error(language === 'en' ? 'Failed to send test push.' : 'Gagal mengirim tes push.')
+    } finally {
+      setTestPushBusy(false)
     }
   }
 
@@ -442,6 +505,19 @@ export default function PengaturanNotifikasiPage() {
               {t('settings_notif_test_popup')}
             </Button>
             <Button
+              variant="outline"
+              size="sm"
+              onClick={handleTestPush}
+              disabled={testPushBusy}
+            >
+              {testPushBusy ? (
+                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <BellRing className="mr-1.5 h-3.5 w-3.5" />
+              )}
+              {t('settings_notif_test_push')}
+            </Button>
+            <Button
               variant="ghost"
               size="sm"
               onClick={loadDevices}
@@ -462,6 +538,9 @@ export default function PengaturanNotifikasiPage() {
               {t('settings_notif_unsupported_help')}
             </div>
           )}
+          <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
+            {t('settings_notif_test_push_desc')}
+          </p>
         </section>
 
         {/* Perangkat terhubung */}

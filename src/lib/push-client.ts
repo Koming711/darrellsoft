@@ -47,6 +47,19 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
   return outputArray
 }
 
+/** Serialisasi applicationServerKey subscription → base64url (untuk perbandingan kunci). */
+function subKeyToBase64Url(key: BufferSource | null | undefined): string {
+  try {
+    if (!key) return ''
+    const bytes = key instanceof Uint8Array ? key : new Uint8Array(key as ArrayBuffer)
+    let s = ''
+    for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i])
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  } catch {
+    return ''
+  }
+}
+
 /** Minta izin notifikasi (harus dipanggil dari klik user). */
 export async function requestNotificationPermission(): Promise<NotificationPermission | 'unsupported'> {
   if (!('Notification' in window)) return 'unsupported'
@@ -97,7 +110,28 @@ export async function subscribePush(): Promise<PushSubscribeResult> {
     const publicKey = await fetchVapidPublicKey()
     if (!publicKey) return { ok: false, reason: 'no-key', permission: 'granted' }
 
-    const existing = await reg.pushManager.getSubscription()
+    // HEAL (Task 68): subscription lama bisa terikat ke VAPID public key yang
+    // BERBEDA dari kunci server sekarang (mis. kunci pernah berganti/auto-heal
+    // di server). Push dengan kunci tak cocok GAGAL SELAMANYA (403) — device
+    // tampak "terdaftar" tapi notifikasi tidak pernah muncul. Solusi:
+    // bandingkan applicationServerKey subscription vs kunci server — kalau
+    // beda, buang subscription lama dan buat baru, lalu hapus device lama
+    // di server supaya tidak menumpuk baris mati.
+    let existing = await reg.pushManager.getSubscription()
+    let staleEndpoint = ''
+    if (existing) {
+      const existingKey = subKeyToBase64Url(existing.options?.applicationServerKey)
+      if (existingKey && existingKey !== publicKey) {
+        staleEndpoint = existing.endpoint
+        try {
+          await existing.unsubscribe()
+        } catch {
+          /* ignore — tetap lanjut buat subscription baru */
+        }
+        existing = null
+      }
+    }
+
     const sub =
       existing ||
       (await reg.pushManager.subscribe({
@@ -117,6 +151,13 @@ export async function subscribePush(): Promise<PushSubscribeResult> {
       }),
     })
     if (!res.ok) return { ok: false, reason: 'server', permission: 'granted' }
+    // Subscription baru berhasil didaftarkan → bersihkan device lama (endpoint mati)
+    if (staleEndpoint) {
+      fetch(`/api/notifications/devices?endpoint=${encodeURIComponent(staleEndpoint)}`, {
+        method: 'DELETE',
+        headers,
+      }).catch(() => {})
+    }
     return { ok: true, permission: 'granted' }
   } catch (e) {
     console.warn('subscribePush error:', e)

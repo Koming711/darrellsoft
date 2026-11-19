@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-11-19-v243'
+export const CURRENT_VERSION = '2026-11-19-v244'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,40 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-11-19-v244',
+    date: { id: '19 November 2026', en: '19 November 2026' },
+    title: {
+      id: 'Perbaikan Push Notification di Luar Aplikasi (Android/iOS/Desktop) + Tombol Tes Push',
+      en: 'Fix for Out-of-App Push Notifications (Android/iOS/Desktop) + Test Push Button',
+    },
+    items: [
+      {
+        id: 'Tombol baru "Tes Push Sistem" di Pengaturan → Notifikasi: mengirim notifikasi sistem sungguhan ke semua perangkat aktif Anda untuk membuktikan push benar-benar muncul di luar aplikasi (layar kunci, aplikasi lain, desktop Windows) tanpa harus menunggu pendaftaran baru',
+        en: 'New "Test System Push" button in Settings → Notifications: sends a real system notification to all your active devices to prove push truly appears outside the app (lock screen, other apps, Windows desktop) without waiting for a new registration',
+      },
+      {
+        id: 'Pengiriman push kini memakai TTL dan prioritas tinggi untuk notifikasi pendaftaran — Android mengantar segera walau layar mati/Doze, dan notifikasi basi (lebih dari 2 jam) tidak lagi terkirim terlambat',
+        en: 'Push delivery now uses TTL and high priority for registration notifications — Android delivers promptly even with the screen off/Doze, and stale notifications (older than 2 hours) no longer arrive late',
+      },
+      {
+        id: 'Perbaikan akar masalah pasangan kunci VAPID: kunci publik otomatis diverifikasi terhadap kunci privat saat server start — bila tidak cocok (penyebab push gagal senyap), sistem memakai pasangan yang valid secara otomatis tanpa perlu deploy ulang kredensial',
+        en: 'Fixed a root cause in the VAPID key pair: the public key is now verified against the private key at server start — if mismatched (a cause of silent push failures), the system automatically uses the valid pair without re-deploying credentials',
+      },
+      {
+        id: 'Perangkat yang terdaftar dengan kunci lama otomatis dipasangkan ulang saat aplikasi dibuka (subscription usang dibuang, subscription baru dibuat) sehingga semua perangkat lama pulih sendiri tanpa proses manual',
+        en: 'Devices registered with an old key are automatically re-paired when the app opens (stale subscription replaced with a fresh one), so all old devices recover on their own without manual steps',
+      },
+      {
+        id: 'Perbaikan akar masalah terpenting: subscription push sebelumnya DIHANCURKAN setiap kali sesi berakhir paksa — saat fitur Login 1 Perangkat me-kick perangkat lain, sesi dicabut, atau auto-logout inaktivitas — sehingga setiap kali admin berpindah HP/desktop, push notification di perangkat yang di-kick mati permanen dan tidak pernah muncul lagi. Kini hanya logout manual yang menghapus push; perangkat yang di-kick tetap menerima notifikasi',
+        en: 'Most important root-cause fix: the push subscription was previously DESTROYED on every forced session end — when the single-device login feature kicked the other device, a session was revoked, or inactivity auto-logout fired — so every time an admin switched phones/desktops, push on the kicked device died permanently. Now only manual logout removes push; kicked devices keep receiving notifications',
+      },
+      {
+        id: 'Log pengiriman push kini mencatat kode error asli dari layanan push (mis. 403/404/410) dan kasus "tidak ada perangkat aktif" — memudahkan diagnosa bila notifikasi tidak muncul',
+        en: 'The push delivery log now records the original error code from the push service (e.g. 403/404/410) and the "no active device" case — making it much easier to diagnose missing notifications',
+      },
+    ],
+  },
   {
     version: '2026-11-19-v243',
     date: { id: '19 November 2026', en: '19 November 2026' },
