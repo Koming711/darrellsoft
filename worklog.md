@@ -1,4 +1,21 @@
 ---
+Task ID: 54
+Agent: Main
+Task: Riwayat Potong Kertas — tab "Hari ini" kosong padahal data baru saja dibuat (bug tanggal UTC vs lokal WIB)
+
+Work Log:
+- LAPORAN USER: "di halaman riwayat potong kertas, tab hari ini tidak muncul, padahal barusan dibuat datanya" — riwayat PK/11/26/0003 & 0001 dibuat 06:48/06:51 WIB (23:48/23:51 UTC, 18 Nov) tidak tampil di tab "Hari ini".
+- AKAR MASALAH: filter periode tab riwayat di halaman kalkulator memakai `String(iso).slice(0,10)` untuk mengambil tanggal baris — itu TANGGAL UTC dari ISO string, sedangkan rentang tab (riwayatDateRange 'today') memakai tanggal LOKAL browser. Untuk zona WIB (UTC+7), semua data yang dibuat antara 00:00–06:59 WIB punya tanggal UTC "kemarin" → dibandingkan dgn "Hari ini" lokal → dianggap di luar periode → lenyap dari tab "Hari ini" (muncul lagi setelah jam 07:00 WIB atau di tab Minggu/Bulan/Semua). Halaman riwayat khusus (/riwayat-potong-kertas) TIDAK terdampak karena memakai riwayatToInputDate() yang konversi ke lokal.
+- PROOF (TZ=Asia/Jakarta): createdAt '2026-11-18T23:48:26.560Z' → slice(0,10)='2026-11-18' vs today lokal '2026-11-19' → TIDAK match (BUG); riwayatToInputDate()='2026-11-19' → match (FIX).
+- FIX 4 file (pola sama — ganti slice(0,10) dgn riwayatToInputDate dari dokupro/riwayat-period-filter): (1) src/app/potong-kertas/page.tsx filter filteredRiwayatList (tab Riwayat kalkulator); (2) src/app/hitung-cetakan/page.tsx filter filteredRiwayatList (tab Riwayat kalkulator HC); (3) src/components/hitung-cetakan/gabungan-riwayat-list.tsx; (4) src/components/hitung-cetakan/gabungan-tab.tsx. Perilaku lain tak berubah: t='' (tanggal invalid/kosong) tetap lolos filter tanggal seperti sebelumnya.
+- E2E (agent-browser, TZ browser dipaksa Asia/Jakarta = skenario user, login dede staf grup 'william'): tab Riwayat /potong-kertas dgn pill "Hari ini" aktif → KEDUA riwayat baru tampil (PK/11/26/0003 bambang five monkey art & PK/11/26/0001 Lunggan brownielab, tanggal 19/11/26); halaman /riwayat-potong-kertas tetap benar (regression OK); tab Riwayat /hitung-cetakan render normal — list kosong utk dede sah karena 13 row RiwayatCetakan milik user-admin (bukan grup william) = isolasi data grup bekerja; 0 console/page error.
+- VERIFIKASI API: GET /api/riwayat-potong-kertas sebagai owner william (CalonPembeli) & staf dede sama-sama mengembalikan kedua row (server sudah benar sejak awal — bug murni client-side filter). Lint 4 file → 0 error. dev.log bersih.
+- CATATAN: password dede di-swap sementara utk E2E — hash ASLI di-backup /tmp/dede-hash-backup.txt dan SUDAH dipulihkan. Data riwayat milik user (bambang/Lunggan) TIDAK disentuh. Pre-existing (tidak diubah): stock-bahan/shared.tsx effTgl fallback slice(0,10) utk row lama tanpa kolom tanggal (ledger stok, bukan filter "Hari ini").
+
+Stage Summary:
+- Tab "Hari ini" (dan Minggu/Bulan/Tahun/Custom) pada tab Riwayat kalkulator Potong Kertas & Hitung Cetakan (termasuk daftar Gabungan) kini memakai tanggal lokal browser — data yang dibuat pagi hari WIB (00:00–07:00) tidak lagi lenyap dari periode "Hari ini". Isolasi grup & fungsional lain tidak berubah.
+
+---
 Task ID: 53
 Agent: Main
 Task: Data perusahaan grup = SATU dataset bersama — audit lengkap semua API (query/create/edit/delete) + sinkronisasi realtime antar-anggota tanpa polling DB

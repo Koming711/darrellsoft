@@ -39,7 +39,7 @@ import { shareJpgToWhatsApp } from '@/lib/share-jpg'
 import { FixedDocScaler } from '@/components/fixed-doc-scaler'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import { RiwayatPeriodFilter, RiwayatCustomerFilter, riwayatDateRange, type RiwayatPeriod } from '@/components/dokupro/riwayat-period-filter'
+import { RiwayatPeriodFilter, RiwayatCustomerFilter, riwayatDateRange, riwayatToInputDate, type RiwayatPeriod } from '@/components/dokupro/riwayat-period-filter'
 import { Table, TableHeader, TableHead, TableRow, TableBody, TableCell } from '@/components/ui/table'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
@@ -241,7 +241,9 @@ export function GabunganTab({ rows }: { rows: GabungBaris[] }) {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
     return rows.filter(r => {
-      const t = String(r?.createdAt || '').slice(0, 10)
+      // Konversi ke tanggal LOKAL browser — slice(0,10) = tanggal UTC, salah utk WIB
+      // (data dibuat pagi hari masuk "kemarin" UTC sehingga hilang dr "Hari ini").
+      const t = riwayatToInputDate(r?.createdAt)
       if (eff.dateFrom && t && t < eff.dateFrom) return false
       if (eff.dateTo && t && t > eff.dateTo) return false
       if (customerFilter && String(r?.customerName || '').trim() !== customerFilter) return false

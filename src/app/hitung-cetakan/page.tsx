@@ -42,7 +42,7 @@ import { RincianCetakanPreview, parseSimulasiCepat, type SimulasiCepatItem } fro
 import { FixedDocScaler } from '@/components/fixed-doc-scaler'
 import { GabunganTab } from '@/components/hitung-cetakan/gabungan-tab'
 import { FormSelect } from '@/components/hitung-cetakan/form-select'
-import { RiwayatPeriodFilter, RiwayatFilterCard, RiwayatCustomerFilter, RiwayatSummaryCard, RiwayatEmptyState, riwayatPeriodText, riwayatDateRange, type RiwayatPeriod } from '@/components/dokupro/riwayat-period-filter'
+import { RiwayatPeriodFilter, RiwayatFilterCard, RiwayatCustomerFilter, RiwayatSummaryCard, RiwayatEmptyState, riwayatPeriodText, riwayatDateRange, riwayatToInputDate, type RiwayatPeriod } from '@/components/dokupro/riwayat-period-filter'
 import { CustomerFormDialog } from '@/components/views/customer-form-dialog'
 
 // Rupiah ringkas utk kartu riwayat mobile (hemat ruang): ≥1 jt → "11,6 jt"
@@ -614,7 +614,10 @@ function HitungCetakanPage() {
     return riwayatCetakanList.filter((r) => {
       // Periode memakai TANGGAL EFEKTIF (terakhir disimpan): riwayat lama yang
       // diedit hari ini ikut muncul di periode "Hari ini" (tgl berubah jadi tgl edit).
-      const t = String(effectiveDateOfRiwayat(r)).slice(0, 10)
+      // PENTING: konversi ke tanggal LOKAL browser (bukan slice ISO = tanggal UTC) —
+      // slice(0,10) salah utk zona WIB (UTC+7): data dibuat pagi hari (00:00–07:00
+      // WIB) punya tanggal UTC "kemarin" sehingga lenyap dr tab "Hari ini".
+      const t = riwayatToInputDate(effectiveDateOfRiwayat(r))
       if (eff.dateFrom && t && t < eff.dateFrom) return false
       if (eff.dateTo && t && t > eff.dateTo) return false
       if (customerFilter && String(r?.customerName || '').trim() !== customerFilter) return false

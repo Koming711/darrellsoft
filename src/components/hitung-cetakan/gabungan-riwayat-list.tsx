@@ -23,7 +23,7 @@ import { Input } from '@/components/ui/input'
 import { Table, TableHeader, TableHead, TableRow, TableBody, TableCell } from '@/components/ui/table'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
-import { RiwayatPeriodFilter, RiwayatCustomerFilter, riwayatDateRange, type RiwayatPeriod } from '@/components/dokupro/riwayat-period-filter'
+import { RiwayatPeriodFilter, RiwayatCustomerFilter, riwayatDateRange, riwayatToInputDate, type RiwayatPeriod } from '@/components/dokupro/riwayat-period-filter'
 import { fmtRp, fmtHargaPcs } from '@/components/hitung-cetakan/gabungan-format'
 import { FormSelect } from '@/components/hitung-cetakan/form-select'
 import { parseSnapshot, statusSumber, type GabunganStatusSumber } from '@/lib/gabungan-calc'
@@ -116,7 +116,9 @@ export function GabunganRiwayatList({
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
     return docs.filter((d) => {
-      const t = String(d.createdAt || '').slice(0, 10)
+      // Konversi ke tanggal LOKAL browser — slice(0,10) = tanggal UTC, salah utk WIB
+      // (data dibuat pagi hari masuk "kemarin" UTC sehingga hilang dr "Hari ini").
+      const t = riwayatToInputDate(d.createdAt)
       if (eff.dateFrom && t && t < eff.dateFrom) return false
       if (eff.dateTo && t && t > eff.dateTo) return false
       if (customerFilter && String(d.customerName || '').trim() !== customerFilter) return false
