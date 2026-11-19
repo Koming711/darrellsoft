@@ -18585,3 +18585,19 @@ Work Log:
 
 Stage Summary:
 - Akar masalah "push tidak berfungsi karena tidak ada perintah izin notifikasi di mobile phone" ditemukan dan diperbaiki: kartu izin dulu SEKALI-SELAMANYA (flag v1 terpasang di era pra-push), kini key v2 + cadence tanya-ulang 3 hari (maks 1x/sesi) — HP yang dulu pernah menutup kartu akan MENERIMA perintah izin lagi pada kunjungan berikutnya setelah rilis ini live; klik "Aktifkan Notifikasi" membuka dialog izin OS, izin granted → perangkat otomatis terdaftar → push pendaftaran baru berjalan. E2E 5 kasus mobile viewport PASS. Rilis v241 siap deploy.
+
+---
+Task ID: 65
+Agent: Main
+Task: Deploy produksi www.darrellsoft.com rilis v241 — perbaikan perintah izin notifikasi tidak muncul di HP lama (Task 64)
+
+Work Log:
+- PERINTAH OWNER: "deploy". Rilis yang naik = v241 (commit a7f01b9: kartu izin notifikasi key v2 + cadence tanya-ulang 3 hari/maks 1x sesi, flag v1 diabaikan; bump SW v240→v241 + changelog) + worklog Task 64.
+- PRE-CHECK: working tree bersih (hanya artifact runtime); diff prisma/schema.prisma db9c6de..HEAD KOSONG; link .vercel masih utuh (restorasi Task 63).
+- SEQUENCE: vercel whoami OK (koming711) → env pull production → prepare-build (sqlite→postgresql) → prisma generate (pg) → prisma db push session pooler "The database is already in sync with the Prisma schema" (nol migrasi) → .env.production.local DIHAPUS & diverifikasi gone sebelum upload → vercel --prod --yes "Ready in 2m" → Aliased https://www.darrellsoft.com → revert-schema + prisma generate (sqlite lokal pulih, git diff bersih).
+- VERIFIKASI PRODUKSI: /api/health 200 {status ok, instance baru frrlq0hz bootedAt 10:55:35Z, region sin1}; /sw.js = darrell-soft-v241; homepage HTTP 200 (160KB); marker changelog '2026-11-19-v241' terkonfirmasi di chunk ter-ship _next/static/chunks/ab806a7e32a82064.js; KODE FIX terkonfirmasi di chunk dashboard _next/static/chunks/22b70e6f38471676.js (string 'notif-permission-asked-v2' count=1). Tidak ada login test ke produksi (1-perangkat); tidak ada data produksi disentuh; DB in-sync.
+- EFEK DI HP OWNER: SW v241 menarik bundle baru pada cold start berikutnya → kartu "AKTIFKAN NOTIFIKASI DARRELLSOFT" muncul LAGI (flag v1 lama diabaikan) → klik "Aktifkan Notifikasi" → dialog izin OS muncul → Izinkan → perangkat otomatis terdaftar → push notifikasi pendaftaran baru berjalan (judul OS "DARRELLSOFT – PENDAFTARAN USER BARU!", ketuk → Verifikasi Pembayaran). Admin/superadmin lain juga melihat popup "Versi Baru! v241" sekali.
+- COMMIT: a7f01b9 (fix v241) + 16b7cf2 (worklog 64) sudah di HEAD sebelum deploy; commit worklog ini setelahnya. Push GitHub masih diblokir PAT-workflow-scope (blokir lama Task 34; deploy Vercel tidak terpengaruh).
+
+Stage Summary:
+- Rilis v241 LIVE di www.darrellsoft.com: perbaikan akar masalah "push tidak berfungsi karena perintah izin tidak muncul di HP" sudah di produksi — kartu izin kini tampil kembali di perangkat lama (cadence 3 hari/maks 1x sesi), klik Aktifkan membuka dialog izin OS, perangkat terdaftar otomatis setelah Izinkan. Health 200, SW v241, marker chunk + kode fix terverifikasi, nol migrasi DB, nol data produksi tersentuh.
