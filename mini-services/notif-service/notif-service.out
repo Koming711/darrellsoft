@@ -382,3 +382,113 @@ error: Failed to start server. Is port 3005 in use?
 [auth] dYzLNMNbPt8K558BAAAh → user:user-admin (role=admin)
 [auth] dYzLNMNbPt8K558BAAAh → user:user-admin (role=admin)
 [auth] dYzLNMNbPt8K558BAAAh → user:user-admin (role=admin)
+[conn] iIYikFL_kbd_dgsuAAAi (3 clients)
+[auth] iIYikFL_kbd_dgsuAAAi → user:user-admin (role=admin)
+[auth] iIYikFL_kbd_dgsuAAAi → user:user-admin (role=admin)
+[auth] iIYikFL_kbd_dgsuAAAi → user:user-admin (role=admin)
+[auth] iIYikFL_kbd_dgsuAAAi → user:user-admin (role=admin)
+✅ notif-service (socket.io) running on port 3003
+✅ notif-service internal emit API on 127.0.0.1:3005
+✅ notif-service (socket.io) running on port 3003
+✅ notif-service internal emit API on 127.0.0.1:3005
+✅ notif-service (socket.io) running on port 3003
+✅ notif-service internal emit API on 127.0.0.1:3005
+206 |         // ketat; field tak dikenal dibua
+                                              ^
+error: Unexpected end of file
+    at /home/z/my-project/mini-services/notif-service/index.ts:206:41
+206 |         // ketat; field tak dikenal dibua
+                                              ^
+error: Unexpected end of file
+    at /home/z/my-project/mini-services/notif-service/index.ts:206:41
+notif-service: SIGTERM — shutting down...
+notif-service: SIGTERM — shutting down...
+notif-service: SIGTERM — shutting down...
+notif-service: SIGTERM — shutting down...
+notif-service: SIGTERM — shutting down...
+notif-service: SIGTERM — shutting down...
+notif-service: SIGTERM — shutting down...
+notif-service: SIGTERM — shutting down...
+notif-service: SIGTERM — shutting down...
+notif-service: SIGTERM — shutting down...
+notif-service: SIGTERM — shutting down...
+✅ notif-service (socket.io) running on port 3003
+✅ notif-service internal emit API on 127.0.0.1:3005
+✅ notif-service (socket.io) running on port 3003
+✅ notif-service internal emit API on 127.0.0.1:3005
+[conn] fF3yqiSo9_xMHOg8AAAA (1 clients)
+[auth] fF3yqiSo9_xMHOg8AAAA → user:user-admin (role=admin)
+[auth] fF3yqiSo9_xMHOg8AAAA → user:user-admin (role=admin)
+[auth] fF3yqiSo9_xMHOg8AAAA → user:user-admin (role=admin)
+[auth] fF3yqiSo9_xMHOg8AAAA → user:user-admin (role=admin)
+[auth] fF3yqiSo9_xMHOg8AAAA → admins (verified user-admin)
+[auth] fF3yqiSo9_xMHOg8AAAA → admins (verified user-admin)
+[auth] fF3yqiSo9_xMHOg8AAAA → admins (verified user-admin)
+[auth] fF3yqiSo9_xMHOg8AAAA → admins (verified user-admin)
+[conn] HyegZGTevGrdUUsjAAAB (2 clients)
+[auth] HyegZGTevGrdUUsjAAAB → user:user-admin (role=admin)
+[auth] HyegZGTevGrdUUsjAAAB → user:user-admin (role=admin)
+[auth] HyegZGTevGrdUUsjAAAB → user:user-admin (role=admin)
+[auth] HyegZGTevGrdUUsjAAAB → user:user-admin (role=admin)
+[auth] HyegZGTevGrdUUsjAAAB → admins (verified user-admin)
+[auth] HyegZGTevGrdUUsjAAAB → admins (verified user-admin)
+[auth] HyegZGTevGrdUUsjAAAB → admins (verified user-admin)
+[auth] HyegZGTevGrdUUsjAAAB → admins (verified user-admin)
+[conn] ay9yxxw68NgqEqhtAAAC (2 clients)
+[auth] ay9yxxw68NgqEqhtAAAC → user:user-admin (role=admin)
+[auth] ay9yxxw68NgqEqhtAAAC → user:user-admin (role=admin)
+[auth] ay9yxxw68NgqEqhtAAAC → user:user-admin (role=admin)
+[auth] ay9yxxw68NgqEqhtAAAC → user:user-admin (role=admin)
+[conn] RQjxfpC6fBmTptISAAAD (2 clients)
+[auth] ay9yxxw68NgqEqhtAAAC → admins (verified user-admin)
+[auth] ay9yxxw68NgqEqhtAAAC → admins (verified user-admin)
+[auth] ay9yxxw68NgqEqhtAAAC → admins (verified user-admin)
+[auth] ay9yxxw68NgqEqhtAAAC → admins (verified user-admin)
+[auth] RQjxfpC6fBmTptISAAAD → user:user-admin (role=admin)
+[auth] RQjxfpC6fBmTptISAAAD → admins (verified user-admin)
+[auth] RQjxfpC6fBmTptISAAAD → user:user-admin (role=admin)
+[auth] RQjxfpC6fBmTptISAAAD → admins (verified user-admin)
+[auth] RQjxfpC6fBmTptISAAAD → user:user-admin (role=admin)
+[auth] RQjxfpC6fBmTptISAAAD → admins (verified user-admin)
+[auth] RQjxfpC6fBmTptISAAAD → user:user-admin (role=admin)
+[auth] RQjxfpC6fBmTptISAAAD → admins (verified user-admin)
+[conn] o1YCgELivdb6IpipAAAE (2 clients)
+[auth] o1YCgELivdb6IpipAAAE → user:user-admin (role=admin)
+[auth] o1YCgELivdb6IpipAAAE → admins (verified user-admin)
+[auth] o1YCgELivdb6IpipAAAE → user:user-admin (role=admin)
+[auth] o1YCgELivdb6IpipAAAE → admins (verified user-admin)
+[auth] o1YCgELivdb6IpipAAAE → user:user-admin (role=admin)
+[auth] o1YCgELivdb6IpipAAAE → admins (verified user-admin)
+[auth] o1YCgELivdb6IpipAAAE → user:user-admin (role=admin)
+[auth] o1YCgELivdb6IpipAAAE → admins (verified user-admin)
+[conn] dxwfXDtNvuiMQ-_uAAAF (2 clients)
+[auth] dxwfXDtNvuiMQ-_uAAAF → user:user-admin (role=admin)
+[auth] dxwfXDtNvuiMQ-_uAAAF → admins (verified user-admin)
+[auth] dxwfXDtNvuiMQ-_uAAAF → user:user-admin (role=admin)
+[auth] dxwfXDtNvuiMQ-_uAAAF → admins (verified user-admin)
+[auth] dxwfXDtNvuiMQ-_uAAAF → user:user-admin (role=admin)
+[auth] dxwfXDtNvuiMQ-_uAAAF → admins (verified user-admin)
+[auth] dxwfXDtNvuiMQ-_uAAAF → user:user-admin (role=admin)
+[auth] dxwfXDtNvuiMQ-_uAAAF → admins (verified user-admin)
+[conn] sCcRtR08tSCOgYm2AAAG (2 clients)
+[auth] sCcRtR08tSCOgYm2AAAG → user:user-admin (role=admin)
+[auth] sCcRtR08tSCOgYm2AAAG → user:user-admin (role=admin)
+[auth] sCcRtR08tSCOgYm2AAAG → user:user-admin (role=admin)
+[auth] sCcRtR08tSCOgYm2AAAG → user:user-admin (role=admin)
+[auth] sCcRtR08tSCOgYm2AAAG → admins (verified user-admin)
+[auth] sCcRtR08tSCOgYm2AAAG → admins (verified user-admin)
+[auth] sCcRtR08tSCOgYm2AAAG → admins (verified user-admin)
+[auth] sCcRtR08tSCOgYm2AAAG → admins (verified user-admin)
+[auth] sCcRtR08tSCOgYm2AAAG → user:user-admin (role=admin)
+[auth] sCcRtR08tSCOgYm2AAAG → admins (verified user-admin)
+[auth] sCcRtR08tSCOgYm2AAAG → user:user-admin (role=admin)
+[auth] sCcRtR08tSCOgYm2AAAG → admins (verified user-admin)
+[conn] UBd2_aZVZdBo51HgAAAH (2 clients)
+[auth] UBd2_aZVZdBo51HgAAAH → user:user-admin (role=admin)
+[auth] UBd2_aZVZdBo51HgAAAH → user:user-admin (role=admin)
+[auth] UBd2_aZVZdBo51HgAAAH → user:user-admin (role=admin)
+[auth] UBd2_aZVZdBo51HgAAAH → user:user-admin (role=admin)
+[auth] UBd2_aZVZdBo51HgAAAH → admins (verified user-admin)
+[auth] UBd2_aZVZdBo51HgAAAH → admins (verified user-admin)
+[auth] UBd2_aZVZdBo51HgAAAH → admins (verified user-admin)
+[auth] UBd2_aZVZdBo51HgAAAH → admins (verified user-admin)
