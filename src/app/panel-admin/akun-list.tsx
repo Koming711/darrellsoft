@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import {
@@ -111,6 +111,13 @@ const INV_META: Record<string, { label: string; className: string }> = {
  */
 export function AkunListPage({ kategori }: { kategori: KategoriAkun }) {
   const router = useRouter()
+  const searchParams = useSearchParams()
+  // Deep-link dari popup notifikasi (VERIFIKASI SEKARANG):
+  // ?verifikasi=<id> → baris pendaftar tsb di-highlight + di-scroll ke view.
+  // Verifikasi tetap manual (klik tombol Verifikasi) — deep-link tidak
+  // pernah mengubah data secara otomatis.
+  const verifikasiTarget = searchParams.get('verifikasi') || ''
+  const [highlightId, setHighlightId] = useState('')
   const [data, setData] = useState<AkunData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -139,6 +146,19 @@ export function AkunListPage({ kategori }: { kategori: KategoriAkun }) {
   }, [kategori])
 
   useEffect(() => { load() }, [load])
+
+  // Deep-link verifikasi=<id>: setelah data termuat, highlight + scroll ke
+  // baris pendaftar dimaksud (hilang otomatis setelah ±12 dtk).
+  useEffect(() => {
+    if (!verifikasiTarget || kategori !== 'baru' || loading) return
+    const exists = (data?.items || []).some((it) => it.id === verifikasiTarget)
+    if (!exists) return
+    setHighlightId(verifikasiTarget)
+    const el = document.getElementById(`akun-row-${verifikasiTarget}`)
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    const timer = setTimeout(() => setHighlightId(''), 12_000)
+    return () => clearTimeout(timer)
+  }, [verifikasiTarget, kategori, loading, data])
 
   // Data masuk real-time: akun baru/perubahan status muncul otomatis
   const { lastUpdated } = useLiveData({ load, intervalMs: 12000 })
@@ -314,8 +334,18 @@ export function AkunListPage({ kategori }: { kategori: KategoriAkun }) {
                   {items.map(it => {
                     const expired = it.expiredDate ? new Date(it.expiredDate) : null
                     const isExpired = expired && expired < new Date()
+                    const isHighlight = highlightId === it.id
                     return (
-                      <tr key={it.id} className="border-t border-slate-100 dark:border-slate-800">
+                      <tr
+                        key={it.id}
+                        id={`akun-row-${it.id}`}
+                        data-testid={`akun-row-${it.id}`}
+                        className={`border-t border-slate-100 dark:border-slate-800 transition-colors ${
+                          isHighlight
+                            ? 'bg-amber-50 ring-2 ring-inset ring-amber-400 dark:bg-amber-950/40 dark:ring-amber-600'
+                            : ''
+                        }`}
+                      >
                         <td className="px-4 py-3">
                           <p className="font-medium text-foreground max-w-44 truncate" title={it.nama}>{it.nama}</p>
                           <p className="text-xs text-muted-foreground">{it.username || `#${it.id.slice(-6)}`}</p>

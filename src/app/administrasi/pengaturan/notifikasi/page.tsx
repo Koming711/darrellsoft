@@ -17,7 +17,7 @@
  * - Preferensi di halaman ini hanya berlaku untuk perangkat ini.
  */
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Bell,
   BellOff,
@@ -28,16 +28,24 @@ import {
   Tablet,
   Trash2,
   Volume2,
+  VolumeX,
   Loader2,
   RefreshCw,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { cn } from '@/lib/utils'
 import { DashboardLayout } from '@/components/dashboard-layout'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
+import { Slider } from '@/components/ui/slider'
 import { authFetch } from '@/lib/auth-fetch'
 import { useLanguage } from '@/contexts/language-context'
-import { playNotifSound, type NotifSoundKind } from '@/lib/notif-sound'
+import {
+  getNotifVolume,
+  playNotifSound,
+  setNotifVolume,
+  type NotifSoundKind,
+} from '@/lib/notif-sound'
 import {
   currentPermission,
   isPushSubscribed,
@@ -80,11 +88,13 @@ export default function PengaturanNotifikasiPage() {
   const { t, language } = useLanguage()
   const [popupOn, setPopupOn] = useState(true)
   const [soundOn, setSoundOn] = useState(true)
+  const [volume, setVolume] = useState(80)
   const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>('default')
   const [subscribed, setSubscribed] = useState(false)
   const [pushBusy, setPushBusy] = useState(false)
   const [devices, setDevices] = useState<DeviceRow[]>([])
   const [loadingDevices, setLoadingDevices] = useState(true)
+  const volumeDemoTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const loadDevices = useCallback(async () => {
     setLoadingDevices(true)
@@ -106,6 +116,7 @@ export default function PengaturanNotifikasiPage() {
     } catch {
       /* ignore */
     }
+    setVolume(getNotifVolume())
     setPermission(currentPermission())
     if (isPushSupported()) {
       isPushSubscribed().then(setSubscribed)
@@ -120,7 +131,10 @@ export default function PengaturanNotifikasiPage() {
       }
     }
     window.addEventListener('ds-notif-settings-changed', onChange)
-    return () => window.removeEventListener('ds-notif-settings-changed', onChange)
+    return () => {
+      window.removeEventListener('ds-notif-settings-changed', onChange)
+      if (volumeDemoTimer.current) clearTimeout(volumeDemoTimer.current)
+    }
   }, [loadDevices])
 
   const saveToggle = (key: string, value: string) => {
@@ -141,6 +155,18 @@ export default function PengaturanNotifikasiPage() {
     setSoundOn(on)
     saveToggle(SOUND_MUTE_KEY, on ? '0' : '1')
     if (on) playNotifSound('info')
+  }
+
+  // Volume ringtone (0–100) — tersimpan per perangkat; demo bunyi pendek
+  // di-debounce agar geser slider tidak menumpuk suara.
+  const handleVolumeChange = (val: number[]) => {
+    const v = Math.min(100, Math.max(0, Math.round(val[0] ?? 80)))
+    setVolume(v)
+    setNotifVolume(v)
+    if (volumeDemoTimer.current) clearTimeout(volumeDemoTimer.current)
+    volumeDemoTimer.current = setTimeout(() => {
+      if (soundOn && v > 0) playNotifSound('info')
+    }, 450)
   }
 
   const handleTestSound = (kind: NotifSoundKind) => {
@@ -301,6 +327,37 @@ export default function PengaturanNotifikasiPage() {
                 onCheckedChange={handleSoundToggle}
                 aria-label={t('settings_notif_sound')}
               />
+            </div>
+
+            {/* Volume ringtone (spesifikasi notifikasi pendaftaran: pengaturan volume) */}
+            <div className="flex items-center gap-4 pl-7">
+              <VolumeX
+                className={cn(
+                  'h-4 w-4 flex-shrink-0',
+                  volume === 0 ? 'text-red-400' : 'text-slate-300 dark:text-slate-600'
+                )}
+                aria-hidden="true"
+              />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-medium">{t('settings_notif_volume')}</p>
+                  <span className="rounded-md bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                    {volume}%
+                  </span>
+                </div>
+                <p className="mb-2 text-xs text-muted-foreground">{t('settings_notif_volume_desc')}</p>
+                <Slider
+                  value={[volume]}
+                  min={0}
+                  max={100}
+                  step={5}
+                  onValueChange={handleVolumeChange}
+                  disabled={!soundOn}
+                  aria-label={t('settings_notif_volume')}
+                  data-testid="slider-volume-notifikasi"
+                />
+              </div>
+              <Volume2 className="h-4 w-4 flex-shrink-0 text-emerald-500" aria-hidden="true" />
             </div>
 
             <div className="flex flex-wrap items-center gap-2 border-t pt-4">

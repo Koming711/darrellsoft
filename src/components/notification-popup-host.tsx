@@ -3,28 +3,45 @@
 // notification-popup-host — PUSAT POPUP NOTIFIKASI IN-APP (semua role).
 //
 // Sumber notifikasi (dedupe anti-ganda antar kanal & antar tab):
-//   1. Realtime socket.io  (event 'notif:new' — saat app aktif)
+//   1. Realtime socket.io  (event 'notif:new' — saat app aktif, TANPA polling DB)
 //   2. Service Worker push (postMessage 'NOTIF_NEW' — app fokus; SW tidak
 //      menampilkan notifikasi sistem saat app fokus → tidak dobel)
 //   3. Polling ringan 60s  (GET /api/notifications?since= — fallback)
 //
-// Tampilan: kartu popup tidak menghalangi (kanan bawah desktop / bawah
-// mobile) — judul, isi, tanggal & waktu, tombol Lihat Detail + Tutup.
+// POPUP PENDAFTARAN AKUN BARU (admin/superadmin) — kartu terstruktur dengan
+// nama pengguna, nama perusahaan, email, nomor WhatsApp, tanggal & jam,
+// paket berlangganan, status MENUNGGU VERIFIKASI + 3 tombol:
+//   LIHAT DETAIL → halaman detail pendaftaran (panel admin, pelanggan baru)
+//   VERIFIKASI SEKARANG → halaman verifikasi akun (highlight baris pendaftar)
+//   TUTUP → menutup popup TANPA menghapus notifikasi
+// Ringtone pendaftaran (3–5 dtk) bunyi SEKALI per event — beberapa pendaftaran
+// bersamaan digabung (throttle burst) agar suara tidak bertumpuk.
+// Multi-tab: klaim via localStorage — hanya 1 tab yang menampilkan popup.
 // PERINGATAN KEAMANAN (login 1 perangkat) memakai tema merah + ikon perisai,
 // suara alarm khusus, dan TETAP tampil meski popup dimatikan di pengaturan.
 // Suara berbeda per jenis (pendaftaran/langganan/keamanan) via notif-sound.
-// Preferensi: popup (notif-popup-off) & suara (notif-sound-muted) di
-// localStorage — diatur lewat Pengaturan → Notifikasi.
+// Preferensi: popup (notif-popup-off) & suara (notif-sound-muted) & volume
+// (notif-sound-volume) di localStorage — diatur lewat Pengaturan → Notifikasi.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Bell, CalendarClock, ShieldAlert, UserPlus, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { getAuthUser } from '@/lib/auth'
 import { authFetch } from '@/lib/auth-fetch'
 import { playNotifSound, unlockAudioOnInteraction, type NotifSoundKind } from '@/lib/notif-sound'
 import { subscribeRealtime, type RealtimeNotification } from '@/lib/realtime-client'
 import { isSecurityNotifType } from '@/lib/security-notif'
+
+interface RegSummary {
+  regId: string
+  nama: string
+  perusahaan: string
+  email: string
+  wa: string
+  tanggal: string
+  paket: string
+  status: string
+}
 
 interface PopupItem {
   id: string
@@ -33,11 +50,21 @@ interface PopupItem {
   body: string
   link: string
   createdAt: string
+  /** ringkasan pendaftaran (khusus type=registration dari event realtime) */
+  reg?: RegSummary
 }
 
 const POPUP_OFF_KEY = 'notif-popup-off'
 const SOUND_MUTE_KEY = 'notif-sound-muted'
 const DEDUPE_WINDOW_MS = 90_000
+// Jeda minimum antar bunyi jenis sama — beberapa pendaftaran masuk hampir
+// bersamaan digabung: popup tampil berurutan, RINGTONE cukup sekali.
+const SOUND_BURST_GAP_MS = 3_000
+// Masa berlaku klaim lintas-tab (hanya 1 tab menampilkan popup per event).
+const CLAIM_TTL_MS = 15_000
+// Jendela eleksi lintas-tab: klaim BC dikumpulkan selama jendela ini sebelum
+// pemenang (ts terkecil, lalu tabId terkecil) menampilkan popup.
+const ELECTION_WINDOW_MS = 130
 
 function isPopupOff(): boolean {
   try {
@@ -76,6 +103,13 @@ export function NotificationPopupHost() {
 
   const seenRef = useRef<Map<string, number>>(new Map())
   const bcRef = useRef<BroadcastChannel | null>(null)
+  // Waktu bunyi terakhir per jenis (tab ini + tab lain via BC) — penggabung burst
+  const lastSoundAtRef = useRef<Map<string, number>>(new Map())
+  const remoteSoundAtRef = useRef<Map<string, number>>(new Map())
+  // ELEKSI lintas-tab: klaim (ts, tabId) per event key + event yang menunggu hasil
+  const electionClaimsRef = useRef<Map<string, Array<{ ts: number; tabId: string }>>>(new Map())
+  const pendingElectionRef = useRef<Map<string, { item: PopupItem; timer: ReturnType<typeof setTimeout> }>>(new Map())
+  const tabIdRef = useRef<string>(Math.random().toString(36).slice(2, 10) + Date.now().toString(36))
   const lastPollRef = useRef<string>(new Date().toISOString())
   const popupOffRef = useRef<boolean>(false)
   const soundMutedRef = useRef<boolean>(false)
@@ -99,12 +133,46 @@ export function NotificationPopupHost() {
     }
   }, [readPrefs])
 
+  // Self-heal eleksi: jika pemenang lain mengklaim event yang sedang saya
+  // tampilkan / antrekan → buang dari current & queue (tab pemenang yang tampil).
+  const yieldIfLoser = useCallback((key: string, claims: Array<{ ts: number; tabId: string }>) => {
+    const sorted = [...claims].sort((a, b) => a.ts - b.ts || (a.tabId < b.tabId ? -1 : 1))
+    const winner = sorted[0]
+    if (!winner || winner.tabId === tabIdRef.current) return
+    // Cocokkan dengan item yang sedang tampil / antre berdasar id ATAU sig
+    const matchKey = (it: PopupItem) => (it.id && it.id === key) || `${it.type}|${it.title}|${it.body}` === key
+    setCurrent((cur) => (cur && matchKey(cur) ? null : cur))
+    setQueue((q) => q.filter((it) => !matchKey(it)))
+  }, [])
+
   useEffect(() => {
     unlockAudioOnInteraction()
     try {
       bcRef.current = new BroadcastChannel('ds-notif-popup')
       bcRef.current.onmessage = (ev: MessageEvent) => {
-        const key = ev?.data?.key
+        const data = ev?.data
+        if (!data || typeof data !== 'object') return
+
+        if (data.type === 'notif-claim' && data.key) {
+          // ELEKSI lintas-tab: kumpulkan klaim event (ts, tabId) dari tab lain.
+          const claims = electionClaimsRef.current.get(String(data.key)) || []
+          claims.push({ ts: Number(data.ts) || 0, tabId: String(data.tabId || '') })
+          electionClaimsRef.current.set(String(data.key), claims)
+          // Self-heal: klaim pemenang lain datang untuk event yang sedang saya
+          // tampilkan/antre → saya mundur (tutup popup itu) agar TIDAK ganda.
+          yieldIfLoser(String(data.key), claims)
+          return
+        }
+
+        if (data.type === 'notif-sound' && data.kind) {
+          // Tab lain memutar ringtone — catat agar tab ini tidak menumpuk
+          // suara untuk burst yang sama.
+          remoteSoundAtRef.current.set(String(data.kind), Number(data.ts) || Date.now())
+          return
+        }
+
+        // Pesan legacy {key} — penanda "sudah dilihat" lintas tab
+        const key = data.key
         if (key) seenRef.current.set(key, Date.now())
       }
     } catch {
@@ -117,7 +185,7 @@ export function NotificationPopupHost() {
         /* ignore */
       }
     }
-  }, [])
+  }, [yieldIfLoser])
 
   const markRead = useCallback((id: string) => {
     if (!id) return
@@ -138,50 +206,124 @@ export function NotificationPopupHost() {
     if (item.id) {
       const lastId = seenRef.current.get(item.id)
       if (lastId && now - lastId < DEDUPE_WINDOW_MS) return
-      seenRef.current.set(item.id, now)
     }
-    seenRef.current.set(sig, now)
 
-    // Beri tahu tab lain agar tidak menampilkan popup yang sama
+    const key = item.id || sig
+    const markSeen = () => {
+      seenRef.current.set(sig, Date.now())
+      if (item.id) seenRef.current.set(item.id, Date.now())
+      try {
+        bcRef.current?.postMessage({ key: sig })
+        if (item.id) bcRef.current?.postMessage({ key: item.id })
+      } catch {
+        /* ignore */
+      }
+    }
+
+    // Guard instan: pemenang eleksi menulis klaimnya ke localStorage —
+    // re-delivery event yang sama (poll/push) dalam TTL di-skip di sini.
     try {
-      bcRef.current?.postMessage({ key: sig })
-      if (item.id) bcRef.current?.postMessage({ key: item.id })
+      const raw = localStorage.getItem(`notif-popup-claim:${key}`)
+      if (raw) {
+        const claimedTs = Number(raw.split('|')[0]) || 0
+        if (now - claimedTs < CLAIM_TTL_MS) {
+          markSeen()
+          return
+        }
+      }
+    } catch {
+      /* localStorage diblokir — lanjut */
+    }
+
+    // Suara terkompaksi per burst (local + lintas tab via BC) — diputar di
+    // jalur kemenangan eleksi / jalur security.
+    const playElectedSound = () => {
+      if (soundMutedRef.current) return
+      const kind = soundKindFor(item.type)
+      const nowS = Date.now()
+      const lastMine = lastSoundAtRef.current.get(kind) || 0
+      const lastOther = remoteSoundAtRef.current.get(kind) || 0
+      if (nowS - Math.max(lastMine, lastOther) < SOUND_BURST_GAP_MS) return
+      lastSoundAtRef.current.set(kind, nowS)
+      try {
+        bcRef.current?.postMessage({ type: 'notif-sound', kind, ts: nowS })
+      } catch {
+        /* ignore */
+      }
+      playNotifSound(kind)
+    }
+
+    const enqueuePopup = () => {
+      // Popup (kecuali dimatikan) — PERINGATAN KEAMANAN SELALU tampil meski
+      // preferensi popup dimatikan, karena menyangkut keamanan akun.
+      if (popupOffRef.current && !isSecurityNotifType(item.type)) return
+      setCurrent((prev) => {
+        if (prev) {
+          setQueue((q) => [...q.slice(-4), item])
+          return prev
+        }
+        return item
+      })
+    }
+
+    // PERINGATAN KEAMANAN → tanpa eleksi (langsung tampil + bunyi).
+    if (isSecurityNotifType(item.type)) {
+      markSeen()
+      playElectedSound()
+      enqueuePopup()
+      return
+    }
+
+    // ELEKSI LINTAS-TAB (deterministik via BroadcastChannel): semua tab yang
+    // menerima event yang sama saling mengirim klaim (ts, tabId) dalam jendela
+    // ELECTION_WINDOW_MS; tab dengan (ts terkecil, lalu tabId terkecil) menang
+    // dan SATU-SATUNYA yang menampilkan popup + memutar ringtone. Tab kalah
+    // hanya menandai event sebagai dilihat (badge tetap ikut memuat ulang).
+    // NB: klaim localStorage check-then-act RACE antar tab — eleksi BC inilah
+    // keputusan final yang deterministik.
+    const claims = [{ ts: now, tabId: tabIdRef.current }]
+    electionClaimsRef.current.set(key, claims)
+    try {
+      bcRef.current?.postMessage({ type: 'notif-claim', key, ts: now, tabId: tabIdRef.current })
     } catch {
       /* ignore */
     }
-
-    // Suara (kecuali dimatikan) — tidak berulang utk notifikasi yang sama
-    // karena fungsi ini hanya dipanggil sekali per notifikasi (dedupe di atas)
-    if (!soundMutedRef.current) playNotifSound(soundKindFor(item.type))
-
-    // Popup (kecuali dimatikan) — PERINGATAN KEAMANAN SELALU tampil meski
-    // preferensi popup dimatikan, karena menyangkut keamanan akun.
-    if (popupOffRef.current && !isSecurityNotifType(item.type)) return
-    setCurrent((prev) => {
-      if (prev) {
-        setQueue((q) => [...q.slice(-4), item])
-        return prev
+    const timer = setTimeout(() => {
+      pendingElectionRef.current.delete(key)
+      const all = electionClaimsRef.current.get(key) || claims
+      electionClaimsRef.current.delete(key)
+      const sorted = [...all].sort((a, b) => a.ts - b.ts || (a.tabId < b.tabId ? -1 : 1))
+      const winner = sorted[0]
+      if (!winner || winner.tabId !== tabIdRef.current) {
+        // Kalah eleksi — popup & ringtone cukup di tab pemenang
+        markSeen()
+        return
       }
-      return item
-    })
-  }, [])
+      try {
+        localStorage.setItem(`notif-popup-claim:${key}`, `${Date.now()}|${tabIdRef.current}`)
+      } catch {
+        /* ignore */
+      }
+      markSeen()
+      playElectedSound()
+      enqueuePopup()
+    }, ELECTION_WINDOW_MS)
+    pendingElectionRef.current.set(key, { item, timer })
+  }, [yieldIfLoser])
 
   // 1) Realtime socket.io
   useEffect(() => {
-    const user = getAuthUser()
-    const unsubscribe = subscribeRealtime(
-      (notif: RealtimeNotification) => {
-        showItem({
-          id: notif.id || '',
-          type: notif.type || 'info',
-          title: notif.title || '',
-          body: notif.body || '',
-          link: notif.link || '',
-          createdAt: notif.createdAt || new Date().toISOString(),
-        })
-      },
-      { userId: user?.id || '', role: user?.role || '' }
-    )
+    const unsubscribe = subscribeRealtime((notif: RealtimeNotification) => {
+      showItem({
+        id: notif.id || '',
+        type: notif.type || 'info',
+        title: notif.title || '',
+        body: notif.body || '',
+        link: notif.link || '',
+        createdAt: notif.createdAt || new Date().toISOString(),
+        reg: notif.reg,
+      })
+    })
     return unsubscribe
   }, [showItem])
 
@@ -279,6 +421,23 @@ export function NotificationPopupHost() {
     [markRead, closeCurrent, router]
   )
 
+  // VERIFIKASI SEKARANG — buka halaman verifikasi akun (Panel Admin →
+  // Pendaftar Baru) dengan deep-link verifikasi=<regId> agar baris pendaftar
+  // langsung di-highlight. Notifikasi ditandai dibaca.
+  const openVerify = useCallback(
+    (item: PopupItem) => {
+      markRead(item.id)
+      closeCurrent()
+      const regId = item.reg?.regId || ''
+      router.push(
+        regId
+          ? `/panel-admin?tab=pelanggan&sub=baru&verifikasi=${encodeURIComponent(regId)}`
+          : '/panel-admin?tab=pelanggan&sub=baru'
+      )
+    },
+    [markRead, closeCurrent, router]
+  )
+
   // Jangan render apa pun bila popup dimatikan (suara tetap jalan di atas) —
   // KECUALI PERINGATAN KEAMANAN yang selalu wajib tampil.
   if (!current) return null
@@ -296,6 +455,108 @@ export function NotificationPopupHost() {
       })
 
   const isSecurity = isSecurityNotifType(current.type)
+  // Popup terstruktur khusus PENDAFTARAN AKUN BARU (ringkasan reg dari event
+  // realtime). Fallback kanal lama (push/poll tanpa reg) → kartu generik.
+  const reg = current.type === 'registration' ? current.reg : undefined
+
+  if (reg) {
+    const tanggalLabel = (() => {
+      const d = new Date(reg.tanggal || current.createdAt)
+      return isNaN(d.getTime())
+        ? '-'
+        : d.toLocaleString('id-ID', {
+            day: '2-digit',
+            month: 'long',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+          })
+    })()
+    return (
+      <div
+        className="fixed bottom-4 right-4 z-[100] w-[calc(100vw-2rem)] max-w-sm animate-in slide-in-from-bottom-4 fade-in duration-300"
+        role="alert"
+        aria-live="polite"
+        data-testid="popup-pendaftaran-baru"
+      >
+        <div className="rounded-xl border border-amber-300 bg-background shadow-xl overflow-hidden dark:border-amber-800">
+          {/* Header */}
+          <div className="bg-amber-500 px-4 py-2.5 text-white dark:bg-amber-600">
+            <div className="flex items-center gap-2">
+              <UserPlus className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+              <p className="text-sm font-bold tracking-wide">PENDAFTARAN AKUN BARU!</p>
+            </div>
+            <p className="mt-0.5 text-[11px] leading-snug text-amber-50">
+              Terdapat pendaftaran pengguna baru yang membutuhkan verifikasi.
+            </p>
+          </div>
+
+          {/* Detail pendaftaran — informasi minimum, TANPA data rahasia */}
+          <dl className="px-4 py-3 space-y-1.5 text-xs">
+            <div className="flex gap-2">
+              <dt className="w-28 flex-shrink-0 text-muted-foreground">Nama Pengguna</dt>
+              <dd className="min-w-0 flex-1 break-words font-medium text-foreground">{reg.nama || '-'}</dd>
+            </div>
+            <div className="flex gap-2">
+              <dt className="w-28 flex-shrink-0 text-muted-foreground">Nama Perusahaan</dt>
+              <dd className="min-w-0 flex-1 break-words text-foreground">{reg.perusahaan || '-'}</dd>
+            </div>
+            <div className="flex gap-2">
+              <dt className="w-28 flex-shrink-0 text-muted-foreground">Email</dt>
+              <dd className="min-w-0 flex-1 break-words text-foreground">{reg.email || '-'}</dd>
+            </div>
+            <div className="flex gap-2">
+              <dt className="w-28 flex-shrink-0 text-muted-foreground">Nomor WhatsApp</dt>
+              <dd className="min-w-0 flex-1 break-words text-foreground">{reg.wa || '-'}</dd>
+            </div>
+            <div className="flex gap-2">
+              <dt className="w-28 flex-shrink-0 text-muted-foreground">Tanggal &amp; Jam</dt>
+              <dd className="min-w-0 flex-1 break-words text-foreground">{tanggalLabel}</dd>
+            </div>
+            <div className="flex gap-2">
+              <dt className="w-28 flex-shrink-0 text-muted-foreground">Paket Berlangganan</dt>
+              <dd className="min-w-0 flex-1 break-words text-foreground">{reg.paket || '-'}</dd>
+            </div>
+            <div className="flex items-start gap-2 pt-0.5">
+              <dt className="w-28 flex-shrink-0 pt-0.5 text-muted-foreground">Status Verifikasi</dt>
+              <dd className="min-w-0 flex-1">
+                <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800 ring-1 ring-amber-300 dark:bg-amber-950 dark:text-amber-300 dark:ring-amber-800">
+                  {reg.status || 'MENUNGGU VERIFIKASI'}
+                </span>
+              </dd>
+            </div>
+          </dl>
+
+          {/* Tombol tindakan */}
+          <div className="flex flex-wrap items-center gap-2 border-t bg-muted/40 px-4 py-2.5">
+            <button
+              type="button"
+              data-testid="popup-lihat-detail"
+              onClick={() => openDetail(current)}
+              className="inline-flex h-8 items-center rounded-lg border bg-background px-3 text-[11px] font-semibold text-foreground transition-colors hover:bg-muted"
+            >
+              LIHAT DETAIL
+            </button>
+            <button
+              type="button"
+              data-testid="popup-verifikasi-sekarang"
+              onClick={() => openVerify(current)}
+              className="inline-flex h-8 items-center rounded-lg bg-emerald-600 px-3 text-[11px] font-semibold text-white transition-colors hover:bg-emerald-700"
+            >
+              VERIFIKASI SEKARANG
+            </button>
+            <button
+              type="button"
+              onClick={closeCurrent}
+              className="inline-flex h-8 items-center rounded-lg px-3 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              TUTUP
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div

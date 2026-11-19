@@ -1,15 +1,14 @@
 'use client'
 
-import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
-import { Bell, CalendarClock, ChevronDown, Info, ShieldAlert, Trash2, UserPlus, Volume2, VolumeX } from 'lucide-react'
+import { Bell, CalendarClock, CheckCheck, ChevronDown, Info, ShieldAlert, Trash2, UserPlus, Volume2, VolumeX } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { authFetch } from '@/lib/auth-fetch'
-import { getAuthUser } from '@/lib/auth'
 import { useLanguage } from '@/contexts/language-context'
 import { startNavigation } from '@/components/navigation-progress'
 import { playNotifSound, unlockAudioOnInteraction } from '@/lib/notif-sound'
-import { subscribeRealtime, type RealtimeNotification } from '@/lib/realtime-client'
+import { subscribeRealtime } from '@/lib/realtime-client'
 import { isSecurityNotifType } from '@/lib/security-notif'
 import {
   Popover,
@@ -63,21 +62,16 @@ interface ListResponse {
 }
 
 const STORAGE_KEY = 'notif-reg-last-seen'
-const COUNT_KEY = 'notif-last-known-count'
 const MUTE_KEY = 'notif-sound-muted'
-const POLL_INTERVAL = 20_000 // 20 seconds — faster detection for timely sound
+const POLL_INTERVAL = 45_000 // fallback ringan badge — realtime socket adalah jalur utama (hemat kuota)
 const PAGE_SIZE = 15
 
-function timeAgo(dateStr: string, lang: 'id' | 'en'): string {
-  const diff = Date.now() - new Date(dateStr).getTime()
-  const min = Math.floor(diff / 60_000)
-  const hr = Math.floor(min / 60)
-  const day = Math.floor(hr / 24)
-
-  if (min < 1) return lang === 'en' ? 'Just now' : 'Baru saja'
-  if (min < 60) return `${min} ${lang === 'en' ? 'minutes ago' : 'menit lalu'}`
-  if (hr < 24) return `${hr} ${lang === 'en' ? 'hours ago' : 'jam lalu'}`
-  return `${day} ${lang === 'en' ? 'days ago' : 'hari lalu'}`
+// Filter tanggal riwayat pendaftaran (client-side, tanpa query DB tambahan)
+type RegDateFilter = 'all' | 'today' | '7d' | '30d'
+const REG_FILTER_MS: Record<Exclude<RegDateFilter, 'all'>, number> = {
+  today: 1 * 24 * 60 * 60 * 1000,
+  '7d': 7 * 24 * 60 * 60 * 1000,
+  '30d': 30 * 24 * 60 * 60 * 1000,
 }
 
 function formatDateTime(dateStr: string, lang: 'id' | 'en'): string {
@@ -139,7 +133,7 @@ export function NotificationBell({ role, className }: NotificationBellProps) {
   const [open, setOpen] = useState(false)
   const [lastSeen, setLastSeen] = useState<string | null | undefined>(undefined) // undefined = not loaded yet
   const [muted, setMuted] = useState<boolean | undefined>(undefined) // undefined = not loaded
-  const prevCountRef = useRef<number | null>(null) // baseline count for sound detection
+  const [regFilter, setRegFilter] = useState<RegDateFilter>('all')
 
   const isAdmin = role === 'admin' || role === 'superadmin'
   const isAdminChecked = !!role
@@ -149,7 +143,7 @@ export function NotificationBell({ role, className }: NotificationBellProps) {
   const isCustomerRole = role === 'user' || role === 'demo'
   const showBell = isAdminChecked && !isCustomerRole
 
-  // Load lastSeen + muted + baseline count from localStorage (client-only)
+  // Load lastSeen + muted from localStorage (client-only)
   useEffect(() => {
     if (!showBell) return
     try {
@@ -157,8 +151,6 @@ export function NotificationBell({ role, className }: NotificationBellProps) {
       setLastSeen(isAdmin ? stored : null)
       const mutedStored = localStorage.getItem(MUTE_KEY) === '1'
       setMuted(mutedStored)
-      const countStored = localStorage.getItem(COUNT_KEY)
-      prevCountRef.current = isAdmin && countStored !== null ? parseInt(countStored, 10) : null
     } catch {
       setLastSeen(null)
       setMuted(false)
@@ -167,6 +159,10 @@ export function NotificationBell({ role, className }: NotificationBellProps) {
     unlockAudioOnInteraction()
   }, [isAdmin, showBell])
 
+  // Badge & riwayat pendaftaran — fallback ringan bila realtime socket
+  // tidak tersedia. SUARA tidak dibunyikan di sini: ringtone pendaftaran
+  // dimiliki NotificationPopupHost (event-driven realtime) supaya TIDAK
+  // PERNAH bunyi ganda antara jalur socket & jalur polling.
   const fetchData = useCallback(async () => {
     if (!isAdmin || lastSeen === undefined || muted === undefined) return
     try {
@@ -174,19 +170,6 @@ export function NotificationBell({ role, className }: NotificationBellProps) {
       if (!res.ok) return
       const json: NotifResponse = await res.json()
       setData(json)
-
-      const prev = prevCountRef.current
-      if (prev !== null && json.count > prev && !muted) {
-        playNotifSound('registration')
-      }
-      if (prev === null || json.count !== prev) {
-        prevCountRef.current = json.count
-        try {
-          localStorage.setItem(COUNT_KEY, String(json.count))
-        } catch {
-          // ignore
-        }
-      }
     } catch {
       // silent fail
     }
@@ -233,17 +216,13 @@ export function NotificationBell({ role, className }: NotificationBellProps) {
   // muat ulang badge & daftar agar angka selalu segar.
   useEffect(() => {
     if (!showBell || lastSeen === undefined || muted === undefined) return
-    const user = getAuthUser()
-    const unsubscribe = subscribeRealtime(
-      () => {
-        fetchData()
-        fetchList(1, false)
-        setListPage(1)
-      },
-      { userId: user?.id || '', role: role || user?.role || '' },
-    )
+    const unsubscribe = subscribeRealtime(() => {
+      fetchData()
+      fetchList(1, false)
+      setListPage(1)
+    })
     return unsubscribe
-  }, [showBell, lastSeen, muted, role, fetchData, fetchList])
+  }, [showBell, lastSeen, muted, fetchData, fetchList])
 
   // Mark all as read when popover CLOSES — registration items yang sudah
   // dilihat hilang dari daftar pada poll berikutnya (behavior existing).
@@ -357,6 +336,33 @@ export function NotificationBell({ role, className }: NotificationBellProps) {
     fetchList(next, true)
   }
 
+  // TANDAI SEMUA SUDAH DIBACA (spesifikasi pusat notifikasi):
+  // - pendaftaran (riwayat seksi Pendaftaran) → lastSeen = sekarang (dot "Baru" hilang)
+  // - notifikasi DB (langganan/keamanan/sistem) → POST markAll (isRead semua)
+  const handleMarkAllRead = async () => {
+    const now = new Date().toISOString()
+    try {
+      localStorage.setItem(STORAGE_KEY, now)
+    } catch {
+      /* ignore */
+    }
+    setLastSeen(now)
+    // Optimis: badge DB langsung nol, daftar kosong (unread-only list)
+    setList((prev) =>
+      prev ? { notifications: [], unreadCount: 0, hasMore: false, total: 0 } : prev
+    )
+    try {
+      await authFetch('/api/notifications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ markAll: true }),
+      })
+    } catch {
+      /* silent fail — poll berikutnya menyegarkan */
+    }
+    fetchData()
+  }
+
   const filteredNotifs = useMemo(() => {
     // Pendaftaran akun (type=registration) tidak ditampilkan di daftar —
     // sudah diwakili seksi "Pendaftaran" di atas (1 notifikasi per akun daftar).
@@ -370,11 +376,15 @@ export function NotificationBell({ role, className }: NotificationBellProps) {
 
   const newCount = data?.newCount ?? 0
   const registrations = data?.registrations ?? []
-  const visibleRegistrations = lastSeen
-    ? registrations.filter(
-        (r) => new Date(r.createdAt).getTime() > new Date(lastSeen).getTime()
-      )
-    : registrations
+
+  // Riwayat pendaftaran: SEMUA pendaftar status "baru" tampil (bukan hanya
+  // yang belum dilihat) + filter tanggal client-side. Status dibaca =
+  // createdAt > lastSeen (dot "Baru"); yang lebih lama tampil redup (dibaca).
+  const visibleRegistrations = registrations.filter((r) => {
+    if (regFilter === 'all') return true
+    const age = Date.now() - new Date(r.createdAt).getTime()
+    return age <= REG_FILTER_MS[regFilter]
+  })
 
   const unreadDb = list?.unreadCount ?? 0
   const badgeCount = (isAdmin ? newCount : 0) + unreadDb
@@ -418,6 +428,18 @@ export function NotificationBell({ role, className }: NotificationBellProps) {
               <span className="text-[11px] font-medium text-red-500">
                 {badgeCount} {language === 'en' ? 'unread' : 'belum dibaca'}
               </span>
+            )}
+            {badgeCount > 0 && (
+              <button
+                type="button"
+                onClick={() => void handleMarkAllRead()}
+                aria-label={language === 'en' ? 'Mark all as read' : 'Tandai semua sudah dibaca'}
+                title={language === 'en' ? 'Mark all as read' : 'Tandai semua sudah dibaca'}
+                data-testid="tandai-semua-dibaca"
+                className="inline-flex items-center justify-center rounded-md h-6 w-6 text-slate-400 hover:bg-emerald-50 hover:text-emerald-600 dark:text-slate-500 dark:hover:bg-emerald-950/60 dark:hover:text-emerald-400 transition-colors"
+              >
+                <CheckCheck className="w-3.5 h-3.5" />
+              </button>
             )}
             {(list?.notifications.length ?? 0) > 0 && (
               <AlertDialog>
@@ -468,48 +490,101 @@ export function NotificationBell({ role, className }: NotificationBellProps) {
           </div>
         </div>
 
-        {/* PERMINTAAN USER: baris tab kategori + tombol "Hapus Semua" &
-            "Tandai semua dibaca" (teks + ikon) DIHAPUS seluruhnya. */}
+        {/* PERMINTAAN USER: baris tab kategori dihapus — daftar tunggal.
+            Tombol "Tandai semua dibaca" kembali tersedia di header
+            (spesifikasi pusat notifikasi pendaftaran baru). */}
 
         {/* Daftar */}
         <div className="flex-1 overflow-y-auto">
-          {/* Pendaftaran akun (admin) — behavior existing dipertahankan */}
-          {showRegistrations && visibleRegistrations.length > 0 && (
+          {/* Riwayat PENDAFTARAN AKUN (admin): semua pendaftar status "baru",
+              filter tanggal client-side, penanda sudah/belum dibaca (dot Baru
+              vs redup), tampil nomor WhatsApp + tanggal & jam pendaftaran. */}
+          {showRegistrations && (
             <div>
-              <p className="px-4 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                {t('notif_cat_registration')}
-              </p>
-              <ul className="divide-y divide-slate-100 dark:divide-zinc-800">
-                {visibleRegistrations.map((reg) => (
-                  <li key={reg.id}>
+              <div className="flex items-center justify-between px-4 pt-2 pb-1">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                  {t('notif_cat_registration')}
+                </p>
+                <div className="flex items-center gap-1" role="group" aria-label={t('notif_reg_filter_all')}>
+                  {([
+                    ['all', t('notif_reg_filter_all')],
+                    ['today', t('notif_reg_filter_today')],
+                    ['7d', t('notif_reg_filter_7d')],
+                    ['30d', t('notif_reg_filter_30d')],
+                  ] as [RegDateFilter, string][]).map(([key, label]) => (
                     <button
+                      key={key}
                       type="button"
-                      onClick={() => handleItemClick(reg)}
-                      className="w-full text-left px-4 py-3 hover:bg-slate-50 dark:hover:bg-zinc-800/60 transition-colors flex items-start gap-3"
+                      onClick={() => setRegFilter(key)}
+                      aria-pressed={regFilter === key}
+                      className={cn(
+                        'rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors',
+                        regFilter === key
+                          ? 'bg-primary text-primary-foreground'
+                          : 'text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-zinc-800 dark:hover:text-slate-300'
+                      )}
                     >
-                      <div className="w-8 h-8 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-600 dark:text-amber-400 flex items-center justify-center flex-shrink-0 text-xs font-bold uppercase">
-                        {(reg.nama || '?').charAt(0)}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-slate-800 dark:text-slate-100 truncate">
-                          {reg.nama}
-                        </p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                          {reg.email}
-                        </p>
-                        <p className="text-[10px] text-slate-400 mt-0.5">
-                          {t('notif_new_registration')} · {timeAgo(reg.createdAt, language)}
-                        </p>
-                      </div>
+                      {label}
                     </button>
-                  </li>
-                ))}
-              </ul>
+                  ))}
+                </div>
+              </div>
+              {visibleRegistrations.length === 0 ? (
+                <p className="px-4 pb-3 pt-1 text-xs text-slate-400 dark:text-slate-500">
+                  {t('notif_no_new')}
+                </p>
+              ) : (
+                <ul className="divide-y divide-slate-100 dark:divide-zinc-800">
+                  {visibleRegistrations.map((reg) => {
+                    const isNew = !lastSeen || new Date(reg.createdAt).getTime() > new Date(lastSeen).getTime()
+                    return (
+                      <li key={reg.id}>
+                        <button
+                          type="button"
+                          onClick={() => handleItemClick(reg)}
+                          data-testid={`riwayat-pendaftaran-${reg.id}`}
+                          className={cn(
+                            'w-full text-left px-4 py-3 hover:bg-slate-50 dark:hover:bg-zinc-800/60 transition-colors flex items-start gap-3',
+                            !isNew && 'opacity-70'
+                          )}
+                        >
+                          <div className="w-8 h-8 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-600 dark:text-amber-400 flex items-center justify-center flex-shrink-0 text-xs font-bold uppercase">
+                            {(reg.nama || '?').charAt(0)}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <p className="text-sm font-medium text-slate-800 dark:text-slate-100 truncate">
+                                {reg.nama}
+                              </p>
+                              {isNew && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-1.5 py-px text-[9px] font-bold text-red-600 dark:bg-red-950 dark:text-red-400">
+                                  <span className="h-1.5 w-1.5 rounded-full bg-red-500" aria-hidden="true" />
+                                  {t('notif_reg_new_label')}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                              {reg.email}
+                            </p>
+                            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                              {reg.nomorHP}
+                            </p>
+                            <p className="text-[10px] text-slate-400 mt-0.5">
+                              {formatDateTime(reg.createdAt, language)}
+                              {isNew ? ` · ${t('notif_new_registration')}` : ''}
+                            </p>
+                          </div>
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
             </div>
           )}
 
-          {/* Notifikasi DB — semua role */}
-          {filteredNotifs.length === 0 && !(showRegistrations && visibleRegistrations.length > 0) ? (
+          {/* Notifikasi DB — semua role (seksi pendaftaran punya empty-state sendiri) */}
+          {!showRegistrations && filteredNotifs.length === 0 ? (
             <div className="py-10 text-center text-sm text-slate-400 dark:text-slate-500">
               {t('notif_no_new')}
             </div>

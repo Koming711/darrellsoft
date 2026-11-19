@@ -9,7 +9,8 @@
 
 import { db } from '@/lib/db'
 import { emitRealtime } from '@/lib/realtime-notify'
-import { sendWebPushToUsers } from '@/lib/push-server'
+import type { RegistrationEventInfo } from '@/lib/realtime-notify'
+import { sendWebPushToUser } from '@/lib/push-server'
 import type { PushPayload } from '@/lib/push-server'
 
 export interface FanoutOptions {
@@ -24,6 +25,8 @@ export interface FanoutOptions {
   type: string
   /** href tujuan saat notifikasi diklik */
   link?: string
+  /** ringkasan minimal pendaftaran (khusus type=registration) utk popup realtime terstruktur */
+  reg?: RegistrationEventInfo
 }
 
 /** Buang marker [ref:...] dari body sebelum ditampilkan / dikirim ke kanal. */
@@ -40,7 +43,7 @@ export async function fanoutNotification(opts: FanoutOptions): Promise<number> {
   const { userIds, title, body, refKey = '', type, link = '' } = opts
   const storedBody = refKey ? `${body} ${refKey}` : body
   let created = 0
-  const pushedIds: string[] = []
+  const perUserIds = new Map<string, string>()
 
   for (const userId of userIds) {
     try {
@@ -68,15 +71,20 @@ export async function fanoutNotification(opts: FanoutOptions): Promise<number> {
         },
       })
       created++
-      pushedIds.push(notif.id)
+      // Simpan id baris per penerima — push payload per user memakai id miliknya
+      // sendiri agar dedupe antar kanal (socket/push/poll) & markRead akurat.
+      perUserIds.set(userId, notif.id)
 
-      // Realtime (socket.io) — popup in-app muncul tanpa menunggu poll
+      // Realtime (socket.io) — popup in-app muncul tanpa menunggu poll.
+      // notifId = id baris DB penerima ini (bukan random) → dedupe kanal konsisten.
       emitRealtime({
         type,
         title,
         body,
         link,
         userId,
+        notifId: notif.id,
+        reg: opts.reg,
       })
     } catch (e) {
       console.warn('fanoutNotification create error (diabaikan):', e)
@@ -84,16 +92,22 @@ export async function fanoutNotification(opts: FanoutOptions): Promise<number> {
   }
 
   // Web push — sekali per penerima (server menembak semua device user).
-  // Dipanggil di luar loop create agar payload.id = id notifikasi pertama.
-  if (created > 0 && userIds.length > 0) {
-    const payload: PushPayload = {
-      id: pushedIds[0] || `ev-${Date.now()}`,
-      title,
-      body,
-      link,
-      type,
-    }
-    await sendWebPushToUsers(userIds, payload).catch(() => {})
+  // Payload per user memakai id baris Notification milik user tsb — bukan id
+  // penerima pertama — supaya SW tag/renotify, dedupe popup, dan markRead
+  // dari popup/notify semuanya akurat per penerima.
+  if (created > 0 && perUserIds.size > 0) {
+    await Promise.all(
+      Array.from(perUserIds.entries()).map(([uid, notifId]) => {
+        const payload: PushPayload = {
+          id: notifId || `ev-${Date.now()}`,
+          title,
+          body,
+          link,
+          type,
+        }
+        return sendWebPushToUser(uid, payload).catch(() => undefined)
+      })
+    )
   }
 
   return created

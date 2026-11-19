@@ -19,7 +19,6 @@
 
 import { useEffect } from 'react'
 import { subscribeDataChange, type DataChangeEvent } from '@/lib/realtime-client'
-import { getAuthUser } from '@/lib/auth'
 
 // Daftar entity valid (harus sama dengan DataEntity di data-sync.ts).
 const VALID_ENTITIES: readonly string[] = [
@@ -76,10 +75,10 @@ export function RealtimeDataSync() {
     // dengan userId terkini saat mount, lalu ikuti perubahan auth.
     let unsub: (() => void) | null = null
     const attach = () => {
-      const user = getAuthUser()
-      const auth = { userId: user?.id || '', role: user?.role || 'user' }
+      // Auth (userId/role/username/deviceToken) diambil dari localStorage
+      // di dalam subscribeDataChange — cukup re-subscribe saat auth berubah.
       unsub?.()
-      unsub = subscribeDataChange(handler, auth)
+      unsub = subscribeDataChange(handler)
     }
     attach()
 

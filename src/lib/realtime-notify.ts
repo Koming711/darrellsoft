@@ -8,6 +8,23 @@
 const NOTIF_WS_URL = process.env.NOTIF_WS_URL || 'http://127.0.0.1:3005'
 const NOTIF_WS_SECRET = process.env.NOTIF_WS_SECRET || 'ds-notif-internal-v1'
 
+export interface RegistrationEventInfo {
+  /** id CalonPembeli — dipakai dedupe event & deep-link verifikasi */
+  regId: string
+  nama: string
+  /** nama perusahaan (registrasi mandiri belum mengisi → string kosong) */
+  perusahaan: string
+  email: string
+  /** nomor WhatsApp pendaftar */
+  wa: string
+  /** ISO tanggal & jam pendaftaran */
+  tanggal: string
+  /** paket berlangganan yang dipilih (registrasi mandiri = Trial) */
+  paket: string
+  /** status verifikasi (MENUNGGU VERIFIKASI) */
+  status: string
+}
+
 export interface RealtimeNotification {
   /** tipe notifikasi: registration | payment | subscription | info */
   type: string
@@ -17,6 +34,10 @@ export interface RealtimeNotification {
   link?: string
   /** kosong = broadcast ke semua admin */
   userId?: string
+  /** id baris Notification di DB — kunci dedupe antar kanal (socket/push/poll) */
+  notifId?: string
+  /** ringkasan MINIMAL pendaftaran (tanpa password/data rahasia) untuk popup terstruktur */
+  reg?: RegistrationEventInfo
 }
 
 export function emitRealtime(notif: RealtimeNotification): void {

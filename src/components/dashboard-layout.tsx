@@ -7,6 +7,7 @@ import { CompanyDataPopup } from './company-data-popup'
 import { NotificationPopupHost } from './notification-popup-host'
 import { RealtimeDataSync } from './realtime-data-sync'
 import { EnableNotificationPrompt } from './enable-notification-prompt'
+import { resetRealtimeSocket } from '@/lib/realtime-client'
 import { SubscriptionGate } from './subscription-gate'
 import { SubscriptionWaitingPopup } from './subscription-waiting-popup'
 import type { SubscriptionAccessInfo } from '@/lib/subscription'
@@ -188,6 +189,9 @@ export function DashboardLayout({ children, title, subtitle }: DashboardLayoutPr
   const handleLogout = useCallback(() => {
     clearAuthUser()
     invalidateSessionCache()
+    // Putuskan koneksi realtime (socket.io) sesi ini — spesifikasi notif:
+    // "unsubscribe ketika logout" — sesi berakhir, room admins/user ikut lepas.
+    resetRealtimeSocket()
     // Bersihkan cache data API di service worker agar data pribadi akun lama
     // tidak tersaji offline ke pengguna berikutnya di perangkat yang sama
     try {

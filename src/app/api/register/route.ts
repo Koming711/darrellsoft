@@ -7,7 +7,7 @@ import { normalizePhone, phoneVariants } from '@/lib/phone'
 import { splitPembeliByPhone, deleteOrphanPembeli } from '@/lib/pembeli-orphans'
 import { hashPassword } from '@/lib/password'
 import { fanoutNotification } from '@/lib/notify-fanout'
-import { formatDate } from '@/lib/subscription'
+import { formatDateTime } from '@/lib/subscription'
 import {
   buildDefaultPermissions,
   buildDefaultSubPermissions,
@@ -254,20 +254,35 @@ export async function POST(request: NextRequest) {
         })
       ).map((a) => a.id)
       if (adminIds.length > 0) {
+        const paketLabel = `Trial ${demoDays} Hari`
         await fanoutNotification({
           userIds: adminIds,
           title: 'PENDAFTARAN AKUN BARU',
           body:
-            `Ada pendaftaran akun baru di Darrellsoft.\n\n` +
-            `Nama: ${namaLengkap}\n` +
+            `Terdapat pendaftaran pengguna baru yang membutuhkan verifikasi.\n\n` +
+            `Nama Pengguna: ${namaLengkap}\n` +
             `Email: ${email}\n` +
+            `Nomor WhatsApp: ${nomorHP}\n` +
             `Nama Perusahaan: -\n` +
-            `Tanggal Daftar: ${formatDate(calon.createdAt)}\n` +
-            `Paket: Trial\n` +
-            `Status: Menunggu Verifikasi`,
+            `Tanggal & Jam: ${formatDateTime(calon.createdAt)}\n` +
+            `Paket Berlangganan: ${paketLabel}\n` +
+            `Status: MENUNGGU VERIFIKASI`,
           refKey: `[ref:reg:${calon.id}]`,
           type: 'registration',
           link: '/panel-admin?tab=pelanggan&sub=baru',
+          // Ringkasan MINIMAL untuk popup realtime terstruktur — TANPA
+          // password/data rahasia. Detail lengkap diambil saat admin membuka
+          // halaman detail/verifikasi (ambil-on-demand, hemat payload event).
+          reg: {
+            regId: calon.id,
+            nama: namaLengkap,
+            perusahaan: '',
+            email,
+            wa: nomorHP,
+            tanggal: calon.createdAt.toISOString(),
+            paket: paketLabel,
+            status: 'MENUNGGU VERIFIKASI',
+          },
         })
       }
     } catch (notifErr) {

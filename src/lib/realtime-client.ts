@@ -3,8 +3,16 @@
 // realtime-client — koneksi socket.io singleton untuk notifikasi realtime.
 // Selalu connect via gateway: io('/?XTransformPort=3003') dengan path '/'.
 // JANGAN pernah menulis port langsung di URL.
+//
+// SATU koneksi bersama per sesi (spesifikasi hemat kuota): semua konsumen
+// (NotificationBell, NotificationPopupHost, RealtimeDataSync) memakai socket
+// singleton yang sama. Auth room dikirim ulang tiap connect — menyertakan
+// username + deviceToken agar SERVER memvalidasi role admin via backend
+// (role dari browser tidak dipercaya untuk room 'admins').
 
 import { io, Socket } from 'socket.io-client'
+import { getAuthUser } from '@/lib/auth'
+import { getOrCreateDeviceToken } from '@/lib/device'
 
 export interface RealtimeNotification {
   id: string
@@ -14,6 +22,17 @@ export interface RealtimeNotification {
   link: string
   userId: string
   createdAt: string
+  /** ringkasan minimal pendaftaran akun baru (opsional, hanya type=registration) */
+  reg?: {
+    regId: string
+    nama: string
+    perusahaan: string
+    email: string
+    wa: string
+    tanggal: string
+    paket: string
+    status: string
+  }
 }
 
 let socket: Socket | null = null
@@ -38,19 +57,45 @@ export function getRealtimeSocket(): Socket {
 }
 
 /**
+ * resetRealtimeSocket — putuskan koneksi & buang singleton. Dipanggil saat
+ * LOGOUT: sesi admin berakhir → koneksi realtime ikut berhenti (unsubscribe
+ * tuntas, spesifikasi "unsubscribe ketika logout"). Login berikutnya membuat
+ * koneksi baru lewat getRealtimeSocket().
+ */
+export function resetRealtimeSocket(): void {
+  try {
+    socket?.disconnect()
+  } catch {
+    /* ignore */
+  }
+  socket = null
+}
+
+/** Auth payload room — identitas + device token utk validasi backend. */
+function currentAuthPayload(): { userId: string; role: string; username: string; deviceToken: string } {
+  const user = getAuthUser()
+  return {
+    userId: user?.id || '',
+    role: user?.role || '',
+    username: user?.username || '',
+    deviceToken: getOrCreateDeviceToken(),
+  }
+}
+
+/**
  * subscribeRealtime — daftarkan handler untuk event 'notif:new'.
  * Mengembalikan fungsi unsubscribe. Auth room dikirim setiap connect
- * agar reconnection otomatis join ulang ke room yang benar.
+ * agar reconnection otomatis join ulang ke room yang benar (server
+ * memvalidasi ulang role admin tiap auth — tidak percayai browser).
  */
 export function subscribeRealtime(
   handler: (notif: RealtimeNotification) => void,
-  auth: { userId?: string; role?: string } = {},
 ): () => void {
   const s = getRealtimeSocket()
 
   const joinAuth = () => {
     try {
-      s.emit('auth', { userId: auth.userId || '', role: auth.role || 'user' })
+      s.emit('auth', currentAuthPayload())
     } catch {
       /* ignore */
     }
@@ -84,18 +129,17 @@ export interface DataChangeEvent {
 
 /**
  * subscribeDataChange — daftarkan handler untuk event 'data-change'.
- * Room auth sama seperti notif: emit('auth', {userId, role}) tiap connect
- * agar reconnection otomatis join ulang ke room yang benar.
+ * Room auth sama seperti notif: emit('auth', ...) tiap connect agar
+ * reconnection otomatis join ulang ke room yang benar.
  */
 export function subscribeDataChange(
   handler: (event: DataChangeEvent) => void,
-  auth: { userId?: string; role?: string } = {},
 ): () => void {
   const s = getRealtimeSocket()
 
   const joinAuth = () => {
     try {
-      s.emit('auth', { userId: auth.userId || '', role: auth.role || 'user' })
+      s.emit('auth', currentAuthPayload())
     } catch {
       /* ignore */
     }
