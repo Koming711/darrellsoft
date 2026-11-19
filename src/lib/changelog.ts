@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-11-19-v237'
+export const CURRENT_VERSION = '2026-11-19-v238'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,20 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-11-19-v238',
+    date: { id: '19 November 2026', en: '19 November 2026' },
+    title: {
+      id: 'Popup Versi Baru Kini Khusus Admin & Super Admin',
+      en: 'New Version Popup Is Now Admin & Super Admin Only',
+    },
+    items: [
+      {
+        id: 'Popup "Versi Baru!" (info rilis) kini hanya muncul untuk akun Admin & Super Admin — owner grup, staf, kasir, dan pengunjung yang belum login tidak lagi melihat popup info rilis saat ada pembaruan aplikasi',
+        en: 'The "New Version!" release popup now appears only for Admin & Super Admin accounts — group owners, staff, cashiers, and logged-out visitors no longer see release info popups when the app is updated',
+      },
+    ],
+  },
   {
     version: '2026-11-19-v237',
     date: { id: '19 November 2026', en: '19 November 2026' },

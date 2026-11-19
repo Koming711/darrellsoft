@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Button } from '@/components/ui/button'
 import { CURRENT_VERSION, CHANGELOG, releaseVersionLabel } from '@/lib/changelog'
 import { useLanguage } from '@/contexts/language-context'
+import { useSession } from '@/hooks/use-session'
 
 const T = {
   id: {
@@ -20,12 +21,38 @@ const T = {
   },
 } as const
 
+/**
+ * Popup "Versi Baru!" HANYA untuk akun ADMIN & SUPER ADMIN (role
+ * 'admin' / 'superadmin' di localStorage auth — sama dengan
+ * useSession().isAdmin & isAdmin() di server).
+ *
+ * Owner grup (role 'owner'), staf (role 'staf'), akun demo/user/kasir,
+ * dan pengunjung yang belum login TIDAK pernah melihat popup ini —
+ * popup info rilis dianggap informasi internal tim admin, bukan untuk
+ * pelanggan akhir. Sesuai permintaan owner (Task 59).
+ *
+ * Popup juga menunggu sesi terbaca dulu (loading) supaya keputusan tampil
+ * tidak dibuat sebelum role diketahui; bila sesi berubah (mis. logout
+ * saat popup terbuka) popup langsung ditutup.
+ */
+const POPUP_ROLES: readonly string[] = ['admin', 'superadmin']
+
 export function WhatsNewDialog() {
   const { language } = useLanguage()
   const t = T[language]
   const [open, setOpen] = useState(false)
+  const { user, loading } = useSession()
 
   useEffect(() => {
+    if (loading) return // tunggu role terbaca dari localStorage auth
+    const allowed = !!user && POPUP_ROLES.includes(user.role)
+    if (!allowed) {
+      // Bukan admin/superadmin (atau belum login) → pastikan tertutup
+      // TANPA menandai whats_new_version — bila akun admin login di
+      // perangkat ini nanti, popup tetap tampil sekali seperti semestinya.
+      setOpen(false)
+      return
+    }
     try {
       const seenVersion = localStorage.getItem('whats_new_version')
       if (seenVersion !== CURRENT_VERSION) {
@@ -33,7 +60,7 @@ export function WhatsNewDialog() {
         setOpen(true)
       }
     } catch {}
-  }, [])
+  }, [loading, user])
 
   const handleClose = () => {
     setOpen(false)
