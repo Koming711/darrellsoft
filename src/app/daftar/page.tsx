@@ -588,15 +588,15 @@ export default function DaftarPage() {
                         aria-invalid={!!fieldErrors.otp}
                       >
                         <InputOTPGroup>
-                          <InputOTPSlot index={0} className="h-11 w-9 sm:w-10" />
-                          <InputOTPSlot index={1} className="h-11 w-9 sm:w-10" />
-                          <InputOTPSlot index={2} className="h-11 w-9 sm:w-10" />
+                          <InputOTPSlot index={0} className="h-11 w-8 min-[400px]:w-9 sm:w-10" />
+                          <InputOTPSlot index={1} className="h-11 w-8 min-[400px]:w-9 sm:w-10" />
+                          <InputOTPSlot index={2} className="h-11 w-8 min-[400px]:w-9 sm:w-10" />
                         </InputOTPGroup>
                         <InputOTPSeparator />
                         <InputOTPGroup>
-                          <InputOTPSlot index={3} className="h-11 w-9 sm:w-10" />
-                          <InputOTPSlot index={4} className="h-11 w-9 sm:w-10" />
-                          <InputOTPSlot index={5} className="h-11 w-9 sm:w-10" />
+                          <InputOTPSlot index={3} className="h-11 w-8 min-[400px]:w-9 sm:w-10" />
+                          <InputOTPSlot index={4} className="h-11 w-8 min-[400px]:w-9 sm:w-10" />
+                          <InputOTPSlot index={5} className="h-11 w-8 min-[400px]:w-9 sm:w-10" />
                         </InputOTPGroup>
                       </InputOTP>
                       <Button
@@ -675,9 +675,13 @@ export default function DaftarPage() {
                         className="mt-0.5 size-4 shrink-0 text-primary"
                         aria-hidden="true"
                       />
-                      Isi nomor WhatsApp di atas, lalu klik{" "}
-                      <span className="font-medium text-foreground">Kirim Kode OTP</span>{" "}
-                      untuk menerima kode verifikasi.
+                      {/* Satu span pembungkus — tanpa ini, flex memecah setiap
+                          text node jadi kolom terpisah di layar sempit */}
+                      <span>
+                        Isi nomor WhatsApp di atas, lalu klik{" "}
+                        <span className="font-medium text-foreground">Kirim Kode OTP</span>{" "}
+                        untuk menerima kode verifikasi.
+                      </span>
                     </p>
                   )}
 

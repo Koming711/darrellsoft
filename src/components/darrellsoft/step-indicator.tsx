@@ -28,10 +28,15 @@ export function StepIndicator({ step, className }: { step: number; className?: s
                   )}
                 >
                   {done ? <Check size={14} strokeWidth={3} /> : idx}
+                  {/* Nama langkah tetap terbaca screen reader saat label
+                      visual disembunyikan di layar sempit */}
+                  <span className="sr-only">{label}</span>
                 </span>
+                {/* Label disembunyikan di mobile (<sm) agar 5 langkah + garis
+                    penghubung tidak meluber melewati lebar layar HP */}
                 <span
                   className={cn(
-                    "text-[10px] sm:text-xs font-medium whitespace-nowrap",
+                    "hidden text-[10px] font-medium whitespace-nowrap sm:block sm:text-xs",
                     active ? "text-foreground font-semibold" : done ? "text-primary" : "text-muted-foreground"
                   )}
                 >
@@ -41,7 +46,7 @@ export function StepIndicator({ step, className }: { step: number; className?: s
               {i < STEPS.length - 1 && (
                 <span
                   className={cn(
-                    "mx-1 sm:mx-2 h-0.5 flex-1 rounded-full min-w-4",
+                    "mx-1 sm:mx-2 h-0.5 flex-1 rounded-full min-w-2 sm:min-w-4",
                     done ? "bg-primary" : "bg-border"
                   )}
                 />

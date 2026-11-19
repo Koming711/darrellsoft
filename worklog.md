@@ -18601,3 +18601,20 @@ Work Log:
 
 Stage Summary:
 - Rilis v241 LIVE di www.darrellsoft.com: perbaikan akar masalah "push tidak berfungsi karena perintah izin tidak muncul di HP" sudah di produksi — kartu izin kini tampil kembali di perangkat lama (cadence 3 hari/maks 1x sesi), klik Aktifkan membuka dialog izin OS, perangkat terdaftar otomatis setelah Izinkan. Health 200, SW v241, marker chunk + kode fix terverifikasi, nol migrasi DB, nol data produksi tersentuh.
+
+---
+Task ID: 66
+Agent: Main
+Task: Perbaikan halaman "Buat Akun Baru" agar fit di tampilan mobile (permintaan owner)
+
+Work Log:
+- PERINTAH OWNER: "rubah buat akun baru di tampilan mobile jadi fit to mobile". Target = halaman pendaftaran publik /daftar (CardTitle persis "Buat Akun Baru"); konfirmasi via grep — satu-satunya UI dengan teks tersebut.
+- DIAGNOSIS REAL BROWSER (agent-browser, viewport 360x800): TERKONFIRMASI overflow horizontal — scrollWidth 378 vs clientWidth 360 (HP mesti geser layar/menggeser menyamping). Pelacak elemen: 4 elemen melewati tepi layar, semuanya di StepIndicator (label "Selesai" whitespace-nowrap mendorong sampai R=378). Screenshot before menyimpan 3 temuan: (1) langkah 5 "Selesai" terpotong keluar layar, (2) paragraf info OTP pecah jadi kolom-kolom aneh — akar: text node telanjang + span di dalam <p class="flex ..."> dianggap flex-item terpisah sehingga dirender berdampingan, bukan paragraf mengalir, (3) kandidat overflow ketiga di layar 320px: baris OTP 6 slot w-9 = 256px > konten tersedia 240px (container px-4 + card px-6).
+- FIX 1 (src/components/darrellsoft/step-indicator.tsx): label nama langkah disembunyikan di mobile (<sm) — hanya lingkaran nomor + garis penghubung tampil, MUAT DI SEMUA LEBAR HP; label visual tetap tampil mulai sm (640px) seperti sebelumnya; aksesibilitas dijaga: nama langkah ditambahkan sebagai <span class="sr-only"> di dalam lingkaran sehingga screen reader tetap membaca "Daftar/Pilih Paket/..."; garis penghubung min-w diturunkan di mobile (min-w-2 sm:min-w-4). Komponen dipakai 5 halaman (daftar, login, pilih-paket, konfirmasi-paket, pembayaran/[invoiceId]) → semua halaman alur pendaftaran ikut rapi di HP.
+- FIX 2 (src/app/daftar/page.tsx): (a) paragraf info OTP — seluruh kalimat dibungkus SATU <span> sehingga flex tidak lagi memecah text node jadi kolom; (b) InputOTPSlot 6 slot responsif h-11 w-8 min-[400px]:w-9 sm:w-10 → 6×32+overhead ≈ 232px ≤ 240px konten di layar 320px, tanpa mengubah tampilan ≥400px.
+- VERSION BUMP: changelog.ts CURRENT_VERSION '2026-11-19-v241' → '2026-11-19-v242' + entri changelog v242 (id/en); public/sw.js CACHE_NAME darrell-soft-v241 → v242. eslint 3 file (step-indicator, daftar, changelog) = 0 error.
+- E2E REAL BROWSER SETELAH FIX: overflow horizontal = TIDAK ADA di 360px (360=360), 320px (320=320), 390px (390=390); /login di 360px juga bersih (komponen shared). Screenshot after: 390px — 5 lingkaran langkah rapi, paragraf info OTP mengalir normal ("Isi nomor WhatsApp di atas, lalu klik Kirim Kode OTP untuk menerima kode verifikasi."), OTP muat; 320px — semua elemen muat termasuk OTP dan footer. DESKTOP 1280px TIDAK BERUBAH: label langkah tetap tampil penuh (display:block terverifikasi), layout 2 kolom + panel brand utuh, tanpa overflow. dev.log bersih tanpa error.
+- BELUM DIDEPLY — owner tidak memberi perintah deploy; rilis v242 menunggu perintah.
+
+Stage Summary:
+- Halaman "Buat Akun Baru" kini fit penuh di tampilan mobile: scroll menyamping hilang (penyebab: StepIndicator dengan 5 label nowrap), info OTP tidak lagi pecah kolom, kotak OTP aman sampai layar 320px, dan perbaikan berlaku ke 5 halaman alur pendaftaran sekaligus. Desktop tidak berubah sama sekali. Verifikasi browser 4 lebar layar (320/360/390/1280) PASS. Rilis v242 siap deploy menunggu perintah owner.

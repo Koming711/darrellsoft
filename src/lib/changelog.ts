@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-11-19-v241'
+export const CURRENT_VERSION = '2026-11-19-v242'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,24 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-11-19-v242',
+    date: { id: '19 November 2026', en: '19 November 2026' },
+    title: {
+      id: 'Halaman Buat Akun Baru Kini Pas Penuh di Layar HP',
+      en: 'Create Account Page Now Fits Perfectly on Mobile Screens',
+    },
+    items: [
+      {
+        id: 'Perbaikan tampilan mobile halaman pendaftaran: baris langkah (Daftar–Selesai) sebelumnya terpotong keluar layar sehingga muncul scroll menyamping — kini hanya lingkaran nomor langkah yang tampil di HP dengan nama langkah tetap terbaca screen reader, dan nama langkah tampil penuh di layar lebih lebar',
+        en: 'Mobile layout fix on the registration page: the step row (Daftar–Selesai) previously overflowed off-screen causing sideways scrolling — now only numbered step circles show on phones with step names still readable by screen readers, and full step names appear on wider screens',
+      },
+      {
+        id: 'Teks petunjuk OTP tidak lagi pecah menjadi kolom-kolom, dan kotak kode OTP menyesuaikan lebar agar tetap muat di layar HP paling sempit (320px)',
+        en: 'OTP hint text no longer breaks into odd columns, and the OTP code boxes adapt their width to fit even the narrowest phone screens (320px)',
+      },
+    ],
+  },
   {
     version: '2026-11-19-v241',
     date: { id: '19 November 2026', en: '19 November 2026' },
