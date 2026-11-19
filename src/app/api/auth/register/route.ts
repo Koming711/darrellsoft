@@ -209,7 +209,7 @@ export async function POST(request: NextRequest) {
           userIds: adminIds,
           title: 'PENDAFTARAN AKUN BARU',
           body:
-            `Terdapat pendaftaran pengguna baru yang membutuhkan verifikasi.\n\n` +
+            `Ada pengguna baru yang berhasil mendaftar dan membutuhkan verifikasi.\n\n` +
             `Nama Pengguna: ${d.fullName}\n` +
             `Email: ${d.email}\n` +
             `Nomor WhatsApp: ${d.whatsapp}\n` +

@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-11-19-v239'
+export const CURRENT_VERSION = '2026-11-19-v240'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,20 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-11-19-v240',
+    date: { id: '19 November 2026', en: '19 November 2026' },
+    title: {
+      id: 'Teks Notifikasi Pendaftaran Baru Sesuai Spesifikasi',
+      en: 'New Registration Notification Text Matches Specification',
+    },
+    items: [
+      {
+        id: 'Kalimat pembuka notifikasi pendaftaran user baru (popup, pusat notifikasi, dan push OS) kini persis sesuai spesifikasi: "Ada pengguna baru yang berhasil mendaftar dan membutuhkan verifikasi."',
+        en: 'The opening line of new-registration notifications (popup, notification center, and OS push) now exactly matches the specification: "A new user has successfully registered and needs verification."',
+      },
+    ],
+  },
   {
     version: '2026-11-19-v239',
     date: { id: '19 November 2026', en: '19 November 2026' },

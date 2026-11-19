@@ -487,7 +487,7 @@ export function NotificationPopupHost() {
               <p className="text-sm font-bold tracking-wide">PENDAFTARAN AKUN BARU!</p>
             </div>
             <p className="mt-0.5 text-[11px] leading-snug text-amber-50">
-              Terdapat pendaftaran pengguna baru yang membutuhkan verifikasi.
+              Ada pengguna baru yang berhasil mendaftar dan membutuhkan verifikasi.
             </p>
           </div>
 
