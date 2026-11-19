@@ -18665,3 +18665,18 @@ Work Log:
 
 Stage Summary:
 - Akar masalah "push tidak muncul di luar aplikasi" DITEMUKAN & DIPERBAIKI: bukti produksi (2 device FCM 410 Gone, nol pengiriman setelah 10:59, superadmin tanpa device) menunjuk ke clearAuthUser yang menghancurkan push subscription setiap sesi berakhir paksa (kick Login 1 Perangkat/auto-logout/401) — kini hanya logout manual yang menghapus push; perangkat yang di-kick tetap menerima notifikasi. Ditambah 5 lapisan penguat: auto-heal pasangan kunci VAPID, re-subscribe otomatis saat kunci ganti, TTL 2 jam + urgency high untuk notifikasi pendaftaran (Android antar segera walau layar mati), log pengiriman mencatat kode error asli, dan tombol "Tes Push Sistem" untuk membuktikan push muncul di layar kunci/aplikasi lain/desktop Windows tanpa menunggu pendaftaran baru. Rilis v244 siap deploy menunggu perintah owner; setelah live, cukup buka aplikasi sekali di tiap perangkat admin (Android/desktop auto pulih; iPhone harus dari ikon Home Screen/PWA) lalu tekan Tes Push Sistem.
+
+---
+Task ID: 69
+Agent: Main
+Task: Deploy produksi v242+v243+v244 ke www.darrellsoft.com — owner memberi perintah "deploy"
+
+Work Log:
+- Perintah owner: "deploy". Rilis yang menunggu dan ikut naik bersama: Task 66 (v242 — halaman Buat Akun Baru fit-mobile, commit 9a325cc), Task 67 (v243 — kotak QRIS halaman pembayaran dibesarkan tidak gepeng, commit 48707d3), Task 68 (v244 — fix push notification di luar aplikasi: keepPush policy, auto-heal VAPID, TTL/urgency high, Tes Push Sistem, commit 870ca94).
+- PRE-CHECK SELESAI: (1) working tree bersih utk semua file source — hanya artifact runtime db/custom.db-shm/wal yang berubah (tidak berdampak, tidak di-commit); (2) diff prisma/schema.prisma sejak v241 (commit 16b7cf2, deploy terakhir) sampai HEAD = 0 baris → TIDAK ada migrasi, db push Supabase akan no-op; (3) HEAD = 56534eb, branch main 64 commit di depan origin/main (project tanpa Git integration di Vercel — git push tidak memicu deploy; deploy hanya via CLI).
+- BLOCKER DITEMUKAN: VERCEL_TOKEN tidak tersedia. Verifikasi menyeluruh: shell env kosong, tidak ada di semua .env* project, ~/.local/share/com.vercel.cli hanya config.json ("usedBefore": false) + telemetri TANPA auth.json, `bunx vercel whoami` = "Logged out", scan repo & worklog hanya menyimpan token ter-redact, scan arsip workspace upload (4 part, ~205MB) = nol token. Sesuai pola historis worklog: token Vercel selalu diberikan owner via chat dan sengaja tidak pernah disimpan (keamanan), hilang setiap sesi berakhir.
+- TIDAK ada langkah destruktif dilakukan; schema lokal tetap sqlite; tidak ada perubahan file source pada task ini (hanya worklog).
+- DEPLOY PENDING menunggu VERCEL_TOKEN dari owner (akun koming711, https://vercel.com/account/tokens). Begitu token diterima, sequence siap dijalankan: bash scripts/deploy.sh (swap schema sqlite→postgresql → prisma generate pg → db push session pooler :5432 no-op → npx vercel --prod --yes --token → revert sqlite + prisma generate) → verifikasi produksi (health 200, SW/changelog v244, marker kode v242/v243/v244 di chunk produksi).
+
+Stage Summary:
+- Deploy produksi diminta owner namun TERBLOKIR: token Vercel tidak ada di lingkungan (pola historis — token tidak pernah disimpan, selalu dari chat owner). Semua prasyarat lain SIAP: 3 rilis ter-commit (v242 Buat Akun Baru fit-mobile, v243 QRIS tidak gepeng, v244 fix push notifikasi), working tree bersih, nol migrasi schema. Menunggu owner menempelkan VERCEL_TOKEN (vercel.com/account/tokens, akun koming711); deploy + verifikasi langsung dieksekusi seketika setelah token diterima.
