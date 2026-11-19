@@ -18433,3 +18433,29 @@ Work Log:
 
 Stage Summary:
 - www.darrellsoft.com kini v237: popup realtime + ringtone pendaftaran akun baru (admin/superadmin) dengan kartu terstruktur & 3 tombol, ikon Pusat Notifikasi di Panel Admin Langganan (desktop & mobile), klik item pendaftaran di Pusat Notifikasi langsung ke halaman Verifikasi Pembayaran, riwayat pendaftaran + filter tanggal + tandai semua dibaca, dan fix popup terstruktur untuk pendaftaran via halaman Daftar. SW v237 memaksa perangkat ber-cache menarik bundle baru; popup What's New menampilkan changelog v237.
+
+---
+Task ID: 59
+Agent: Main
+Task: Popup "Versi Baru!" (What's New) hanya muncul di akun Admin & Super Admin + DEPLOY produksi www.darrellsoft.com rilis v238
+
+Work Log:
+- PERMINTAAN USER: "buat popup versi baru hanya muncul di akun admin dan super admin saja. check and fix. deploy".
+- ROOT CAUSE (check): src/components/whats-new-dialog.tsx (popup "Versi Baru!" changelog, mounted di root layout → tampil di SEMUA halaman) membuka dialog hanya berdasar localStorage.whats_new_version !== CURRENT_VERSION — TANPA cek role. Akibatnya setiap rilis baru, popup tampil untuk SEMUA orang: owner grup, staf/kasir (role user/staf), akun demo, bahkan pengunjung yang belum login di halaman login/daftar. Dua UI "versi baru" lain diinventarisasi: toast SW "Versi baru aplikasi siap dipakai" (service-worker-registration.tsx) dan footer versi — keduanya TIDAK diubah (toast nudge adalah mekanisme fungsional anti-kode-lama untuk semua user; membatasinya ke admin akan mengulang bug "tambah customer tidak masuk Master Customer" utk perangkat yang dibiarkan terbuka).
+- FIX (src/components/whats-new-dialog.tsx): gate via useSession() — popup hanya dibuka bila user?.role ada di POPUP_ROLES ['admin','superadmin'] (konvensi sama dgn useSession().isAdmin & isAdmin() server; role 'owner'/'staf'/'user'/'demo' & belum-login → tidak pernah tampil). useEffect menunggu loading sesi selesai dulu (keputusan tampil tidak dibuat sebelum role terbaca), menutup popup otomatis bila sesi berubah jadi non-admin (mis. logout saat popup terbuka), dan TIDAK menulis whats_new_version utk non-admin — bila nanti akun admin login di perangkat yang sama, popup tetap tampil sekali seperti semestinya. Alur tandai-sudah-dilihat (tutup → localStorage.whats_new_version = CURRENT_VERSION) tidak berubah utk admin.
+- VERSION BUMP (konvensi wajib): public/sw.js CACHE_NAME darrell-soft-v237 → v238; src/lib/changelog.ts CURRENT_VERSION '2026-11-19-v237' → '2026-11-19-v238' + entri changelog v238 (id/en: popup Versi Baru khusus Admin & Super Admin). APP_VERSION di service-worker-registration.tsx sengaja TIDAK di-bump (mengikuti keputusan rilis v237 — tidak ingin membersihkan draft form user).
+- E2E (agent-browser TZ=Asia/Jakarta via gateway :81, matril 9 kasus semua PASS):
+  * Pengunjung tanpa login (auth dihapus, whats_new_version dihapus, reload) → popup TIDAK muncul.
+  * Role mock 'owner', 'user', 'demo' (whats_new_version dihapus tiap kasus) → popup TIDAK muncul.
+  * Role mock 'superadmin' & 'admin' → popup MUNCUL dgn badge v238 + judul "Popup Versi Baru Kini Khusus Admin & Super Admin" (terverifikasi screenshot).
+  * Login REAL superadmin (device takeover "Gunakan Perangkat Ini" utk sesi browser agent lama) → popup otomatis muncul tepat setelah login via event auth-change → /pembukaan.
+  * Tutup popup (Oke, Mengerti) → whats_new_version = 2026-11-19-v238 → reload → tidak muncul lagi.
+  * Logout saat popup terbuka (auth dihapus + event auth-change) → popup tertutup otomatis DAN whats_new_version tidak ikut ditandai.
+  * Console & dev.log bersih; eslint whats-new-dialog.tsx + changelog.ts 0 error. State browser uji dibersihkan (auth + whats_new_version dihapus).
+- COMMIT: 877d090 (fix + bump v238) sebelum deploy.
+- DEPLOY (owner minta deploy): git diff 54e6edd..HEAD prisma/schema.prisma KOSONG (tidak ada migrasi) → sequence replikasi deploy.sh v238: bunx vercel env pull .env.production.local --environment production (DATABASE_URL session pooler didapat; 10 secret tetap [SENSITIVE] — tidak dibutuhkan lokal) → node scripts/prepare-build.js (sqlite→postgresql) → bunx prisma generate (pg) → prisma db push (SESSION pooler :5432) "The database is already in sync" (nol migrasi) → .env.production.local DIHAPUS (terverifikasi gone sebelum upload) → bunx vercel --prod --yes --token → Ready in 2m → Aliased https://www.darrellsoft.com → node scripts/revert-schema.js + bunx prisma generate (sqlite lokal pulih, terverifikasi).
+- VERIFIKASI PRODUKSI: /api/health 200 {status ok, region sin1, instance baru bootedAt 03:56:25Z}; /sw.js = darrell-soft-v238 (perangkat ber-cache akan menarik bundle baru); homepage HTTP 200 (160KB); marker CURRENT_VERSION '2026-11-19-v238' terkonfirmasi ada di chunk ter-ship _next/static/chunks/9dd37d58745ce2e2.js. Tidak ada login test ke produksi (sengaja — 1-perangkat bisa mengganggu sesi owner). Tidak ada data produksi disentuh; DB kembali in-sync.
+- EFEK RILIS v238 DI PERANGKAT USER: hanya akun admin/superadmin yang akan melihat popup changelog "Versi Baru!" v238; semua akun lain memperbarui kode secara senyap via SW v238 (cold start berikutnya) tanpa popup.
+
+Stage Summary:
+- Popup "Versi Baru!" (What's New changelog) kini EKSklusif untuk akun Admin & Super Admin — owner grup, staf/kasir, akun demo, dan pengunjung yang belum login tidak pernah melihatnya, di halaman mana pun. Keputusan tampil menunggu sesi terbaca, auto-tutup saat logout, dan tidak menandai sudah-dilihat untuk non-admin. Toast pembaruan SW "Versi baru aplikasi siap dipakai" tetap utk semua user (fungsional, anti kode lama). Rilis v238 sudah LIVE di www.darrellsoft.com (health 200, SW v238, marker chunk terverifikasi); tidak ada migrasi DB, tidak ada data produksi disentuh.
