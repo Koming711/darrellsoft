@@ -18545,3 +18545,20 @@ Work Log:
 
 Stage Summary:
 - Sistem notifikasi realtime pendaftaran (popup + ringtone, khusus admin/superadmin) TERVERIFIKASI PATUH terhadap seluruh 13 seksi spesifikasi lewat audit kode aktual: realtime event-driven hemat kuota (socket.io singleton, tanpa polling utama, event minimal, detail on-demand), popup 3 tombol + 7 field tanpa rahasia, ringtone khusus 3.8 dtk dgn coalescing burst & volume & mute & audio-unlock, anti-ganda 4 lapis (refKey, notifId, eleksi lintas-tab, dedupe window), pusat notifikasi lengkap, keamanan server-side (role dari DB, tanpa secret frontend), penerima tepat (anggota grup terbukti role='user'), mobile/desktop background via Web Push live v239. Nol perubahan kode diperlukan; rilis v240 (penyesuaian teks Task 61) tetap menunggu instruksi deploy.
+
+---
+Task ID: 63
+Agent: Main
+Task: Deploy produksi www.darrellsoft.com rilis v240 (fix teks notifikasi pendaftaran Task 61) — kalimat pembuka persis spesifikasi
+
+Work Log:
+- PERINTAH OWNER: "deploy ke www.darrellsoft.com" + token Vercel (sama dgn deploy v239). Rilis yang naik = v240 (commit 8148a55: kalimat pembuka notifikasi pendaftaran "Ada pengguna baru yang berhasil mendaftar dan membutuhkan verifikasi." di /api/register + /api/auth/register + subtitle popup in-app; bump SW v239→v240 + changelog) + worklog Task 61-62. Audit Task 62 = nol perubahan kode.
+- PRE-CHECK: git working tree bersih (hanya artifact runtime); diff prisma/schema.prisma 3a04ed6..HEAD KOSONG (tidak ada migrasi).
+- INSIDEN DIPERBAIKI: .vercel/project.json (link project Vercel) HILANG sejak deploy v239 (tersapu antar sesi; file gitignored) — vercel env pull gagal "codebase isn't linked". DIPULIHKAN dgn menulis .vercel/project.json dgn nilai identik yg tercatat saat deploy v239 (projectId prj_ZoKYf7ej9kCwuU4aizRxdfpnUAsB, orgId team_QBdS4SJeRhBe19sMKMlDvqsj, projectName darrellsoft) → vercel project inspect mengkonfirmasi cocok persis.
+- SEQUENCE: env pull production (10 secret [SENSITIVE] placeholder) → prepare-build (sqlite→postgresql) → prisma generate (pg) → prisma db push session pooler :5432 "already in sync" (nol migrasi) → .env.production.local DIHAPUS & diverifikasi gone sebelum upload → vercel --prod --yes → Ready → revert-schema + prisma generate (sqlite lokal pulih, git diff bersih).
+- VERIFIKASI PRODUKSI: /api/health 200 {status ok, instance baru vhn7l9lo bootedAt 10:30:37Z, region sin1}; /sw.js = darrell-soft-v240; homepage HTTP 200 (160KB); chunk ter-ship _next/static/chunks/8fab3ad6e744a709.js memuat KEDUA marker: CURRENT_VERSION '2026-11-19-v240' DAN kalimat baru "Ada pengguna baru yang berhasil mendaftar" (subtitle popup ter-ship). Tidak ada login test ke produksi (1-perangkat); tidak ada data produksi disentuh; DB in-sync.
+- EFEK DI PERANGKAT USER: SW v240 menarik bundle baru senyap pada cold start berikutnya; admin/superadmin melihat popup "Versi Baru!" v240 (changelog teks notifikasi) sekali, lalu tersimpan; pendaftaran BARU berikutnya mengirim popup/push/pusat notifikasi dgn kalimat persis spesifikasi.
+- COMMIT: 8148a55 (fix v240) + a29fc5b/0c28d8c (worklog 61/62) sudah ada di HEAD sebelum deploy; commit worklog ini setelahnya. Push GitHub masih diblokir PAT-workflow-scope (blokir lama Task 34, tidak memengaruhi deploy).
+
+Stage Summary:
+- Rilis v240 LIVE di www.darrellsoft.com: kalimat pembuka notifikasi pendaftaran akun baru kini PERSIS sesuai spesifikasi di semua kanal (popup in-app, pusat notifikasi, push OS) — dgn SW cache v240 memastikan semua perangkat menarik kode baru, health 200, marker chunk terverifikasi, nol migrasi DB, nol data produksi tersentuh. Insiden kehilangan link .vercel dipulihkan dgn nilai terverifikasi identik.
