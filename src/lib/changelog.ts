@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-11-19-v236'
+export const CURRENT_VERSION = '2026-11-19-v237'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,36 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-11-19-v237',
+    date: { id: '19 November 2026', en: '19 November 2026' },
+    title: {
+      id: 'Notifikasi Realtime Pendaftaran Akun Baru + Panel Admin Lengkap dengan Ikon Notifikasi',
+      en: 'Realtime New Registration Notifications + Admin Panel Gets the Notification Icon',
+    },
+    items: [
+      {
+        id: 'Pendaftaran akun baru kini memicu popup terstruktur + ringtone realtime untuk Admin & Super Admin di semua halaman (nama, perusahaan, email, WhatsApp, tanggal & jam, paket, status MENUNGGU VERIFIKASI) dengan tombol Lihat Detail, Verifikasi Sekarang, dan Tutup',
+        en: 'New registrations now trigger a structured popup + realtime ringtone for Admins & Super Admins on every page (name, company, email, WhatsApp, date & time, plan, AWAITING VERIFICATION status) with View Detail, Verify Now, and Close buttons',
+      },
+      {
+        id: 'Panel Admin Langganan kini menampilkan ikon Pusat Notifikasi (desktop & mobile) dan menerima popup + ringtone realtime yang sama',
+        en: 'The Subscription Admin Panel now shows the Notification Center icon (desktop & mobile) and receives the same realtime popup + ringtone',
+      },
+      {
+        id: 'Klik item pendaftaran di Pusat Notifikasi langsung membuka halaman Verifikasi Pembayaran (Pendaftar Baru)',
+        en: 'Clicking a registration entry in the Notification Center opens the Payment Verification page directly',
+      },
+      {
+        id: 'Pusat Notifikasi: riwayat pendaftaran dengan filter tanggal (Semua/Hari Ini/7/30 hari), Tandai Semua Dibaca, dan hapus per item',
+        en: 'Notification Center: registration history with date filters (All/Today/7/30 days), Mark All as Read, and per-item delete',
+      },
+      {
+        id: 'Perbaikan: pendaftaran via halaman Daftar kini mengirim popup terstruktur lengkap (sebelumnya kartu generik tanpa tombol Verifikasi Sekarang & Nomor WhatsApp)',
+        en: 'Fixed: sign-ups via the registration page now send the full structured popup (previously a generic card without the Verify Now button & WhatsApp number)',
+      },
+    ],
+  },
   {
     version: '2026-11-19-v236',
     date: { id: '19 November 2026', en: '19 November 2026' },
