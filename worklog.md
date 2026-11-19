@@ -18618,3 +18618,26 @@ Work Log:
 
 Stage Summary:
 - Halaman "Buat Akun Baru" kini fit penuh di tampilan mobile: scroll menyamping hilang (penyebab: StepIndicator dengan 5 label nowrap), info OTP tidak lagi pecah kolom, kotak OTP aman sampai layar 320px, dan perbaikan berlaku ke 5 halaman alur pendaftaran sekaligus. Desktop tidak berubah sama sekali. Verifikasi browser 4 lebar layar (320/360/390/1280) PASS. Rilis v242 siap deploy menunggu perintah owner.
+
+---
+Task ID: 67
+Agent: Main
+Task: Perbesar kotak QRIS di halaman pembayaran supaya gambar tidak gepeng (permintaan owner)
+
+Work Log:
+- PERINTAH OWNER: "di halaman pembayaran, totak qris dibesarin lagi. supaya gambar qris tidak gepeng." Target = /langganan/pembayaran/[invoiceId] (halaman bayar langganan, langkah 3 alur pendaftaran).
+- DIAGNOSIS: gambar QRIS asli di PaymentSettings = JPEG 1136×1600 (PORTRAIT, rasio 1.41) — dibaca langsung dari DB lokal. Kotak inline memaksa h-48 w-48 (192×192 persegi) TANPA object-contain → default object-fit:fill → poster portrait dipipihkan horizontal + dipendekkan vertikal = GEPENG, kode QR sulit discan. Audit semua tampilan QRIS: hanya kotak inline halaman pembayaran yang gepeng (panel admin settings sudah object-contain; manual-payment-panel tidak terpasang di mana pun; payment-dialog hanya di /checkout).
+- FIX (src/app/langganan/pembayaran/[invoiceId]/page.tsx): (1) Kotak inline — button diberi lebar w-full max-w-[272px] sm:w-72 sm:max-w-72, img h-48 w-48 → h-auto w-full + object-contain: tinggi mengikuti rasio asli poster, tidak ada paksaan persegi → poster tampil UTUH (header QRIS, nama merchant, kode QR, bar logo aplikasi pendukung semua terbaca); lebar naik 192 → 272px mobile (layar 320px otomatis menyempit mengikuti kontainer) dan 288px desktop (+50%). (2) Popup zoom QRIS — dialog 560→640px, img desktop max-w 480→560px, maxHeight 480px → min(80vh, 720px) agar kode QR bisa discan langsung dari layar.
+- VERSION BUMP: changelog.ts CURRENT_VERSION → '2026-11-19-v243' + entri changelog v243 (id/en); public/sw.js CACHE_NAME v242 → v243. eslint 2 file = 0 error.
+- E2E REAL BROWSER (agent-browser, invoice uji lokal cmwng4xue001rs6xap7qulkcd status menunggu_pembayaran, sesi admin lokal via cookie+localStorage — TANPA mutasi DB, semua data hanya DIBACA):
+  * INLINE desktop 1280px: 288×398 — rasio terjaga (1.40 vs natural 1.41), poster utuh, teks instruksi tetap di kanan (flex-row utuh), tanpa overflow. Screenshot PASS.
+  * INLINE mobile 390px: 266×367 — poster QRIS lengkap terlihat, tanpa scroll menyamping. Screenshot PASS.
+  * INLINE mobile 320px: 196×269 — muat, tanpa overflow.
+  * ZOOM mobile 390px: dialog 367px lebar, img 326×458 — QR besar & tajam. Screenshot PASS.
+  * ZOOM desktop 1280px: img 560×640 — QR sangat mudah discan. Screenshot PASS.
+  * Popup "Versi Baru! v242" muncul saat uji (bukti tambahan bump changelog Task 66 berfungsi), ditutup lalu uji lanjut.
+  * CLEANUP: localStorage auth + cookies dibersihkan, browser ditutup, script bantu dihapus. Nol perubahan DB produksi maupun lokal (semua data uji hanya dibaca).
+- BELUM DIDEPLY — owner tidak memberi perintah deploy; rilis v243 menunggu perintah (v242 Task 66 juga masih menunggu, keduanya akan naik bersamaan saat deploy berikutnya).
+
+Stage Summary:
+- Kotak QRIS di halaman pembayaran kini BESAR dan TIDAK GEPENG: gambar mengikuti rasio asli poster QRIS (1136×1600 portrait) — di HP tampil utuh 266×367 (dulu 192×192 pipih), di desktop 288×398 dengan instruksi di samping; popup zoom diperbesar hingga 560×640. Verifikasi browser 4 konfigurasi (320/390/1280, inline+zoom) PASS, eslint bersih, nol data disentuh. Rilis v243 siap deploy menunggu perintah owner.

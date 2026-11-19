@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-11-19-v242'
+export const CURRENT_VERSION = '2026-11-19-v243'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,24 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-11-19-v243',
+    date: { id: '19 November 2026', en: '19 November 2026' },
+    title: {
+      id: 'Kotak QRIS Lebih Besar & Tidak Gepeng di Halaman Pembayaran',
+      en: 'Bigger & Undistorted QRIS Box on the Payment Page',
+    },
+    items: [
+      {
+        id: 'Gambar QRIS di halaman pembayaran kini ditampilkan ukuran penuh mengikuti rasio aslinya — sebelumnya dipaksa kotak persegi kecil sehingga poster QRIS tampak gepeng dan sulit discan; kini jauh lebih besar di HP maupun desktop dan tetap tajam',
+        en: 'The QRIS image on the payment page now renders at full size following its original aspect ratio — previously it was forced into a small square box making the QRIS poster look squashed and hard to scan; it is now much larger on both mobile and desktop while staying sharp',
+      },
+      {
+        id: 'Popup QRIS diperbesar juga diperbesar: kotak desktop 560×720 maksimum dan tinggi mengikuti 80% layar HP agar kode QR mudah discan langsung dari layar',
+        en: 'The enlarged QRIS popup is also bigger: desktop box up to 560×720 with height following 80% of the phone screen so the QR code can be scanned directly from the screen',
+      },
+    ],
+  },
   {
     version: '2026-11-19-v242',
     date: { id: '19 November 2026', en: '19 November 2026' },

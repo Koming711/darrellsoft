@@ -532,12 +532,14 @@ function PembayaranContent() {
                               onClick={() => setQrisZoom(true)}
                               aria-label="Perbesar gambar QRIS"
                               title="Ketuk untuk memperbesar QRIS"
-                              className="group relative shrink-0 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-zoom-in"
+                              className="group relative w-full max-w-[272px] shrink-0 cursor-zoom-in rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-72 sm:max-w-72"
                             >
+                              {/* Tinggi mengikuti rasio asli gambar (tanpa paksa
+                                  persegi) supaya poster QRIS portrait tidak gepeng */}
                               <img
                                 src={settings.qrisImageUrl}
                                 alt="Kode QRIS pembayaran Darrellsoft"
-                                className="h-48 w-48 rounded-lg border bg-white p-2 transition-transform group-hover:scale-[1.02] group-active:scale-[0.98]"
+                                className="h-auto w-full rounded-lg border bg-white p-2 object-contain transition-transform group-hover:scale-[1.02] group-active:scale-[0.98]"
                               />
                               <span className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-0 transition-opacity group-hover:opacity-100 rounded-lg bg-black/30">
                                 <ZoomIn className="h-8 w-8 text-white drop-shadow" />
@@ -800,8 +802,8 @@ function PembayaranContent() {
           desktop: kotak besar di tengah layar. */}
       <Dialog open={qrisZoom} onOpenChange={setQrisZoom}>
         <DialogContent
-          className="max-w-[calc(100vw-1.5rem)] w-[min(94vw,560px)] gap-3 rounded-2xl p-4 sm:p-6 [&>button]:h-9 [&>button]:w-9 [&>button]:top-2.5 [&>button]:right-2.5"
-          style={{ maxWidth: 'min(94vw, 560px)' }}
+          className="max-w-[calc(100vw-1.5rem)] w-[min(94vw,640px)] gap-3 rounded-2xl p-4 sm:p-6 [&>button]:h-9 [&>button]:w-9 [&>button]:top-2.5 [&>button]:right-2.5"
+          style={{ maxWidth: 'min(94vw, 640px)' }}
         >
           <DialogHeader className="space-y-1 text-left">
             <DialogTitle className="text-base sm:text-lg">QRIS Pembayaran Diperbesar</DialogTitle>
@@ -815,8 +817,8 @@ function PembayaranContent() {
               <img
                 src={settings.qrisImageUrl}
                 alt="Kode QRIS pembayaran Darrellsoft diperbesar"
-                className="w-full max-w-[calc(100vw-4rem)] rounded-xl border bg-white object-contain shadow-sm sm:max-w-[480px]"
-                style={{ maxHeight: 'min(70vh, 480px)' }}
+                className="w-full max-w-[calc(100vw-4rem)] rounded-xl border bg-white object-contain shadow-sm sm:max-w-[560px]"
+                style={{ maxHeight: 'min(80vh, 720px)' }}
               />
             )}
             {settings?.qrisReceiverName && (
