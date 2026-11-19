@@ -18680,3 +18680,25 @@ Work Log:
 
 Stage Summary:
 - Deploy produksi diminta owner namun TERBLOKIR: token Vercel tidak ada di lingkungan (pola historis — token tidak pernah disimpan, selalu dari chat owner). Semua prasyarat lain SIAP: 3 rilis ter-commit (v242 Buat Akun Baru fit-mobile, v243 QRIS tidak gepeng, v244 fix push notifikasi), working tree bersih, nol migrasi schema. Menunggu owner menempelkan VERCEL_TOKEN (vercel.com/account/tokens, akun koming711); deploy + verifikasi langsung dieksekusi seketika setelah token diterima.
+
+---
+Task ID: 69-LANJUTAN
+Agent: Main
+Task: Deploy produksi v242+v243+v244 SELESAI — owner kirim VERCEL_TOKEN via chat, deploy + verifikasi penuh sukses
+
+Work Log:
+- Owner kirim VERCEL_TOKEN via chat ("vcp_82u6..."). `vercel whoami --token` = koming711 (valid). Token hanya dipakai via env shell, TIDAK disimpan ke file mana pun.
+- SEQUENCE DEPLOY (replikasi deploy.sh, pola historis): node scripts/prepare-build.js (provider sqlite→postgresql) → bunx prisma generate (pg) → prisma db push via session pooler aws-1-ap-southeast-1:5432 → "The database is already in sync with the Prisma schema" (nol migrasi, sesuai pre-check) → bunx vercel --prod --yes --token → Ready in 2m → deployment darrellsoft-d9vnr56o9-koming711s-projects.vercel.app → ALIASED https://www.darrellsoft.com → node scripts/revert-schema.js + bunx prisma generate (sqlite lokal pulih, grep postgresql di schema = 0, git diff schema bersih).
+- KEAMANAN UPLOAD: .env.production.local TIDAK ikut ter-upload — .gitignore line 34 (.env*) terverifikasi menutupinya (git check-ignore match), tidak perlu dihapus.
+- VERIFIKASI PRODUKSI (curl, tanpa login):
+  * /api/health = 200 {"status":"ok","app":"darrellsoft","bootedAt":"2026-11-19T12:51:19Z","uptimeSec":2,"region":"sin1","runtime":"warm"} — instance fresh boot = deployment baru live.
+  * /sw.js = CACHE_NAME 'darrell-soft-v244' + marker "TES PUSH BERHASIL" 2x (bypass test Task 68) — SW v244 live.
+  * MARKER CHUNK v244: "2026-11-19-v244" (changelog) di chunk 98e99a42189a.js; i18n "settings_notif_test_push" (Tombol Tes Push Sistem) di chunk 11200e656fa4.js.
+  * MARKER CHUNK v243: "max-w-[272px]"/"sm:max-w-72" (kotak QRIS dibesarkan) di chunk 375642b05f64.js.
+  * MARKER CHUNK v242: "w-8 min-[400px]" 6x + "sr-only" (StepIndicator/OTP slot fit-mobile) di chunk halaman /daftar (route halaman Buat Akun Baru terverifikasi = /daftar).
+- Ketiga rilis (v242 Buat Akun Baru fit-mobile, v243 QRIS tidak gepeng, v244 fix push notification) kini LIVE di www.darrellsoft.com bersamaan.
+- Catatan: branch main 65 commit di depan origin/main — git push TIDAK dilakukan (konsisten dengan semua deploy sebelumnya; project tanpa Git integration, push tidak memicu deploy dan owner tidak pernah memintanya).
+- Pasca-deploy utk owner (dari rekomendasi Task 68): buka aplikasi sekali di tiap perangkat admin → perangkat lama auto-heal VAPID/re-subscribe otomatis (iPhone WAJIB dari ikon Home Screen/PWA, bukan tab Safari), lalu tekan "Tes Push Sistem" di Pengaturan → Notifikasi utk membuktikan push muncul di luar aplikasi.
+
+Stage Summary:
+- DEPLOY SUKSES: www.darrellsoft.com kini menjalankan v244 (membawa v242+v243). Build Ready in 2m, alias dipasang otomatis, db push no-op (nol migrasi), schema lokal kembali sqlite. Verifikasi 6 titik lolos semua: health 200 fresh-boot, SW v244 + marker tes push, changelog v244, i18n Tes Push Sistem, kelas responsif QRIS v243, kelas fit-mobile v242 di chunk /daftar. Nol perubahan data produksi; token hanya dipakai sementara di env shell dan tidak pernah disimpan.
