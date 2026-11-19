@@ -1,4 +1,22 @@
 ---
+Task ID: 55
+Agent: Main
+Task: DEPLOY produksi www.darrellsoft.com — rilis v236 (Tasks 41-54 naik bersama, instruksi owner dgn Vercel token)
+
+Work Log:
+- OWNER MINTA DEPLOY: "deploy ke www.darrellsoft.com" + Vercel token (akun koming711). Rilis gabungan: Tasks 41-54 sebelumnya ditahan owner (deploy terakhir era v235/v233 Fonnte).
+- SANDBOX STATE: .vercel/ hilang (reset sandbox) → dibuat ulang via `vercel link --yes --project darrellsoft --token ...` (projectId prj_ZoKYf7ej9kCwuU4aizRxdfpnUAsB, orgId team_QBdS4SJeRhBe19sMKMlDvqsj); npx gagal dgn npm ECOMPROMISED (lock compromised) → semua pemanggilan vercel CLI via bunx.
+- VERSION BUMP (konvensi wajib — versi selalu naik, produksi sudah SW v235): public/sw.js CACHE_NAME darrell-soft-v235 → v236; src/lib/changelog.ts CURRENT_VERSION '2026-11-16-v233' → '2026-11-19-v236' + entri changelog v236 (id/en) merangkum rilis: data perusahaan grup satu dataset + realtime (53), fix tab Hari ini WIB (54), fix admin master bahan (52), menu tak berizin disembunyikan total (43), 'Pengaturan Notifikasi' dihapus dr kotak izin (44), beranda Invoice Terbaru tabel desktop + pusat notifikasi hapus item (35-39). Commit bdad579.
+- SCHEMA: diff de646ee..HEAD hanya +model ServerIncident (Task 34 — sudah live di produksi). Sequence deploy.sh direplikasi manual dgn bunx (npx rusak): node scripts/prepare-build.js (schema sqlite→pg) → prisma generate (pg) → db push ke Supabase SESSION mode 5432 (URL via scripts/build-push-url.js dari env yang dipull: `vercel env pull .env.production.local --environment production` — file dibuang SEBELUM deploy agar tidak ikut ter-upload; .vercelignore tidak mencakupnya) → hasil: "The database is already in sync" (nol migrasi). → deploy → revert-schema.js → prisma generate (sqlite utk dev lokal pulih, provider=sqlite terverifikasi).
+- DEPLOY: `bunx vercel --prod --yes` → Build Completed 2m → Aliased https://www.darrellsoft.com. 
+- VERIFIKASI PRODUKSI: /api/health 200 {status ok, region sin1, instance baru bootedAt 00:30Z}; /sw.js = darrell-soft-v236; homepage 200 (160KB) dan HTML memuat marker v236; /manifest.json 200. Tidak ada login test ke produksi (sengaja — 1-perangkat bisa mengganggu sesi owner).
+- CATATAN REALTIME (Task 53 di produksi): mini-service socket sandbox tidak ikut ke Vercel — emitDataChange fire-and-forget (2s timeout, tak pernah throw) → sync realtime antar anggota grup di produksi berjalan via fallback (cache invalidation + refresh heartbeat/reconnect) sampai socket host terpisah disiapkan (set NEXT_PUBLIC_REALTIME_URL/NOTIF_WS_URL bila service di-host). Fungsional data tetap benar (server selalu sumber kebenaran).
+- .env.local yang dibuat vercel CLI saat link hanya berisi VERCEL_OIDC_TOKEN (tanpa DATABASE_URL — dev lokal tetap SQLite aman); .vercel/ tetap untracked. Tidak ada data produksi disentuh.
+
+Stage Summary:
+- www.darrellsoft.com kini v236: seluruh Tasks 41-54 live — data perusahaan grup satu dataset bersama (grup-aware + RBAC + isolasi antar grup), sinkron realtime antar anggota (fallback polling saat socket host belum di-host), fix tab Hari ini riwayat WIB, fix admin Master Bahan, menu tanpa izin tersembunyi, beranda & pusat notifikasi diperbarui. SW v236 memaksa perangkat ber-cache menarik bundle baru; popup What's New menampilkan changelog v236.
+
+---
 Task ID: 54
 Agent: Main
 Task: Riwayat Potong Kertas — tab "Hari ini" kosong padahal data baru saja dibuat (bug tanggal UTC vs lokal WIB)
