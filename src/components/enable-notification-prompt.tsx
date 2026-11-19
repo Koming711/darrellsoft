@@ -6,14 +6,23 @@
 // ATURAN PENTING:
 // - Browser tidak selalu mengizinkan prompt otomatis → tampilkan PENJELASAN
 //   dulu, izin diminta lewat TOMBOL yang ditekan user (user gesture).
-// - Jangan bertanya lagi jika user menolak (permission !== 'default' tidak
-//   pernah memunculkan prompt; "Nanti Saja" menyimpan flag localStorage).
+// - KARTU TIDAK SEKALI-SEKALI-SELAMANYA: pelajaran produksi Task 64 — flag
+//   lama v1 menyekat kartu SELAMANYA setelah sekali ditutup, padahal push
+//   baru ada di v239; akibatnya HP yang sudah pernah menutup kartu di era
+//   v236-238 TIDAK PERNAH menerima perintah izin notifikasi push. Sekarang:
+//   key v2 + cadence lembut — selama izin masih 'default', kartu muncul
+//   lagi tiap ≥3 HARI (maks 1x per sesi browser) sampai user menjawab.
+// - permission 'granted' → tidak pernah bertanya lagi (auto-ensure yang
+//   menjaga registrasi perangkat); 'denied' → tidak pernah bertanya lagi
+//   (spec: jangan terus-menerus meminta; pemulihan via Pengaturan → Notifikasi).
 // - Jika izin diblokir → tampilkan panduan membuka pengaturan izin browser.
 // - "Nanti Saja" → notifikasi in-app tetap berjalan; tombol Aktifkan
 //   tersedia di Pengaturan → Notifikasi.
 // - iOS/iPadOS (Safari): Web Push WAJIB dari PWA yang sudah di-Add to Home
 //   Screen (standalone). Bila belum → tampilkan panduan, JANGAN minta izin
-//   (permintaan di tab biasa iOS tidak pernah mengizinkan push).
+//   (permintaan di tab biasa iOS tidak pernah mengizinkan push). Panduan
+//   ini mengikuti cadence yang sama sehingga diulang tiap 3 hari sampai
+//   PWA benar-benar dipasang.
 // - AUTO-ENSURE (admin/superadmin): bila izin sudah granted tapi perangkat
 //   belum terdaftar di server (mis. setelah logout menghapus registrasi,
 //   atau data device hilang), daftarkan ULANG secara senyap sekali per
@@ -32,7 +41,12 @@ import {
   subscribePush,
 } from '@/lib/push-client'
 
-const ASKED_KEY = 'notif-permission-asked-v1'
+const ASKED_KEY = 'notif-permission-asked-v2'
+const LAST_ASKED_KEY = 'notif-permission-last-asked-v2'
+const SESSION_SHOWN_KEY = 'notif-permission-shown-session'
+// Cadence tanya-ulang: selama izin masih 'default', kartu boleh muncul lagi
+// setelah 3 hari sejak terakhir tampil (maks 1x per sesi browser).
+const REASK_AFTER_MS = 3 * 24 * 60 * 60 * 1000
 const ENSURED_PREFIX = 'push-ensured-'
 
 function isIosLike(): boolean {
@@ -83,12 +97,33 @@ export function EnableNotificationPrompt() {
         }
       }
 
-      // Sudah pernah dimunculkan / sudah dijawab → jangan tanya lagi
-      if (localStorage.getItem(ASKED_KEY) === '1') return
-      // Izin sudah diputuskan browser → jangan tanya lagi
+      // Izin sudah diputuskan (granted/denied) → JANGAN tampilkan kartu lagi:
+      // granted ditangani auto-ensure; denied dihormati (pemulihan manual di
+      // Pengaturan → Notifikasi yg punya panduan membuka setelan browser).
       if (currentPermission() !== 'default') return
       // Browser/perangkat tidak mendukung push → jangan tanya (in-app tetap jalan)
       if (!isPushSupported()) return
+
+      // CADENCE (Task 64): tampil bila (belum pernah tampil versi v2) ATAU
+      // (≥3 hari sejak terakhir tampil) — DAN maks 1x per sesi browser.
+      // Flag lama v1 SENGAJA diabaikan → semua perangkat lama (termasuk HP
+      // yang pernah menutup kartu sebelum fitur push ada) mendapat kesempatan
+      // baru menerima perintah izin notifikasi.
+      let lastAsked = 0
+      try {
+        lastAsked = Number(localStorage.getItem(LAST_ASKED_KEY)) || 0
+      } catch {
+        /* ignore */
+      }
+      const everAskedV2 = localStorage.getItem(ASKED_KEY) === '1'
+      const cadenceOk = !everAskedV2 || Date.now() - lastAsked >= REASK_AFTER_MS
+      if (!cadenceOk) return
+      try {
+        if (sessionStorage.getItem(SESSION_SHOWN_KEY) === '1') return
+        sessionStorage.setItem(SESSION_SHOWN_KEY, '1')
+      } catch {
+        /* sessionStorage diblokir — tetap tampilkan */
+      }
 
       // iOS belum standalone (belum Add to Home Screen) → jangan minta izin;
       // tampilkan panduan PWA (permintaan izin di tab biasa iOS pasti gagal).
@@ -109,6 +144,7 @@ export function EnableNotificationPrompt() {
   const dismiss = () => {
     try {
       localStorage.setItem(ASKED_KEY, '1')
+      localStorage.setItem(LAST_ASKED_KEY, String(Date.now()))
     } catch {
       /* ignore */
     }
@@ -147,6 +183,7 @@ export function EnableNotificationPrompt() {
     } finally {
       try {
         localStorage.setItem(ASKED_KEY, '1')
+        localStorage.setItem(LAST_ASKED_KEY, String(Date.now()))
       } catch {
         /* ignore */
       }

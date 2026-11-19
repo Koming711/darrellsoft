@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-11-19-v240'
+export const CURRENT_VERSION = '2026-11-19-v241'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,24 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-11-19-v241',
+    date: { id: '19 November 2026', en: '19 November 2026' },
+    title: {
+      id: 'Perbaikan: Perintah Izin Notifikasi Kini Muncul Lagi di Perangkat Lama',
+      en: 'Fix: Notification Permission Prompt Now Appears Again on Old Devices',
+    },
+    items: [
+      {
+        id: 'Perbaikan akar masalah push tidak berfungsi: kartu permintaan izin notifikasi sebelumnya hanya muncul SEKALI seumur perangkat — perangkat yang pernah menutupnya sebelum fitur push ada tidak pernah menerima perintah izin. Kini kartu muncul kembali (maks 1x per sesi, diulang tiap 3 hari) selama izin belum dijawab',
+        en: 'Fixed the root cause of push not working: the permission prompt previously appeared only ONCE per device lifetime — devices that dismissed it before push existed never got asked again. The prompt now reappears (max once per session, retried every 3 days) while the permission is still unanswered',
+      },
+      {
+        id: 'Perangkat dengan izin ditolak tetap tidak diganggu (pemulihan lewat Pengaturan → Notifikasi); perangkat dengan izin diizinkan tetap dipasangkan otomatis tanpa prompt',
+        en: 'Devices with denied permission remain undisturbed (recovery via Settings → Notifications); devices with granted permission stay auto-registered without prompts',
+      },
+    ],
+  },
   {
     version: '2026-11-19-v240',
     date: { id: '19 November 2026', en: '19 November 2026' },
