@@ -18416,3 +18416,20 @@ Work Log:
 
 Stage Summary:
 - Panel Admin Langganan kini punya ikon Pusat Notifikasi (desktop: header sidebar; mobile: bar atas) dan menerima popup realtime + ringtone pendaftaran akun baru sama seperti aplikasi utama. Klik item pendaftaran di Pusat Notifikasi langsung membuka halaman Verifikasi Pembayaran (Pendaftar Baru, ?tab=pembayaran) di kedua permukaan. Alur daftar /daftar kini mengirim event popup terstruktur lengkap (sebelumnya kartu generik tanpa tombol VERIFIKASI SEKARANG/WhatsApp). Tidak ada perubahan data produksi; test data dibersihkan.
+
+---
+Task ID: 58
+Agent: Main
+Task: DEPLOY produksi www.darrellsoft.com — rilis v237 (Tasks 56-57: notifikasi realtime pendaftaran + ikon notifikasi panel admin)
+
+Work Log:
+- OWNER MINTA DEPLOY: "deploy ke www.darrellsoft.com" + Vercel token (akun koming711). Rilis gabungan: Task 56 (notifikasi realtime pendaftaran akun baru utk admin/superadmin) + Task 57 (ikon notifikasi di Panel Admin Langganan + klik item pendaftaran → Verifikasi Pembayaran + fix popup terstruktur alur /daftar).
+- VERSION BUMP (konvensi wajib): public/sw.js CACHE_NAME darrell-soft-v236 → v237; src/lib/changelog.ts CURRENT_VERSION '2026-11-19-v236' → '2026-11-19-v237' + entri changelog v237 (id/en, 5 item: popup terstruktur+ringtone realtime, ikon notifikasi panel admin desktop&mobile, klik pendaftaran → Verifikasi Pembayaran, riwayat+filter+tandai dibaca, fix popup alur Daftar). Commit 54e6edd.
+- SCHEMA: git diff bdad579(v236)..HEAD prisma/schema.prisma KOSONG (Task 56-57 tidak mengubah schema) → db push ke Supabase SESSION pooler (scripts/build-push-url.js) hasil "The database is already in sync" (nol migrasi).
+- SEQUENCE DEPLOY (replikasi deploy.sh, npx rusak → bunx): bunx vercel env pull .env.production.local --environment production (DATABASE_URL didapat; file DIHAPUS sebelum deploy agar tidak ikut ter-upload — terverifikasi gone) → node scripts/prepare-build.js (provider sqlite→postgresql) → bunx prisma generate (pg) → db push in-sync → bunx vercel --prod --yes --token → Ready in 2m → Aliased https://www.darrellsoft.com → node scripts/revert-schema.js + bunx prisma generate (sqlite lokal pulih, provider=sqlite terverifikasi).
+- VERIFIKASI PRODUKSI: /api/health 200 {status ok, region sin1, instance baru bootedAt 03:42:34Z}; /sw.js = darrell-soft-v237 (perangkat ber-cache akan menarik bundle baru); homepage HTTP 200 (160KB); marker CURRENT_VERSION '2026-11-19-v237' terkonfirmasi ada di chunk ter-ship (_next/static/chunks/c20324ee454480f6.js). Tidak ada login test ke produksi (sengaja — 1-perangkat bisa mengganggu sesi owner). Tidak ada data produksi disentuh.
+- CATATAN REALTIME: sama seperti rilis sebelumnya — mini-service socket (notif-service :3003) sandbox tidak ikut ke Vercel; realtime popup pendaftaran di produksi berjalan saat service socket di-host terpisah (NEXT_PUBLIC_REALTIME_URL/NOTIF_WS_URL) atau via fallback (popup host poll 60s + bell badge poll 45s tetap berfungsi; push browser via SW v237 tetap aktif). Fungsional pusat notifikasi, ikon panel admin, dan navigasi klik pendaftaran → Verifikasi Pembayaran TIDAK bergantung socket.
+- BELUM ada tindak lanjut lain — menunggu instruksi owner.
+
+Stage Summary:
+- www.darrellsoft.com kini v237: popup realtime + ringtone pendaftaran akun baru (admin/superadmin) dengan kartu terstruktur & 3 tombol, ikon Pusat Notifikasi di Panel Admin Langganan (desktop & mobile), klik item pendaftaran di Pusat Notifikasi langsung ke halaman Verifikasi Pembayaran, riwayat pendaftaran + filter tanggal + tandai semua dibaca, dan fix popup terstruktur untuk pendaftaran via halaman Daftar. SW v237 memaksa perangkat ber-cache menarik bundle baru; popup What's New menampilkan changelog v237.
