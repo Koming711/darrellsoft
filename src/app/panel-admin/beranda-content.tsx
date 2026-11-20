@@ -232,8 +232,10 @@ export function BerandaContent() {
 
       {/* Dialog perincian kotak statistik */}
       <Dialog open={!!detailType} onOpenChange={(o) => !o && setDetailType(null)}>
-        <DialogContent className="max-h-[85vh] overflow-hidden sm:max-w-2xl">
-          <DialogHeader>
+        {/* dvh (bukan vh): di HP, vh menghitung area DI BELAKANG address bar/toolbar →
+            dialog terlihat terpotong di bawah. dvh mengikuti area terlihat nyata. */}
+        <DialogContent className="flex max-h-[85dvh] flex-col gap-3 overflow-hidden p-4 sm:max-w-2xl sm:gap-4 sm:p-6">
+          <DialogHeader className="shrink-0 pr-8">
             <DialogTitle className="flex items-center gap-2">
               <MousePointerClick className="h-4 w-4 text-emerald-600" />
               {detail?.judul ?? 'Perincian'}
@@ -243,14 +245,14 @@ export function BerandaContent() {
             </DialogDescription>
           </DialogHeader>
           {detailLoading ? (
-            <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
+            <div className="flex flex-1 items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" /> Memuat perincian…
             </div>
           ) : detail && detail.rows.length === 0 ? (
-            <p className="py-10 text-center text-sm text-muted-foreground">Belum ada data untuk kotak ini.</p>
+            <p className="flex flex-1 items-center justify-center py-10 text-center text-sm text-muted-foreground">Belum ada data untuk kotak ini.</p>
           ) : detail ? (
-            <div className="space-y-3">
-              <div className="max-h-[50vh] overflow-y-auto rounded-xl border" data-testid="detail-tabel">
+            <div className="flex min-h-0 flex-1 flex-col gap-3">
+              <div className="min-h-0 flex-1 overflow-auto rounded-xl border" data-testid="detail-tabel">
                 <table className="w-full min-w-[520px] text-sm">
                   <thead className="sticky top-0 bg-secondary/70 backdrop-blur">
                     <tr className="text-left text-xs font-semibold text-muted-foreground">
@@ -278,7 +280,7 @@ export function BerandaContent() {
                   </tbody>
                 </table>
               </div>
-              <div className="flex items-center justify-between rounded-xl bg-secondary/50 px-3 py-2 text-sm">
+              <div className="flex shrink-0 items-center justify-between rounded-xl bg-secondary/50 px-3 py-2 text-sm">
                 <span className="text-muted-foreground">
                   {TIPE_UANG.has(detail.type) ? 'Total' : 'Jumlah baris'}
                 </span>

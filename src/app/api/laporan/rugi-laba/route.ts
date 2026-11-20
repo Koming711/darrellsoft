@@ -207,7 +207,7 @@ export async function GET(request: NextRequest) {
       rowsTruncated: rows.length >= 2000,
     }, { headers: { 'Cache-Control': 'no-store, max-age=0' } })
   } catch (error) {
-    console.error('Error laporan rugi laba:', error)
-    return NextResponse.json({ error: sanitizeError(error, 'Gagal memuat laporan rugi laba') }, { status: 500 })
+    console.error('Error laporan laba rugi:', error)
+    return NextResponse.json({ error: sanitizeError(error, 'Gagal memuat laporan laba rugi') }, { status: 500 })
   }
 }

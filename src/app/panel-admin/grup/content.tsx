@@ -420,7 +420,7 @@ export function ManajemenGrupContent() {
                     <div className="min-w-0">
                       <div className="truncate font-medium">{a.namaLengkap}</div>
                       <div className="truncate text-xs text-muted-foreground">
-                        {a.username ? `@${a.username}` : '-'} · {a.peran === 'owner' ? 'Owner' : a.peran === 'admin' ? 'Admin' : 'Staf'} · gabung {fmtTanggal(a.tanggalGabung)}
+                        {a.username ? `@${a.username}` : '-'} · {a.peran === 'owner' ? 'Owner' : a.peran === 'admin' ? 'Admin Toko' : a.peran === 'kasir' ? 'Kasir' : 'Staf'} · gabung {fmtTanggal(a.tanggalGabung)}
                       </div>
                     </div>
                     {a.status === 'aktif' ? (

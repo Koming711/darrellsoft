@@ -460,7 +460,7 @@ export default function MasterBarangView({ user, canAdd = true, canEdit = true, 
                   placeholder="0"
                 />
                 <p className="text-xs text-muted-foreground">
-                  Kosongkan jika harga modal belum diketahui — laporan rugi laba menandainya &quot;modal belum diisi&quot;.
+                  Kosongkan jika harga modal belum diketahui — laporan laba rugi menandainya &quot;modal belum diisi&quot;.
                 </p>
                 {marginInfo && (
                   <p className={`text-xs ${marginInfo.negative ? 'text-red-600' : 'text-emerald-600'}`}>

@@ -202,6 +202,17 @@ export const GRUP_MENU_IZIN: { id: string; label: string }[] = [
   { id: 'profit', label: 'Profit (Laba Invoice)' },
 ]
 
+/** Aksi CRUD yang dapat diatur Owner per menu anggota grup (RBAC lengkap). */
+export const GRUP_IZIN_AKSI = ['tambah', 'ubah', 'hapus'] as const
+
+/** Semua id izin valid: id menu + varian aksi CRUD (`menu:tambah` dst).
+ *  Format aksi memakai pemisah ':' agar tidak bentrok dengan id sub-permission
+ *  matriks Hak Akses role (format 'menu-tambah'). */
+export const GRUP_IZIN_VALID_IDS: string[] = [
+  ...GRUP_MENU_IZIN.map((m) => m.id),
+  ...GRUP_MENU_IZIN.flatMap((m) => GRUP_IZIN_AKSI.map((a) => `${m.id}:${a}`)),
+]
+
 /**
  * Guard RBAC menu utuk anggota grup (peran admin/staf) pada API data.
  * - Bukan anggota grup / Owner / admin sistem → lolos (perilaku lama).
@@ -233,6 +244,34 @@ export async function requireGroupMenu(
       { error: 'Akses ditolak: menu ini tidak diizinkan oleh Owner grup.' },
       { status: 403 }
     )
+  }
+
+  // ===== RBAC CRUD (permintaan owner: hak akses lengkap seperti CRUD) =====
+  // Method HTTP menentukan aksi: POST = tambah, PATCH/PUT = ubah, DELETE = hapus.
+  // Aksi diatur Owner lewat centang Tambah/Ubah/Hapus per menu di kotak
+  // "Hak Akses Menu (RBAC)" halaman Grup (izin `menu:tambah` dst).
+  // Data izin LAMA (tanpa satu pun entri aksi) → semua aksi diizinkan agar
+  // perilaku sebelumnya tidak berubah; setelah Owner menyimpan ulang hak
+  // akses, nilai eksplisit per aksi berlaku.
+  const aksiCRUD =
+    request.method === 'POST'
+      ? 'tambah'
+      : request.method === 'PATCH' || request.method === 'PUT'
+        ? 'ubah'
+        : request.method === 'DELETE'
+          ? 'hapus'
+          : null
+  if (aksiCRUD) {
+    const adaEntriAksi = ctx.izin.some(
+      (x) => x.endsWith(':tambah') || x.endsWith(':ubah') || x.endsWith(':hapus')
+    )
+    if (adaEntriAksi && !ctx.izin.includes(`${menuId}:${aksiCRUD}`)) {
+      const labelAksi = aksiCRUD === 'tambah' ? 'menambah data' : aksiCRUD === 'ubah' ? 'mengubah data' : 'menghapus data'
+      return NextResponse.json(
+        { error: `Akses ditolak: ${labelAksi} pada menu ini tidak diizinkan oleh Owner grup.` },
+        { status: 403 }
+      )
+    }
   }
   return null
 }

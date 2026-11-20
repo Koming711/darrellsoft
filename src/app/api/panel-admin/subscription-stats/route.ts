@@ -1,4 +1,13 @@
 // GET /api/panel-admin/subscription-stats — Ringkasan dashboard admin langganan.
+// PERMINTAAN USER (Task 84): "total pendapatan bulan ini di beranda admin tidak
+// sama dengan yang di menu laporan" — pendapatan disamakan dgn menu Laporan.
+// PERMINTAAN USER (Task 85): "verifikasi pembayaran hanya 2 pelanggan... harusnya
+// 2 tagihan saja... di beranda admin ada 5 akun total pendapatan disetujui" —
+// GROUND TRUTH pemilik = halaman VERIFIKASI PEMBAYARAN. Pendapatan (Total Pendapatan
+// Disetujui & Pendapatan Bulan Ini) kini = bukti bayar yang DISETUJUI lewat
+// verifikasi (SubscriptionPayment status disetujui, deletedAt null) — sama dgn
+// sumber menu Laporan (Task 85) & tab Disetujui Verifikasi Pembayaran. Tagihan
+// invoice disetujui TANPA bukti bayar (sisa alur lama) TIDAK dihitung pendapatan.
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireAdmin } from '@/lib/server-auth'
@@ -45,6 +54,8 @@ export async function GET(request: NextRequest) {
           orderBy: { createdAt: 'desc' },
           take: 50,
         }),
+        // Sumber pendapatan = BUKTI BAYAR DISETUJUI via Verifikasi Pembayaran
+        // (Task 85: sama dgn menu Laporan & tab Disetujui Verifikasi).
         db.subscriptionPayment.findMany({
           where: { status: PAYMENT_STATUS.DISETUJUI, deletedAt: null },
           select: { amount: true, createdAt: true },

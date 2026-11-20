@@ -114,6 +114,29 @@ const menuItems = [
     featureId: 'harga-customer',
     section: 'dokumen',
   },
+  // PERMINTAAN OWNER (Task 78): grup HITUNG PRODUKSI pindah ke BAWAH grup
+  // DOKUMEN (desktop & mobile sinkron).
+  {
+    titleKey: 'hitung_finishing' as TranslationKey,
+    href: '/hitung-finishing',
+    icon: Paintbrush,
+    featureId: 'hitung-finishing',
+    section: 'biaya_produksi',
+  },
+  {
+    titleKey: 'hitung_ongkos_cetak' as TranslationKey,
+    href: '/hitung-ongkos-cetak',
+    icon: Printer,
+    featureId: 'hitung-ongkos-cetak',
+    section: 'biaya_produksi',
+  },
+  {
+    titleKey: 'hitung_harga_kertas' as TranslationKey,
+    href: '/hitung-harga-kertas',
+    icon: FileStack,
+    featureId: 'hitung-harga-kertas',
+    section: 'biaya_produksi',
+  },
   {
     titleKey: 'master_customer' as TranslationKey,
     href: '/master-customer',
@@ -126,13 +149,6 @@ const menuItems = [
     href: '/master-harga-kertas',
     icon: Tags,
     featureId: 'master-harga-kertas',
-    section: 'master_cetakan',
-  },
-  {
-    titleKey: 'menu_daftar_kategori' as TranslationKey,
-    href: '/daftar-kategori',
-    icon: ListTree,
-    featureId: 'daftar-kategori',
     section: 'master_cetakan',
   },
   {
@@ -156,12 +172,37 @@ const menuItems = [
     featureId: 'master-toko-pemasok',
     section: 'master_cetakan',
   },
+  // PERMINTAAN OWNER: "Kategori" dipindah ke BAWAH "Master Suplier" (grup Master).
+  {
+    titleKey: 'menu_daftar_kategori' as TranslationKey,
+    href: '/daftar-kategori',
+    icon: ListTree,
+    featureId: 'daftar-kategori',
+    section: 'master_cetakan',
+  },
   {
     titleKey: 'stock_bahan' as TranslationKey,
     href: '/stock-bahan',
     icon: Boxes,
     featureId: 'stock-bahan',
     section: 'master_cetakan',
+  },
+  // PERMINTAAN OWNER: grup OPERASIONAL (Biaya Operasional) di atas grup LAPORAN,
+  // dan di dalam grup LAPORAN: "Rekap Tagihan Cust" paling atas (di atas
+  // "Laporan Penjualan"), sisanya mengikuti urutan lama.
+  {
+    titleKey: 'biaya_operasional' as TranslationKey,
+    href: '/biaya-operasional',
+    icon: Wallet,
+    featureId: 'biaya',
+    section: 'biaya',
+  },
+  {
+    titleKey: 'rekap_tagihan_cust' as TranslationKey,
+    href: '/rekap-tagihan',
+    icon: ReceiptText,
+    featureId: 'piutang-dagang',
+    section: 'laporan',
   },
   {
     titleKey: 'laporan_penjualan' as TranslationKey,
@@ -190,41 +231,6 @@ const menuItems = [
     icon: Coins,
     featureId: 'piutang-dagang',
     section: 'laporan',
-  },
-  {
-    titleKey: 'rekap_tagihan_cust' as TranslationKey,
-    href: '/rekap-tagihan',
-    icon: ReceiptText,
-    featureId: 'piutang-dagang',
-    section: 'laporan',
-  },
-  {
-    titleKey: 'biaya_operasional' as TranslationKey,
-    href: '/biaya-operasional',
-    icon: Wallet,
-    featureId: 'biaya',
-    section: 'biaya',
-  },
-  {
-    titleKey: 'hitung_finishing' as TranslationKey,
-    href: '/hitung-finishing',
-    icon: Paintbrush,
-    featureId: 'hitung-finishing',
-    section: 'biaya_produksi',
-  },
-  {
-    titleKey: 'hitung_ongkos_cetak' as TranslationKey,
-    href: '/hitung-ongkos-cetak',
-    icon: Printer,
-    featureId: 'hitung-ongkos-cetak',
-    section: 'biaya_produksi',
-  },
-  {
-    titleKey: 'hitung_harga_kertas' as TranslationKey,
-    href: '/hitung-harga-kertas',
-    icon: FileStack,
-    featureId: 'hitung-harga-kertas',
-    section: 'biaya_produksi',
   },
 
   {

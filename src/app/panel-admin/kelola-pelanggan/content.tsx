@@ -61,6 +61,7 @@ import {
   ArchiveRestore,
   Loader2,
   Mail,
+  Pencil,
   Phone,
   RefreshCcw,
   ShieldCheck,
@@ -138,9 +139,9 @@ interface GrupDetail {
   anggota: Row[]
 }
 
-// Label peran di grup utk keterangan daftar pelanggan
+// Label peran di grup utk keterangan daftar pelanggan (admin grup = "Admin Toko")
 const peranGrupLabel = (peran: string) =>
-  peran === 'owner' ? 'Owner' : peran === 'admin' ? 'Admin' : 'Staf'
+  peran === 'owner' ? 'Owner' : peran === 'admin' ? 'Admin Toko' : peran === 'kasir' ? 'Kasir' : 'Staf'
 /** Teks keterangan grup — "Grup william · Owner" */
 const grupKeterangan = (g: Row['grup']) => (g ? `Grup ${g.nama} · ${peranGrupLabel(g.peran)}` : null)
 
@@ -281,6 +282,18 @@ export function KelolaPelangganContent() {
   const [previewUser, setPreviewUser] = useState<Row | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Row | null>(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
+
+  // PERMINTAAN USER (Task 79): icon EDIT di tiap baris — dialog ubah profil
+  // pelanggan (nama, username, email, HP, perusahaan, role, reset password).
+  const [editTarget, setEditTarget] = useState<Row | null>(null)
+  const [editNama, setEditNama] = useState('')
+  const [editUsername, setEditUsername] = useState('')
+  const [editEmail, setEditEmail] = useState('')
+  const [editHP, setEditHP] = useState('')
+  const [editCompany, setEditCompany] = useState('')
+  const [editRole, setEditRole] = useState('user')
+  const [editPassword, setEditPassword] = useState('')
+  const [editBusy, setEditBusy] = useState(false)
   // Backup data langganan (.xlsx) — unduh langsung, read-only.
   const [backupBusy, setBackupBusy] = useState(false)
   // Restore data langganan dari file backup (.xlsx) — merge aman, konfirmasi dulu.
@@ -459,7 +472,7 @@ export function KelolaPelangganContent() {
         toast.error(json.error || 'Gagal menghapus pengguna')
         return
       }
-      toast.success(`Pengguna ${deleteTarget.namaLengkap || deleteTarget.username} dihapus`)
+      toast.success(`Pengguna ${deleteTarget.namaLengkap || deleteTarget.username} dihapus beserta seluruh data terkait`)
       setDeleteTarget(null)
       setPreviewUser(null)
       await load()
@@ -471,6 +484,57 @@ export function KelolaPelangganContent() {
   }
 
   // ---- TANGGUHKAN (wajib alasan — catatan audit) ----
+  // ===== EDIT PENGGUNA (Task 79) — isi form dari baris terpilih =====
+  const openEdit = (u: Row) => {
+    setEditNama(u.namaLengkap || '')
+    setEditUsername(u.username || '')
+    setEditEmail(u.email || '')
+    setEditHP(u.nomorHP || '')
+    setEditCompany(u.companyName || '')
+    setEditRole(u.role || 'user')
+    setEditPassword('')
+    setEditTarget(u)
+  }
+
+  // Simpan perubahan profil — PUT /api/panel-admin/subscriptions/customers/[id].
+  // Field kosong TIDAK dikirim (API menolak email/HP/nama kosong — kosong = pertahankan).
+  const saveEdit = async () => {
+    if (!editTarget) return
+    const body: Record<string, string> = {}
+    if (editNama.trim() && editNama.trim() !== editTarget.namaLengkap) body.namaLengkap = editNama.trim()
+    if (editUsername.trim() && editUsername.trim() !== editTarget.username) body.username = editUsername.trim()
+    if (editEmail.trim() && editEmail.trim() !== editTarget.email) body.email = editEmail.trim()
+    if (editHP.trim() && editHP.trim() !== editTarget.nomorHP) body.nomorHP = editHP.trim()
+    if (editCompany.trim() !== editTarget.companyName) body.companyName = editCompany.trim()
+    if (!isAdminRow(editTarget) && editRole !== editTarget.role) body.role = editRole
+    if (editPassword) body.password = editPassword
+    if (Object.keys(body).length === 0) {
+      toast.info('Tidak ada perubahan yang disimpan')
+      setEditTarget(null)
+      return
+    }
+    setEditBusy(true)
+    try {
+      const res = await authFetch(`/api/panel-admin/subscriptions/customers/${editTarget.userId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok) {
+        toast.error(json?.error || 'Gagal menyimpan perubahan')
+        return
+      }
+      toast.success('Perubahan pengguna tersimpan')
+      setEditTarget(null)
+      await load({ silent: true })
+    } catch {
+      toast.error('Gagal terhubung ke server')
+    } finally {
+      setEditBusy(false)
+    }
+  }
+
   const suspend = async () => {
     if (!suspendTarget) return
     if (!suspendReason.trim()) {
@@ -835,7 +899,17 @@ export function KelolaPelangganContent() {
                           {expiryInfo(expiredTampil(u)).text}
                         </td>
                         <td className="p-2" onClick={(e) => e.stopPropagation()}>
-                          <div className="flex justify-center">
+                          <div className="flex items-center justify-center gap-1">
+                            {/* PERMINTAAN USER (Task 79): icon edit di tiap baris */}
+                            <button
+                              onClick={() => openEdit(u)}
+                              disabled={editBusy}
+                              className="grid size-7 place-items-center rounded bg-primary/10 text-primary transition hover:bg-primary/20 disabled:cursor-not-allowed disabled:opacity-50"
+                              title="Edit pengguna"
+                              aria-label={`Edit pengguna ${u.namaLengkap || u.username}`}
+                            >
+                              <Pencil className="size-4" />
+                            </button>
                             <button
                               onClick={() => !isAdminRow(u) && setDeleteTarget(u)}
                               disabled={isAdminRow(u) || deleteBusy}
@@ -1093,6 +1167,20 @@ export function KelolaPelangganContent() {
                 )
               })()}
 
+              {/* PERMINTAAN USER (Task 79): tombol Edit Pengguna di popup detail —
+                  jalur mobile (kartu) tidak punya icon per baris */}
+              <Button
+                variant="outline"
+                className="w-full gap-2"
+                onClick={() => {
+                  const u = previewUser
+                  setPreviewUser(null)
+                  openEdit(u)
+                }}
+              >
+                <Pencil className="size-4" /> Edit Pengguna
+              </Button>
+
               {/* aksi hapus / catatan admin */}
               {!isAdminRow(previewUser) ? (
                 <Button
@@ -1152,7 +1240,7 @@ export function KelolaPelangganContent() {
             <AlertDialogTitle>Hapus Pengguna?</AlertDialogTitle>
             <AlertDialogDescription>
               {deleteTarget
-                ? `${deleteTarget.namaLengkap || deleteTarget.username} (${deleteTarget.email || 'tanpa email'}) beserta seluruh data langganannya (paket, tagihan, riwayat pembayaran) akan dihapus permanen. Tindakan ini tidak dapat dibatalkan.`
+                ? `${deleteTarget.namaLengkap || deleteTarget.username} (${deleteTarget.email || 'tanpa email'}) beserta SELURUH data yang berhubungan dengan akun ini akan dihapus permanen: langganan, paket, tagihan & pembayaran; dokumen bisnis (customer, barang, invoice, surat jalan, purchase order, riwayat hitung cetak & potong kertas, stok bahan, master harga); salinan backup; sesi login perangkat; serta grup yang dimilikinya. Tindakan ini tidak dapat dibatalkan.`
                 : ''}
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -1226,6 +1314,80 @@ export function KelolaPelangganContent() {
             <Button onClick={activate} disabled={activateBusy || !planId} className="gap-1.5 bg-emerald-600 hover:bg-emerald-700">
               {activateBusy && <Loader2 className="h-4 w-4 animate-spin" />}
               <CheckCircle2 className="h-4 w-4" /> Aktifkan
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* PERMINTAAN USER (Task 79): Dialog EDIT PENGGUNA — ubah profil pelanggan */}
+      <Dialog open={!!editTarget} onOpenChange={(v) => { if (!v && !editBusy) setEditTarget(null) }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Pencil className="h-5 w-5 text-primary" /> Edit Pengguna
+            </DialogTitle>
+            <DialogDescription>
+              {editTarget
+                ? `${editTarget.namaLengkap || editTarget.username} (@${editTarget.username}) — ubah data profil, role, atau reset password.
+                  Kosongkan field yang tidak ingin diubah.`
+                : ''}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[60vh] space-y-3 overflow-y-auto pr-1">
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-nama">Nama Lengkap</Label>
+              <Input id="edit-nama" value={editNama} onChange={(e) => setEditNama(e.target.value)} placeholder="Nama lengkap" />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-username">Username</Label>
+              <Input id="edit-username" value={editUsername} onChange={(e) => setEditUsername(e.target.value)} placeholder="username" />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-email">Email</Label>
+              <Input id="edit-email" type="email" value={editEmail} onChange={(e) => setEditEmail(e.target.value)} placeholder="nama@email.com" />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-hp">No. HP</Label>
+              <Input id="edit-hp" inputMode="tel" value={editHP} onChange={(e) => setEditHP(e.target.value)} placeholder="08xxxxxxxxxx" />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-perusahaan">Nama Perusahaan</Label>
+              <Input id="edit-perusahaan" value={editCompany} onChange={(e) => setEditCompany(e.target.value)} placeholder="PT / CV / Toko" />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-role">Role</Label>
+              {editTarget && isAdminRow(editTarget) ? (
+                <Input id="edit-role" value={editRole} disabled title="Role akun admin tidak dapat diubah" />
+              ) : (
+                <Select value={editRole} onValueChange={setEditRole}>
+                  <SelectTrigger id="edit-role" aria-label="Pilih role">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="user">user</SelectItem>
+                    <SelectItem value="demo">demo</SelectItem>
+                    <SelectItem value="admin">admin</SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-password">Password Baru (opsional)</Label>
+              <Input
+                id="edit-password"
+                type="password"
+                value={editPassword}
+                onChange={(e) => setEditPassword(e.target.value)}
+                placeholder="Minimal 6 karakter — kosongkan bila tidak diubah"
+                autoComplete="new-password"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditTarget(null)} disabled={editBusy}>Batal</Button>
+            <Button onClick={saveEdit} disabled={editBusy} className="gap-1.5 bg-emerald-600 hover:bg-emerald-700">
+              {editBusy && <Loader2 className="h-4 w-4 animate-spin" />}
+              <CheckCircle2 className="h-4 w-4" /> Simpan
             </Button>
           </DialogFooter>
         </DialogContent>

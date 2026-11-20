@@ -583,14 +583,14 @@ export default function LaporanRugiLabaPage() {
   const netLoss = t != null && t.labaBersih < 0
 
   return (
-    <DashboardLayout title="Laporan Rugi Laba" subtitle="Penjualan, modal & biaya operasional">
+    <DashboardLayout title="Laporan Laba Rugi" subtitle="Penjualan, modal & biaya operasional">
       <style dangerouslySetInnerHTML={{ __html: PRINT_CSS }} />
 
       <div className="space-y-5">
         {/* Header */}
         <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
           <div>
-            <h1 className="text-xl md:text-2xl font-bold tracking-tight">Laporan Rugi Laba</h1>
+            <h1 className="text-xl md:text-2xl font-bold tracking-tight">Laporan Laba Rugi</h1>
             <p className="text-sm text-muted-foreground mt-1">Periode: {periodLabel}</p>
           </div>
           <div className="flex gap-2">
@@ -598,7 +598,7 @@ export default function LaporanRugiLabaPage() {
               variant="outline"
               onClick={print}
               className="min-h-[44px] flex-1 sm:flex-none"
-              aria-label="Cetak laporan rugi laba"
+              aria-label="Cetak laporan laba rugi"
             >
               <Printer className="h-4 w-4" /> Print
             </Button>
@@ -606,7 +606,7 @@ export default function LaporanRugiLabaPage() {
               variant="outline"
               onClick={savePdf}
               className="min-h-[44px] flex-1 sm:flex-none"
-              aria-label="Simpan laporan rugi laba sebagai PDF"
+              aria-label="Simpan laporan laba rugi sebagai PDF"
             >
               <FileDown className="h-4 w-4" /> Simpan sebagai PDF
             </Button>
@@ -641,7 +641,7 @@ export default function LaporanRugiLabaPage() {
             {/* Ringkasan rugi laba */}
             <Card className="p-0 gap-0">
               <CardHeader className="px-4 md:px-6 pt-4 md:pt-6 pb-3">
-                <CardTitle className="text-sm md:text-base">Rugi Laba</CardTitle>
+                <CardTitle className="text-sm md:text-base">Laba Rugi</CardTitle>
               </CardHeader>
               <CardContent className="px-4 md:px-6 pb-4 md:pb-6 space-y-3">
                 <ProfitLine
@@ -995,7 +995,7 @@ export default function LaporanRugiLabaPage() {
         {/* ===== Template cetak (terlihat di layar, satu-satunya #print-area) ===== */}
         <Card id="print-area" className="p-0 gap-0 shadow-sm">
           <CardContent className="p-5 md:p-8">
-            <ReportKop title="LAPORAN RUGI LABA SEDERHANA" period={periodLabel} />
+            <ReportKop title="LAPORAN LABA RUGI SEDERHANA" period={periodLabel} />
 
             {/* Ringkasan bertingkat */}
             {t && (

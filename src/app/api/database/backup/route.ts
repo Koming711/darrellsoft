@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import ExcelJS from 'exceljs'
 import { pruneOldBackups } from '@/lib/backup-retention'
+// PERMINTAAN USER ("download worksheet sampai 322mb"): buang kolom photoUrl
+// (base64 foto ±300-400KB/baris, sulit dikompres & > batas 32.767 karakter sel
+// Excel) dari dump mentah — sheet Data_RiwayatCetakan/Data_RiwayatPotongKertas
+// dulu ikut menulis foto base64 sehingga file backup membengkak ratusan MB.
+import { stripHeavyPhotoFields } from '@/lib/backup-sanitize'
 
 function getUserFromRequest(req: NextRequest) {
   let userId = req.cookies.get('userId')?.value
@@ -58,7 +63,9 @@ export async function POST(req: NextRequest) {
     for (const [key, config] of Object.entries(USER_TABLES)) {
       try {
         const rows = await config.model.findMany({ where: { userId: user.id } })
-        tableData[key] = rows
+        // Buang kolom foto base64 (RiwayatCetakan/RiwayatPotongKertas.photoUrl)
+        // agar Excel backup & salinan JSON di tabel BackupFile tetap ringan.
+        tableData[key] = stripHeavyPhotoFields(rows)
         totalRows += rows.length
       } catch {
         tableData[key] = []

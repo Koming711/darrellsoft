@@ -1,7 +1,15 @@
 // /api/panel-admin/subscriptions/customers/[id] — CRUD per pelanggan (admin).
 // GET    : detail profil + langganan + tagihan + riwayat aktivitas (Read)
 // PUT    : update profil / role / reset password / nama perusahaan (Update)
-// DELETE : hapus akun + data langganan terkait (Delete) — dokumen bisnis dipertahankan
+// DELETE : hapus akun + SELURUH data terkait (Delete).
+//   PERMINTAAN USER ("apabila pengguna di delete, maka yang berhubungan dengan
+//   akun tersebut ikut di delete"): sebelumnya hanya data langganan yang ikut
+//   dihapus sementara dokumen bisnis user (customer/barang/invoice/riwayat
+//   cetak/stok bahan dll.), salinan backup, sesi perangkat, token reset sandi,
+//   keanggotaan & grup milik akun dibiarkan menjadi baris hantu. Kini SEMUA
+//   baris yang bertaut userId/memberId/ownerUserId akun ikut dihapus dalam
+//   satu transaksi (urutan aman FK) — audit grup historis & entri audit final
+//   (userId null) dipertahankan sebagai jejak.
 // Target bisa Pengguna ATAU CalonPembeli (pendaftaran mandiri) — dideteksi otomatis.
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
@@ -304,37 +312,89 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
 
     const usernameSnapshot = profile.username || profile.namaLengkap
 
-    await db.$transaction(async (tx) => {
-      // Data sistem langganan milik akun ini
-      await tx.customerSubscription.deleteMany({ where: { userId: id } })
-      await tx.subscriptionPayment.deleteMany({ where: { userId: id } })
-      await tx.subscriptionInvoice.deleteMany({ where: { userId: id } })
-      await tx.userSetting.deleteMany({ where: { userId: id } })
-      await tx.notification.deleteMany({ where: { userId: id } })
-      // Lepas tautan lead (CalonPembeli) yang menunjuk akun Pengguna ini — riwayat lead dipertahankan
-      await tx.calonPembeli.updateMany({ where: { userId: id }, data: { userId: null } })
-      // Hapus akun
+    const deleted = await db.$transaction(async (tx) => {
+      const summary: Record<string, number> = {}
+
+      // ===== 1) Dokumen bisnis milik akun (daftar tabel = pola transferMemberData
+      // di src/lib/group.ts). Urutan aman FK: anak dulu (BarangCustomer →
+      // Barang/Customer cascade, BahanMutasi → Bahan cascade, StockMaterial →
+      // StockSupplier set-null), baru induknya.
+      const businessTables = [
+        // anak ber-FK dulu
+        'barangCustomer', 'stockMaterial', 'bahanMutasi', 'bahanMasuk', 'bahanKeluar', 'bahanPenyesuaian',
+        // induk & tabel lepas
+        'barang', 'bahan', 'stockSupplier', 'stockKategori', 'kategori', 'customer', 'paper',
+        'printingCost', 'finishing', 'tokoPemasok', 'invoice', 'payment', 'suratJalan',
+        'purchaseOrder', 'documentHistory', 'riwayatCetakan', 'riwayatFinishing',
+        'riwayatOngkosCetak', 'riwayatHargaKertas', 'riwayatPotongKertas',
+        'gabunganHitungCetakan', 'biaya',
+      ] as const
+      let businessRows = 0
+      for (const table of businessTables) {
+        const res = await (tx as unknown as Record<string, { deleteMany: (a: unknown) => Promise<{ count: number }> }>)[
+          table
+        ].deleteMany({ where: { userId: id } })
+        businessRows += res.count
+      }
+      summary.businessRows = businessRows
+
+      // ===== 2) Data langganan (anak dulu: payment → invoice; invoice.subscriptionId
+      // set-null otomatis saat subscription dihapus)
+      summary.subscriptionPayments = (await tx.subscriptionPayment.deleteMany({ where: { userId: id } })).count
+      summary.subscriptionInvoices = (await tx.subscriptionInvoice.deleteMany({ where: { userId: id } })).count
+      summary.subscriptions = (await tx.customerSubscription.deleteMany({ where: { userId: id } })).count
+      // Log aktivitas per-pelanggan ikut dihapus — setelah akun tiada, entri ini
+      // tak pernah tampil lagi (hanya dikonsumsi GET detail pelanggan). Entri
+      // audit final (userId null) tetap ditulis di akhir transaksi sebagai jejak.
+      summary.auditLogs = (await tx.subscriptionAuditLog.deleteMany({ where: { userId: id } })).count
+
+      // ===== 3) Data sistem milik akun
+      summary.notificationDeliveries = (await tx.notificationDelivery.deleteMany({ where: { userId: id } })).count
+      summary.notifications = (await tx.notification.deleteMany({ where: { userId: id } })).count
+      summary.userSettings = (await tx.userSetting.deleteMany({ where: { userId: id } })).count
+      summary.pushDevices = (await tx.pushDevice.deleteMany({ where: { userId: id } })).count
+      summary.deviceSessions = (await tx.deviceSession.deleteMany({ where: { userId: id } })).count
+      summary.deviceLoginAttempts = (await tx.deviceLoginAttempt.deleteMany({ where: { userId: id } })).count
+      summary.passwordResetTokens = (await tx.passwordResetToken.deleteMany({ where: { userId: id } })).count
+      summary.backupFiles = (await tx.backupFile.deleteMany({ where: { userId: id } })).count
+
+      // ===== 4) Grup: grup yang DIMILIKI akun ikut dihapus (GrupAnggota anggotanya
+      // terhapus cascade; AuditLog.grupId set-null — jejak historis tetap ada;
+      // Pengguna.grupId anggota set-null — akun anggota bertahan jadi mandiri).
+      summary.grups = (await tx.grup.deleteMany({ where: { ownerUserId: id } })).count
+      // Keanggotaan akun di grup lain (bila anggota, bukan owner)
+      summary.grupAnggota = (await tx.grupAnggota.deleteMany({ where: { memberId: id } })).count
+
+      // ===== 5) Lepas tautan lead (CalonPembeli) yang menunjuk akun Pengguna ini
+      // — riwayat lead dipertahankan
+      const leadsReleased = await tx.calonPembeli.updateMany({ where: { userId: id }, data: { userId: null } })
+      summary.leadsReleased = leadsReleased.count
+
+      // ===== 6) Hapus akun
       if (t.source === 'pengguna') {
         // Hapus juga Pembeli yang menaut ke akun ini — baris hantu (penggunaId
         // menunjuk Pengguna yang sudah dihapus) akan memblokir nomor WhatsApp
         // dari pendaftaran ulang selamanya.
-        await tx.pembeli.deleteMany({ where: { penggunaId: id } })
+        summary.pembeli = (await tx.pembeli.deleteMany({ where: { penggunaId: id } })).count
         await tx.pengguna.delete({ where: { id } })
       } else {
         await tx.calonPembeli.delete({ where: { id } })
       }
-      // Catatan audit (userId lama dipertahankan sebagai jejak historis)
+
+      // ===== 7) Catatan audit final (userId null — entri lepas yang tetap terbaca)
       await tx.subscriptionAuditLog.create({
         data: {
           userId: null,
           action: 'customer_deleted',
           performedBy: adminUsername,
-          notes: `Admin hapus akun @${usernameSnapshot} beserta data langganannya`,
+          notes: `Admin hapus akun @${usernameSnapshot} beserta seluruh data terkait (bisnis ${summary.businessRows} baris, langganan ${summary.subscriptions}, grup ${summary.grups})`,
         },
       })
+
+      return summary
     })
 
-    return NextResponse.json({ ok: true })
+    return NextResponse.json({ ok: true, deleted })
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'Gagal menghapus pelanggan' }, { status: 500 })
   }

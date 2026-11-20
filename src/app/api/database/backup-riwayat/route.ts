@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { createProtectedExcel } from '@/lib/backup-excel'
+// PERMINTAAN USER ("download worksheet sampai 322mb"): buang kolom photoUrl
+// (base64 foto riwayat, ±300-400KB/baris) dari baris mentah — sheet "Data"
+// createProtectedExcel menulis SEMUA kolom termasuk photoUrl sehingga file
+// backup riwayat membengkak ratusan MB.
+import { stripHeavyPhotoFields } from '@/lib/backup-sanitize'
 
 // Map of riwayat table keys to Prisma models and display names
 const RIWAYAT_TABLES: Record<string, { model: any; name: string }> = {
@@ -49,7 +54,7 @@ export async function GET(req: NextRequest) {
     const tableConfig = RIWAYAT_TABLES[table]
     const data = await tableConfig.model.findMany({ where: filter, orderBy: { createdAt: 'desc' } })
 
-    const excelBuffer = await createProtectedExcel(tableConfig.name, data, {
+    const excelBuffer = await createProtectedExcel(tableConfig.name, stripHeavyPhotoFields(data), {
       type: 'riwayat-backup',
       table,
       tableName: tableConfig.name,
@@ -94,7 +99,7 @@ export async function POST(req: NextRequest) {
     const tableConfig = RIWAYAT_TABLES[table]
     const data = await tableConfig.model.findMany({ where: filter, orderBy: { createdAt: 'desc' } })
 
-    const excelBuffer = await createProtectedExcel(tableConfig.name, data, {
+    const excelBuffer = await createProtectedExcel(tableConfig.name, stripHeavyPhotoFields(data), {
       type: 'riwayat-backup',
       table,
       tableName: tableConfig.name,

@@ -1,6 +1,6 @@
 import { db } from '@/lib/db'
 import { NextRequest, NextResponse } from 'next/server'
-import { requireAuth, getServerUser, GRUP_MENU_IZIN, invalidateGroupCache, isAdmin } from '@/lib/server-auth'
+import { requireAuth, getServerUser, GRUP_IZIN_VALID_IDS, invalidateGroupCache, isAdmin } from '@/lib/server-auth'
 import {
   resolveGrupForUser,
   logGroupAudit,
@@ -23,7 +23,8 @@ function acakPassword(len = 8): string {
 }
 
 function validIzin(raw: unknown): string[] {
-  const validIds = new Set(GRUP_MENU_IZIN.map((m) => m.id))
+  // Valid: id menu + varian aksi CRUD (`menu:tambah`/`menu:ubah`/`menu:hapus`)
+  const validIds = new Set(GRUP_IZIN_VALID_IDS)
   if (!Array.isArray(raw)) return []
   return [...new Set(raw.filter((x): x is string => typeof x === 'string' && validIds.has(x)))]
 }
@@ -72,7 +73,7 @@ export async function POST(request: NextRequest) {
     const username = String(body?.username ?? '').trim().toLowerCase().slice(0, 40)
     const email = String(body?.email ?? '').trim().slice(0, 120)
     const nomorHP = String(body?.nomorHP ?? '').trim().slice(0, 25)
-    const peran = ['admin', 'staf'].includes(body?.peran) ? String(body.peran) : 'staf'
+    const peran = ['admin', 'staf', 'kasir'].includes(body?.peran) ? String(body.peran) : 'staf'
     const izin = validIzin(body?.izin)
     const sandiAwal = String(body?.password ?? '').trim()
 

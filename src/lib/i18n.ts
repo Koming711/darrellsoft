@@ -134,7 +134,7 @@ export const translations = {
     laporan: 'Laporan',
     subtitle_laporan: 'Pusat laporan & rekap transaksi',
     laporan_penjualan: 'Laporan Penjualan',
-    laporan_rugi_laba: 'Rugi Laba',
+    laporan_rugi_laba: 'Laba Rugi',
     laporan_pembelian: 'Laporan Pembelian',
     laporan_piutang: 'Laporan Piutang',
     laporan_rekap: 'Rekap Penjualan',

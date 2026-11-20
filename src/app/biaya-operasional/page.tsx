@@ -752,8 +752,8 @@ export default function BiayaOperasionalPage() {
                 <DialogTitle>{editing ? 'Edit Biaya' : 'Tambah Biaya'}</DialogTitle>
                 <DialogDescription>
                   {editing
-                    ? 'Perbarui catatan biaya operasional. Perubahan otomatis masuk Laporan Rugi Laba.'
-                    : 'Catat biaya operasional baru. Otomatis masuk Laporan Rugi Laba pada periode terkait.'}
+                    ? 'Perbarui catatan biaya operasional. Perubahan otomatis masuk Laporan Laba Rugi.'
+                    : 'Catat biaya operasional baru. Otomatis masuk Laporan Laba Rugi pada periode terkait.'}
                 </DialogDescription>
               </DialogHeader>
               <div className="grid gap-4">
@@ -880,7 +880,7 @@ export default function BiayaOperasionalPage() {
                 <AlertDialogTitle>Hapus biaya?</AlertDialogTitle>
                 <AlertDialogDescription>
                   {deleteTarget ? `"${splitKeterangan(deleteTarget.keterangan).nama || 'Biaya'}" (${formatIDR(deleteTarget.jumlah)}) akan dihapus permanen.` : ''}
-                  Perhitungan Laporan Rugi Laba akan diperbarui otomatis.
+                  Perhitungan Laporan Laba Rugi akan diperbarui otomatis.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>

@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-11-19-v247'
+export const CURRENT_VERSION = '2026-11-22-v268'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,416 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-11-22-v268',
+    date: { id: '22 November 2026', en: '22 November 2026' },
+    title: {
+      id: 'Perbaikan Error Konsol di Kartu Status Server',
+      en: 'Console Error Fix on the Server Status Card',
+    },
+    items: [
+      {
+        id: 'Perbaikan error konsol (hydration) di tab Manajemen Perangkat: indikator "Respons server" memakai kerangka pemuatan <div> di dalam paragraf <p> yang tidak valid pada HTML — kini diganti elemen div agar tidak memunculkan error di console browser saat kartu memeriksa status server',
+        en: 'Fixed a console (hydration) error on the Device Management tab: the "Respons server" indicator rendered a <div> loading skeleton inside a <p> paragraph, which is invalid HTML — it now uses a div element so no error appears in the browser console while the card checks server status',
+      },
+      {
+        id: 'Tampilan dan perilaku kartu Status Server tidak berubah — hanya perbaikan struktur elemen yang benar secara HTML',
+        en: 'The Server Status card looks and behaves exactly the same — purely an HTML structure correctness fix',
+      },
+    ],
+  },
+  {
+    version: '2026-11-22-v267',
+    date: { id: '22 November 2026', en: '22 November 2026' },
+    title: {
+      id: 'Hapus Pengguna Kini Menghapus Semua Data Terkait',
+      en: 'Deleting a User Now Removes All Related Data',
+    },
+    items: [
+      {
+        id: 'Perbaikan Kelola Pengguna: saat akun dihapus, SELURUH data yang berhubungan ikut dihapus permanen — sebelumnya hanya data langganan yang terhapus sementara dokumen bisnis (customer, barang, invoice, surat jalan, purchase order, riwayat hitung cetak & potong kertas, stok bahan, master harga), salinan backup, sesi login perangkat, dan keanggotaan grup dibiarkan menjadi baris hantu di database',
+        en: 'Manage Users fix: deleting an account now permanently removes ALL related data — previously only subscription data was deleted while business documents (customers, items, invoices, delivery notes, purchase orders, print calculation & paper cutting history, material stock, price masters), backup copies, device sessions and group memberships were left behind as ghost rows',
+      },
+      {
+        id: 'Grup yang dimiliki akun ikut dihapus (anggota grup tetap bertahan sebagai akun mandiri), keanggotaan akun di grup lain ikut terhapus, tautan lead pendaftaran dilepas, dan nomor WhatsApp bekas akun langsung bebas untuk pendaftaran ulang — semuanya dalam satu transaksi aman dengan ringkasan jumlah baris yang dihapus',
+        en: 'Groups owned by the account are deleted too (group members remain as standalone accounts), memberships in other groups are removed, registration lead links are released, and the account WhatsApp number becomes immediately free for re-registration — all in one safe transaction with a summary of deleted row counts',
+      },
+      {
+        id: 'Dialog konfirmasi hapus kini menjelaskan cakupan penuh yang akan dihapus; jejak audit "akun dihapus" tetap dicatat untuk riwayat admin',
+        en: 'The delete confirmation dialog now explains the full deletion scope; the "account deleted" audit trail is still recorded for admin history',
+      },
+    ],
+  },
+  {
+    version: '2026-11-22-v266',
+    date: { id: '22 November 2026', en: '22 November 2026' },
+    title: {
+      id: 'File Backup Excel Tidak Lagi Ratusan MB',
+      en: 'Excel Backup Files No Longer Hundreds of MB',
+    },
+    items: [
+      {
+        id: 'Perbaikan file backup/Excel (worksheet) yang membengkak sampai ratusan MB: kolom foto pekerjaan (base64 ±300-400KB per baris) di Riwayat Hitung Cetakan & Riwayat Potong Kertas tidak lagi ditulis ke sheet data backup — dari pengujian, 1 baris berfoto dulu menambah ±300KB ke setiap unduhan',
+        en: 'Fixed backup/Excel worksheet files bloating to hundreds of MB: the work photo column (±300-400KB base64 per row) on Print Calculation & Paper Cutting history is no longer written into backup data sheets — in testing, a single row with a photo used to add ±300KB to every download',
+      },
+      {
+        id: 'Berlaku untuk semua unduhan backup: Backup Database (Pengaturan), Auto Backup, backup per tabel riwayat (Hitung Cetakan, Potong Kertas, dll.) dan backup master — foto bukan bagian data tabel sehingga restore tetap aman (foto diisi null, pola sama dengan backup harga per customer yang sudah lebih dulu mengecualikan foto)',
+        en: 'Applies to every backup download: Database Backup (Settings), Auto Backup, per-table history backups (Print Calculation, Paper Cutting, etc.) and master backups — photos are not part of table data so restore stays safe (photo fills as null, same pattern as the per-customer price backup that already excluded photos)',
+      },
+      {
+        id: 'Salinan JSON backup yang tersimpan di Riwayat Backup kini ikut ringan (dari ±600KB per file berfoto menjadi ±10KB di pengujian) sehingga tabel backup di database tidak lagi menimbun ratusan MB; backup lama yang besar otomatis tergantikan lewat retensi 7 file',
+        en: 'The JSON backup copies stored in Backup History are now lightweight too (from ±600KB per photo-bearing file to ±10KB in testing) so the backup table in the database no longer hoards hundreds of MB; old large backups rotate out automatically via the 7-file retention',
+      },
+    ],
+  },
+  {
+    version: '2026-11-22-v265',
+    date: { id: '22 November 2026', en: '22 November 2026' },
+    title: {
+      id: 'Pending Akun: Popup Detail dan Tombol WhatsApp',
+      en: 'Pending Accounts: Detail Popup and WhatsApp Button',
+    },
+    items: [
+      {
+        id: 'Tab Pending Akun otomatis memuat akun yang berhasil mendaftar sampai pembayarannya disetujui, dengan tombol Muat Ulang sehingga pendaftar baru langsung terlihat tanpa membuka ulang halaman',
+        en: 'The Pending Accounts tab automatically lists accounts that finished registering until their payment is approved, with a Refresh button so new registrants appear without reloading the page',
+      },
+      {
+        id: 'Mengklik baris tabel (desktop) atau kartu (mobile) membuka popup detail berisi data lengkap akun: username, email, no. HP, alamat, catatan, paket, nomor tagihan beserta nominal dan statusnya, tanggal daftar, dan status akun',
+        en: 'Clicking a table row (desktop) or card (mobile) opens a detail popup with the complete account data: username, email, phone, address, notes, package, invoice number with amount and status, registration date, and account status',
+      },
+      {
+        id: 'Tombol "Kirim ke WhatsApp" di popup membuka WhatsApp dengan pesan ajakan lanjut pembayaran yang terisi otomatis sesuai paket/tagihan; nomor HP dinormalisasi ke format internasional (08… menjadi 62…) dan tombol nonaktif bila no. HP kosong',
+        en: 'A "Send via WhatsApp" button in the popup opens WhatsApp with a payment-continuation invitation prefilled from the package/invoice data; phone numbers are normalized to international format (08… becomes 62…) and the button is disabled when no phone number exists',
+      },
+    ],
+  },
+  {
+    version: '2026-11-22-v264',
+    date: { id: '22 November 2026', en: '22 November 2026' },
+    title: {
+      id: 'Riwayat Penjualan: Kotak Statistik dan Tab Pending Akun',
+      en: 'Sales History: Stat Boxes and Pending Accounts Tab',
+    },
+    items: [
+      {
+        id: 'Tiga kotak statistik baru di tab Penjualan: Jumlah Akun (akun pembeli unik yang sudah membayar), Total Hari Ini, dan Total Bulan Ini — pendapatan dihitung menurut kalender Asia/Jakarta agar transaksi pagi hari tidak salah periode',
+        en: 'Three new stat boxes on the Sales tab: Account Count (unique paying accounts), Total Today, and Total This Month — revenue follows the Asia/Jakarta calendar so early-morning transactions land in the right period',
+      },
+      {
+        id: 'Tab bagian baru "Pending Akun" berisi akun yang sudah mendaftar tetapi belum menyelesaikan pembayaran, lengkap dengan username, email, no. HP, alamat/catatan, paket yang dipilih, nomor tagihan beserta nominal dan statusnya, tanggal daftar, serta status akun — tabel di desktop dan kartu di mobile, ditambah kotak pencarian sendiri dan badge jumlah di tabnya',
+        en: 'A new "Pending Accounts" section tab lists accounts that registered but have not completed payment, complete with username, email, phone, address/notes, chosen package, invoice number with amount and status, registration date, and account status — table on desktop, cards on mobile, plus its own search box and a count badge on the tab',
+      },
+      {
+        id: 'Akun internal admin dan anggota grup di bawah owner tidak dihitung sebagai pending (konsisten dengan kartu Total Akun Terdaftar), dan popup perincian Beranda Admin tetap bekerja seperti sebelumnya',
+        en: 'Internal admin accounts and group members under an owner are not counted as pending (consistent with the Registered Accounts card), and the Admin Home detail popup still works exactly as before',
+      },
+    ],
+  },
+  {
+    version: '2026-11-22-v263',
+    date: { id: '22 November 2026', en: '22 November 2026' },
+    title: {
+      id: 'Riwayat Penjualan: Kolom Tanggal Expired, Foto Bukti, dan Filter Lengkap',
+      en: 'Sales History: Expiry Date Column, Payment Proof Photo, and Full Filters',
+    },
+    items: [
+      {
+        id: 'Dua kolom baru di tabel Riwayat Penjualan: Tgl. Expired (akhir masa berlaku langganan yang dibayar tagihan tersebut) dan Bukti — icon foto bukti bayar yang bisa diklik untuk melihat foto bukti yang diunggah pelanggan, atau icon redup bila tidak ada bukti',
+        en: 'Two new columns in the Sales History table: Expiry Date (the end of the subscription period paid by that invoice) and Proof — a clickable payment proof photo icon showing the photo uploaded by the customer, or a dim icon when there is no proof',
+      },
+      {
+        id: 'Tab filter periode baru: Hari Ini, Minggu Ini, Bulan Ini, Tahun Ini, Custom (rentang tanggal Dari–Sampai), dan Semua — ditambah dropdown Bulan dan dropdown Tahun pada tab Semua serta kotak pencarian akun/tagihan/paket yang selalu tersedia',
+        en: 'New period filter tabs: Today, This Week, This Month, This Year, Custom (From–To date range), and All — plus Month and Year dropdowns on the All tab and an always-available search box for account/invoice/package',
+      },
+      {
+        id: 'Baris Total di bawah tabel kini mengikuti filter aktif beserta jumlah transaksinya, dan popup perincian Beranda Admin tetap bekerja seperti sebelumnya',
+        en: 'The Total row under the table now follows the active filter along with the transaction count, and the Admin Home detail popup still works exactly as before',
+      },
+    ],
+  },
+  {
+    version: '2026-11-22-v262',
+    date: { id: '22 November 2026', en: '22 November 2026' },
+    title: {
+      id: 'Riwayat Penjualan Sekarang Tampil seperti Popup Pendapatan Bulan Ini',
+      en: 'Sales History Now Looks like the This-Month Revenue Popup',
+    },
+    items: [
+      {
+        id: 'Halaman Riwayat Penjualan di menu Laporan Panel Admin kini tampil persis seperti popup perincian Pendapatan Bulan Ini di Beranda Admin: tabel Akun, Keterangan, Jumlah, Tanggal, Status ditambah baris Total rupiah di bawahnya',
+        en: 'The Sales History page in the Admin Panel Reports menu now looks exactly like the This-Month Revenue detail popup on the Admin Home: an Account, Description, Amount, Date, Status table with a rupiah Total row underneath',
+      },
+      {
+        id: 'Sumber data disamakan dengan popup: daftar penjualan = pembayaran paket langganan yang dibayar dan disetujui lewat Verifikasi Pembayaran, sehingga angka Riwayat Penjualan selalu sama dengan Beranda Admin dan Laporan',
+        en: 'The data source now matches the popup: sales list = subscription package payments that were paid and approved via Payment Verification, so Sales History figures always match the Admin Home and Reports',
+      },
+      {
+        id: 'Tampilan lama berbasis data demo Midtrans (filter bulanan, kartu ringkasan, hapus per baris, popup data pendaftar) digantikan gaya popup yang lebih sederhana dan konsisten',
+        en: 'The old view based on Midtrans demo data (monthly filter, summary cards, per-row delete, registrant popup) is replaced by this simpler, consistent popup style',
+      },
+    ],
+  },
+  {
+    version: '2026-11-22-v261',
+    date: { id: '22 November 2026', en: '22 November 2026' },
+    title: {
+      id: 'Tab Harian, Mingguan, Bulanan, dan Tahunan Dihapus dari Menu Laporan',
+      en: 'Daily, Weekly, Monthly, and Yearly Tabs Removed from the Reports Menu',
+    },
+    items: [
+      {
+        id: 'Menu Laporan kini hanya berisi tiga sub-tab: Penjualan, Audit, dan Akun — tab Harian/Mingguan/Bulanan/Tahunan tidak lagi ditampilkan sesuai permintaan',
+        en: 'The Reports menu now contains only three sub-tabs: Sales, Audit, and Accounts — the Daily/Weekly/Monthly/Yearly tabs are no longer shown as requested',
+      },
+      {
+        id: 'Tautan lama ke tab yang dihapus otomatis jatuh ke tab Penjualan sebagai isi default menu Laporan',
+        en: 'Old links to the removed tabs automatically fall back to the Sales tab as the default Reports content',
+      },
+    ],
+  },
+  {
+    version: '2026-11-22-v260',
+    date: { id: '22 November 2026', en: '22 November 2026' },
+    title: {
+      id: 'Menu Baru di Laporan: Akun — Daftar Pendaftar dengan CRUD',
+      en: 'New Reports Menu Tab: Accounts — Registered Accounts List with CRUD',
+    },
+    items: [
+      {
+        id: 'Sub-menu baru "Akun" di menu Laporan Panel Admin: daftar seluruh akun yang mendaftar (Semua/Baru/Aktif/Expired/Ditolak) lengkap dengan pencarian nama, username, HP, dan email',
+        en: 'New "Accounts" sub-tab in the Admin Panel Reports menu: list of all registered accounts (All/New/Active/Expired/Rejected) with search by name, username, phone, and email',
+      },
+      {
+        id: 'CRUD lengkap: admin bisa menambah pendaftaran akun manual (mis. pendaftar lewat WhatsApp), mengubah data akun (kontak, kredensial, role, status, masa berlaku, alamat, catatan), dan menghapus baris pendaftaran dengan dialog konfirmasi',
+        en: 'Full CRUD: admins can manually add account registrations (e.g. WhatsApp sign-ups), edit account data (contact, credentials, role, status, expiry, address, notes), and delete registration rows with a confirmation dialog',
+      },
+      {
+        id: 'Aman: menu ini hanya menyentuh data pendaftaran — akun Pengguna sistem yang sudah terhubung, langganan, dan data bisnis tidak ikut terhapus',
+        en: 'Safe: this menu only touches registration records — linked system user accounts, subscriptions, and business data are never removed',
+      },
+    ],
+  },
+  {
+    version: '2026-11-22-v259',
+    date: { id: '22 November 2026', en: '22 November 2026' },
+    title: {
+      id: 'Pendapatan Dihitung dari Verifikasi Pembayaran (Bukti Bayar Disetujui)',
+      en: 'Revenue Now Counted from Verified Payments (Approved Proofs)',
+    },
+    items: [
+      {
+        id: 'Omset di Laporan Harian/Mingguan/Bulanan/Tahunan serta Pendapatan di Beranda kini dihitung dari bukti pembayaran yang DISETUJUI lewat halaman Verifikasi Pembayaran — jumlah dan nilainya persis sama di semua halaman (2 pembayaran = Rp398.827)',
+        en: 'Revenue in Daily/Weekly/Monthly/Yearly Reports and on the Home page is now counted from payment proofs APPROVED via the Payment Verification page — counts and values match exactly across all pages (2 payments = Rp398,827)',
+      },
+      {
+        id: 'Tagihan invoice lama yang berstatus disetujui tanpa bukti pembayaran (sisa alur lama) tidak lagi dihitung sebagai pendapatan, sehingga tidak ada lagi angka yang membengkak',
+        en: 'Legacy invoices marked approved without a payment proof are no longer counted as revenue, eliminating inflated figures',
+      },
+    ],
+  },
+  {
+    version: '2026-11-22-v258',
+    date: { id: '22 November 2026', en: '22 November 2026' },
+    title: {
+      id: 'Beranda Admin: Pendapatan Kini Sama dengan Menu Laporan',
+      en: 'Admin Home: Revenue Now Matches the Reports Menu',
+    },
+    items: [
+      {
+        id: 'Total Pendapatan Disetujui & Pendapatan Bulan Ini di Beranda Admin kini dihitung dari sumber yang sama dengan menu Laporan (tagihan paket disetujui) — angka keduanya selalu cocok',
+        en: 'Total Approved Revenue & This Month\'s Revenue on the Admin Home are now calculated from the same source as the Reports menu (approved package invoices) — both figures always match',
+      },
+      {
+        id: 'Popup perincian kedua kartu pendapatan juga menampilkan daftar tagihan yang sama, termasuk tagihan yang disetujui tanpa bukti bayar (alur lama) yang sebelumnya tidak terhitung',
+        en: 'The detail popup of both revenue cards also lists the same invoices, including invoices approved without a payment proof (legacy flow) that were previously not counted',
+      },
+    ],
+  },
+  {
+    version: '2026-11-22-v257',
+    date: { id: '22 November 2026', en: '22 November 2026' },
+    title: {
+      id: 'Panel Admin: Omset Laporan Kini Sama dengan Tagihan Paket yang Masuk',
+      en: 'Admin Panel: Report Revenue Now Matches Incoming Package Invoices',
+    },
+    items: [
+      {
+        id: 'Omset di Laporan Harian/Mingguan/Bulanan/Tahunan kini dihitung dari tagihan paket langganan yang masuk (SubscriptionInvoice) — tagihan disetujui dihitung sebagai omset berhasil, angka laporan persis sama dengan daftar tagihan paket',
+        en: 'Revenue in Daily/Weekly/Monthly/Yearly Reports is now calculated from incoming subscription package invoices (SubscriptionInvoice) — approved invoices count as successful revenue; report figures now exactly match the package invoice list',
+      },
+      {
+        id: 'Kartu & kolom tabel disesuaikan: Tagihan Masuk (jumlah tagihan per periode), Omset Berhasil = tagihan disetujui, Menunggu Pembayaran = tagihan menunggu pembayaran/verifikasi; rekap Akun Baru tetap tampil',
+        en: 'Cards & table columns adjusted: Incoming Invoices (invoice count per period), Successful Revenue = approved invoices, Awaiting Payment = invoices awaiting payment/verification; the Accounts summary remains',
+      },
+    ],
+  },
+  {
+    version: '2026-11-22-v256',
+    date: { id: '22 November 2026', en: '22 November 2026' },
+    title: {
+      id: 'Panel Admin: Pendaftaran Akun Kembali Tampil di Laporan',
+      en: 'Admin Panel: Account Registrations Back in Reports',
+    },
+    items: [
+      {
+        id: 'Laporan Harian, Mingguan, Bulanan, dan Tahunan kini juga menampilkan pendaftaran akun baru per periode — kartu Akun Baru (demo/aktif) serta kolom Akun Baru & Kumulatif Akun di tabel, di samping omset penjualan',
+        en: 'Daily, Weekly, Monthly, and Yearly Reports now also show new account registrations per period — an Accounts card (demo/active) plus Accounts & Cumulative Accounts columns in the table, alongside the sales revenue',
+      },
+    ],
+  },
+  {
+    version: '2026-11-22-v255',
+    date: { id: '22 November 2026', en: '22 November 2026' },
+    title: {
+      id: 'Panel Admin: Isi Laporan Diubah Jadi Omset Penjualan',
+      en: 'Admin Panel: Reports Now Show Sales Revenue',
+    },
+    items: [
+      {
+        id: 'Laporan Harian, Mingguan, Bulanan, dan Tahunan di Panel Admin kini berisi omset penjualan paket (bukan rekap pendaftaran akun): kartu omzet, grafik batang, dan tabel per periode — data bersumber dari penjualan yang sama dengan tab Penjualan sehingga angka konsisten',
+        en: 'Daily, Weekly, Monthly, and Yearly Reports in the Admin Panel now contain package sales revenue (instead of account registration recap): revenue cards, bar chart, and per-period table — sourced from the same sales data as the Sales tab so the numbers stay consistent',
+      },
+    ],
+  },
+  {
+    version: '2026-11-21-v254',
+    date: { id: '21 November 2026', en: '21 November 2026' },
+    title: {
+      id: 'Panel Admin: Hapus & Edit, Laporan Harian/Mingguan/Tahunan',
+      en: 'Admin Panel: Delete & Edit, Daily/Weekly/Yearly Reports',
+    },
+    items: [
+      {
+        id: 'Riwayat Penjualan (Laporan → Penjualan): tombol hapus di tiap baris (dengan konfirmasi) dan klik baris menampilkan popup Data Pendaftar — akun pendaftar & detail transaksi',
+        en: 'Sales History (Reports → Sales): a delete button on each row (with confirmation) and clicking a row shows the Registrant Data popup — registrant account & transaction details',
+      },
+      {
+        id: 'Kelola Pengguna: icon Edit di tiap baris — ubah nama, username, email, no. HP, perusahaan, role, dan reset password; di HP tersedia tombol Edit di popup detail pengguna',
+        en: 'User Management: an Edit icon on each row — change name, username, email, phone, company, role, and reset password; on mobile an Edit button is available in the user detail popup',
+      },
+      {
+        id: 'Verifikasi Pembayaran: tombol Hapus di tiap baris/kartu — pembayaran dipindahkan ke Sampah (masih bisa dipulihkan), langganan pelanggan tidak terpengaruh',
+        en: 'Payment Verification: a Delete button on each row/card — the payment moves to Trash (still restorable); customer subscriptions are unaffected',
+      },
+      {
+        id: 'Seksi Laporan Panel Admin kini punya Laporan Harian, Laporan Mingguan (ISO) & Laporan Tahunan — rekap pendaftaran akun (demo vs aktif + kumulatif) per hari, per minggu, dan per tahun 6 tahun terakhir',
+        en: 'The Admin Panel Reports section now has Daily, Weekly (ISO) & Yearly Reports — registration recaps (demo vs active + cumulative) per day, per week, and per year for the last 6 years',
+      },
+    ],
+  },
+  {
+    version: '2026-11-21-v253',
+    date: { id: '21 November 2026', en: '21 November 2026' },
+    title: {
+      id: 'Grup Hitung Produksi Naik, Anggota Grup di Beranda & Perangkat Mobile Rapi',
+      en: 'Production Calc Group Moved, Group Members on Home & Neater Mobile Devices',
+    },
+    items: [
+      {
+        id: 'Urutan menu sidebar: grup HITUNG PRODUKSI (Hitung Finishing, Hitung Ongkos Cetak, Hitung Harga Kertas) pindah ke bawah grup DOKUMEN — di sidebar desktop & mobile',
+        en: 'Sidebar menu order: the PRODUCTION CALC group (Finishing Calc, Print Cost Calc, Paper Price Calc) moved below the DOCUMENTS group — on both desktop & mobile sidebar',
+      },
+      {
+        id: 'Beranda: anggota grup tidak lagi melihat tombol "Lihat Grup" — daftar anggota grup (nama, username, peran) kini tampil langsung di kotak Grup Perusahaan; Owner tetap dengan tombol "Kelola Grup"',
+        en: 'Home: group members no longer see the "View Group" button — the group member list (name, username, role) now appears directly in the Company Group box; owners still get the "Manage Group" button',
+      },
+      {
+        id: 'Tampilan mobile Panel Admin → Manajemen Perangkat dirapikan: kartu Status Server & info rapi, tab dalam grid 2 kolom, daftar perangkat jadi kartu ringkas (tanpa scroll horizontal)',
+        en: 'Mobile view of Panel Admin → Device Management tidied up: Server Status & info cards stacked neatly, tabs in a 2-column grid, device lists become compact cards (no horizontal scrolling)',
+      },
+    ],
+  },
+  {
+    version: '2026-11-21-v252',
+    date: { id: '21 November 2026', en: '21 November 2026' },
+    title: {
+      id: 'Menu Sidebar Dirapikan: Laba Rugi & Urutan Grup',
+      en: 'Sidebar Menu Cleanup: Profit & Loss & Group Order',
+    },
+    items: [
+      {
+        id: 'Semua tulisan "Rugi Laba" diganti "Laba Rugi": menu sidebar, judul & isi halaman Laporan Laba Rugi (termasuk judul cetak/PDF), pesan di Biaya Operasional, beranda, dan Master Produk',
+        en: 'All "Rugi Laba" texts renamed to "Laba Rugi" (Profit & Loss): sidebar menu, Profit & Loss report page title & contents (including print/PDF title), messages on Operational Costs, home, and Product Master',
+      },
+      {
+        id: 'Urutan menu sidebar baru: grup OPERASIONAL naik ke atas grup LAPORAN; di grup LAPORAN, "Rekap Tagihan Cust" kini paling atas (di atas "Laporan Penjualan"); di grup MASTER, "Kategori" pindah ke bawah "Master Suplier"',
+        en: 'New sidebar menu order: the OPERATIONAL group now sits above the REPORTS group; inside REPORTS, "Customer Billing Recap" moved to the top (above "Sales Report"); in the MASTER group, "Categories" moved below "Supplier Master"',
+      },
+    ],
+  },
+  {
+    version: '2026-11-21-v251',
+    date: { id: '21 November 2026', en: '21 November 2026' },
+    title: {
+      id: 'Peran "Admin" di Grup Saya jadi "Admin Toko"',
+      en: '"Admin" group role renamed to "Store Admin"',
+    },
+    items: [
+      {
+        id: 'Di dropdown Peran (Tambah & Edit Anggota Grup), pilihan "Admin" diganti label "Admin Toko" — jelas beda dengan Admin sistem Darrellsoft. Data & hak akses anggota lama tidak berubah',
+        en: 'In the Role dropdown (Add & Edit Group Member), the "Admin" option is now labeled "Store Admin" (Admin Toko) — clearly distinct from the Darrellsoft system admin. Existing member data & permissions are unchanged',
+      },
+      {
+        id: 'Label "Admin Toko" kini konsisten di semua tampilan: daftar anggota Grup Saya (tabel & kartu HP), teks "Anda sebagai", Panel Admin → Manajemen Grup & Kelola Pelanggan (termasuk anggota Kasir yang sebelumnya tampil sebagai Staf)',
+        en: 'The "Store Admin" label is now consistent everywhere: My Group member list (table & mobile cards), "You are the" text, Panel Admin → Group Management & Customer Management (including Cashier members that previously showed as Staff)',
+      },
+    ],
+  },
+  {
+    version: '2026-11-21-v250',
+    date: { id: '21 November 2026', en: '21 November 2026' },
+    title: {
+      id: 'Peran Kasir + Hak Akses Menu Lengkap CRUD untuk Anggota Grup',
+      en: 'Cashier Role + Full CRUD Menu Permissions for Group Members',
+    },
+    items: [
+      {
+        id: 'Peran baru "Kasir" di halaman Tambah & Edit Anggota Grup (Grup Saya): menu yang dicentang untuk Kasir default hanya bisa Tambah — Ubah/Hapus bisa diaktifkan Owner per menu bila perlu',
+        en: 'New "Cashier" role on the Add & Edit Group Member pages (My Group): menus checked for a Cashier default to Add-only — the Owner can enable Edit/Delete per menu as needed',
+      },
+      {
+        id: 'Kotak Hak Akses Menu (RBAC) kini lengkap seperti CRUD: setiap menu tercentang punya pilihan Tambah / Ubah / Hapus, dan pilihan itu benar-benar berlaku — tombol tambah/ubah/hapus di halaman aplikasi menyesuaikan, plus dijaga server (aksi di luar izin ditolak 403)',
+        en: 'The Menu Permissions (RBAC) box is now full CRUD: every checked menu has Add / Edit / Delete options that are actually enforced — add/edit/delete buttons across the app adapt, and the server rejects disallowed actions with 403',
+      },
+      {
+        id: 'Hak akses anggota lama tetap berfungsi tanpa perubahan; begitu Owner menyimpan ulang hak akses, pilihan CRUD baru tersimpan eksplisit',
+        en: 'Existing member permissions keep working unchanged; once the Owner re-saves permissions, the new CRUD choices are stored explicitly',
+      },
+    ],
+  },
+  {
+    version: '2026-11-21-v249',
+    date: { id: '21 November 2026', en: '21 November 2026' },
+    title: {
+      id: 'Popup Perincian Dirapikan di Layar HP',
+      en: 'Detail Popup Polished on Mobile Screens',
+    },
+    items: [
+      {
+        id: 'Popup perincian di Beranda Admin kini memakai tinggi layar HP yang SEBENARNYA (dvh): bagian bawah popup tidak lagi tertutup address bar/tombol browser — footer Total selalu terlihat di semua ukuran HP, termasuk HP kecil dan mode landscape',
+        en: 'The Admin Dashboard detail popup now uses the ACTUAL phone screen height (dvh): the bottom of the popup is no longer hidden behind the address bar/browser buttons — the Total footer stays visible on every phone size, including small phones and landscape mode',
+      },
+    ],
+  },
+  {
+    version: '2026-11-21-v248',
+    date: { id: '21 November 2026', en: '21 November 2026' },
+    title: {
+      id: 'Popup Perincian Beranda Admin Dirapikan',
+      en: 'Admin Dashboard Detail Popup Polished',
+    },
+    items: [
+      {
+        id: 'Popup perincian di Beranda Admin tidak lagi terpotong: header tetap terlihat, tabel perincian otomatis mengisi sisa ruang dan bisa di-scroll (vertikal & horizontal di layar kecil), dan baris Total selalu tampil di bagian bawah',
+        en: 'Detail popup on the Admin Dashboard is no longer cut off: the header stays visible, the table fills the remaining space and scrolls (vertically and horizontally on small screens), and the Total row always stays visible at the bottom',
+      },
+      {
+        id: 'Popup lebih lega dan rapi di HP dengan padding yang disesuaikan ukuran layar',
+        en: 'More comfortable popup on phones with screen-size-aware padding',
+      },
+    ],
+  },
   {
     version: '2026-11-19-v247',
     date: { id: '19 November 2026', en: '19 November 2026' },

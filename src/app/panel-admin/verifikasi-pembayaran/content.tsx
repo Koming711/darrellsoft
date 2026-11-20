@@ -90,6 +90,9 @@ export function VerifikasiPembayaranContent() {
   const [approveTarget, setApproveTarget] = useState<PaymentRow | null>(null)
   const [deleteAllOpen, setDeleteAllOpen] = useState(false)
   const [deleteAllBusy, setDeleteAllBusy] = useState(false)
+  // PERMINTAAN USER (Task 79): tombol hapus PER BARIS — konfirmasi dulu lalu soft delete.
+  const [deleteOneTarget, setDeleteOneTarget] = useState<PaymentRow | null>(null)
+  const [deleteOneBusy, setDeleteOneBusy] = useState(false)
 
   // Badge sidebar "Pendaftar Baru" — dibagikan via store Zustand agar pembaruan INSTAN
   // (tidak menunggu polling 30 detik sidebar).
@@ -229,6 +232,29 @@ export function VerifikasiPembayaranContent() {
     }
   }
 
+  // PERMINTAAN USER (Task 79): hapus PER BARIS — soft delete via
+  // /api/panel-admin/transactions/[id] (pindah ke Sampah Riwayat Transaksi,
+  // masih bisa dipulihkan — semantik sama dengan "Hapus Semua").
+  const deleteOne = async () => {
+    if (!deleteOneTarget) return
+    setDeleteOneBusy(true)
+    try {
+      const res = await authFetch(`/api/panel-admin/transactions/${deleteOneTarget.id}`, { method: 'DELETE' })
+      const json = await res.json()
+      if (!res.ok) {
+        toast.error(json.error || 'Gagal menghapus pembayaran')
+        return
+      }
+      toast.success(json.message || 'Pembayaran dipindahkan ke Sampah')
+      setDeleteOneTarget(null)
+      await load({ silent: true })
+    } catch {
+      toast.error('Gagal terhubung ke server')
+    } finally {
+      setDeleteOneBusy(false)
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -362,6 +388,16 @@ export function VerifikasiPembayaranContent() {
                         {p.status === 'disetujui' ? 'Disetujui' : 'Ditolak'}
                       </Badge>
                     )}
+                    {/* PERMINTAAN USER (Task 79): tombol hapus per kartu */}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="gap-1.5 border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-950/40"
+                      disabled={busyId === p.id || deleteOneBusy}
+                      onClick={() => setDeleteOneTarget(p)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" /> Hapus
+                    </Button>
                   </div>
                 </div>
               </CardContent>
@@ -496,6 +532,16 @@ export function VerifikasiPembayaranContent() {
                             </Button>
                           </>
                         )}
+                        {/* PERMINTAAN USER (Task 79): tombol hapus per baris */}
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="gap-1.5 border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-950/40"
+                          disabled={busyId === p.id || deleteOneBusy}
+                          onClick={() => setDeleteOneTarget(p)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" /> Hapus
+                        </Button>
                       </div>
                     </td>
                   </tr>
@@ -635,6 +681,33 @@ export function VerifikasiPembayaranContent() {
             <Button variant="destructive" onClick={deleteAllApproved} disabled={deleteAllBusy} className="gap-1.5">
               {deleteAllBusy && <Loader2 className="h-4 w-4 animate-spin" />}
               <Trash2 className="h-4 w-4" /> Ya, Hapus Semua
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      {/* PERMINTAAN USER (Task 79): Dialog konfirmasi hapus PER BARIS */}
+      <Dialog open={!!deleteOneTarget} onOpenChange={(v) => { if (!v && !deleteOneBusy) setDeleteOneTarget(null) }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <ShieldAlert className="h-5 w-5 text-red-500" /> Hapus Pembayaran Ini?
+            </DialogTitle>
+            <DialogDescription>
+              {deleteOneTarget?.customer?.namaLengkap} · {deleteOneTarget?.invoiceNumber} · {rupiah(deleteOneTarget?.amount ?? 0)}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="rounded-lg bg-muted/60 p-3 text-xs text-muted-foreground">
+            <ul className="list-disc space-y-1 pl-4">
+              <li>Pembayaran dipindahkan ke <b>Sampah</b> (Riwayat Transaksi) — masih bisa dipulihkan.</li>
+              <li>Langganan pelanggan yang sudah aktif <b>tidak terpengaruh</b>.</li>
+              <li>Data tidak langsung hilang permanen dari database.</li>
+            </ul>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteOneTarget(null)} disabled={deleteOneBusy}>Batal</Button>
+            <Button variant="destructive" onClick={deleteOne} disabled={deleteOneBusy} className="gap-1.5">
+              {deleteOneBusy && <Loader2 className="h-4 w-4 animate-spin" />}
+              <Trash2 className="h-4 w-4" /> Ya, Hapus
             </Button>
           </DialogFooter>
         </DialogContent>

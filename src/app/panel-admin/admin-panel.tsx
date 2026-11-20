@@ -15,9 +15,9 @@ import {
   Clock,
   UserX,
   CreditCard,
-  BarChart3,
   Receipt,
   ScrollText,
+  Users,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -34,9 +34,9 @@ import { KelolaPaketContent } from './kelola-paket/content'
 import { VerifikasiPembayaranContent } from './verifikasi-pembayaran/content'
 import { PengaturanPembayaranContent } from './pengaturan-pembayaran/content'
 import { RiwayatTransaksiContent } from './riwayat-transaksi/content'
-import { LaporanBulananContent } from './laporan-bulanan/content'
 import { RiwayatPenjualanContent } from './riwayat-penjualan/content'
 import { LaporanAuditContent } from './laporan-audit/content'
+import { LaporanAkunContent } from './laporan-akun/content'
 import { HakAksesContent } from '@/app/administrasi/hak-akses/page'
 import { PengaturanAkunContent } from './pengaturan/content'
 import { ManajemenGrupContent } from './grup/content'
@@ -92,11 +92,14 @@ const SECTIONS: Record<AdminTab, SectionDef> = {
   },
   laporan: {
     title: 'Laporan',
-    desc: 'Rekap bulanan, penjualan, dan audit.',
+    // PERMINTAAN USER (Task 87): tab Harian/Mingguan/Bulanan/Tahunan DIHAPUS
+    // dari menu Laporan — tersisa Penjualan, Audit, dan Akun.
+    desc: 'Riwayat penjualan, audit, dan daftar akun pendaftar.',
     subs: [
-      { key: 'bulanan', label: 'Bulanan', icon: BarChart3 },
       { key: 'penjualan', label: 'Penjualan', icon: Receipt },
       { key: 'audit', label: 'Audit', icon: ScrollText },
+      // PERMINTAAN USER (Task 86): laporan akun yang daftar + CRUD sederhana
+      { key: 'akun', label: 'Akun', icon: Users },
     ],
   },
   // PERMINTAAN USER: menu "Sistem" DIHAPUS — sub-tab "Pengguna" dihapus dan
@@ -173,9 +176,10 @@ function AdminPanelInner() {
         return (
           <>
             <HubTabs tabs={SECTIONS.laporan.subs!} param="sub" />
-            {activeSub === 'bulanan' && <LaporanBulananContent />}
             {activeSub === 'penjualan' && <RiwayatPenjualanContent />}
             {activeSub === 'audit' && <LaporanAuditContent />}
+            {/* PERMINTAAN USER (Task 86): laporan akun yang daftar — CRUD sederhana */}
+            {activeSub === 'akun' && <LaporanAkunContent />}
           </>
         )
       // PERMINTAAN USER: "Pengaturan Akun" kini menu sidebar tersendiri (dipindah

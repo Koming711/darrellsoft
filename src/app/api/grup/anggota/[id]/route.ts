@@ -1,6 +1,6 @@
 import { db } from '@/lib/db'
 import { NextRequest, NextResponse } from 'next/server'
-import { requireAuth, getServerUser, GRUP_MENU_IZIN, invalidateGroupCache, isAdmin } from '@/lib/server-auth'
+import { requireAuth, getServerUser, GRUP_IZIN_VALID_IDS, invalidateGroupCache, isAdmin } from '@/lib/server-auth'
 import {
   resolveGrupForUser,
   logGroupAudit,
@@ -11,7 +11,8 @@ import { hashPassword } from '@/lib/password'
 export const dynamic = 'force-dynamic'
 
 function validIzin(raw: unknown): string[] {
-  const validIds = new Set(GRUP_MENU_IZIN.map((m) => m.id))
+  // Valid: id menu + varian aksi CRUD (`menu:tambah`/`menu:ubah`/`menu:hapus`)
+  const validIds = new Set(GRUP_IZIN_VALID_IDS)
   if (!Array.isArray(raw)) return []
   return [...new Set(raw.filter((x): x is string => typeof x === 'string' && validIds.has(x)))]
 }
@@ -73,7 +74,7 @@ export async function PATCH(
     if (namaLengkap !== undefined && !namaLengkap) {
       return NextResponse.json({ error: 'Nama lengkap tidak boleh kosong.' }, { status: 400 })
     }
-    if (peran !== undefined && !isOwnerRow && !['admin', 'staf'].includes(peran)) {
+    if (peran !== undefined && !isOwnerRow && !['admin', 'staf', 'kasir'].includes(peran)) {
       return NextResponse.json({ error: 'Peran tidak valid.' }, { status: 400 })
     }
     if (status !== undefined && !isOwnerRow && ![ANGGOTA_STATUS.AKTIF, ANGGOTA_STATUS.NONAKTIF].includes(status as never)) {

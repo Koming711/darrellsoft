@@ -152,6 +152,38 @@ const MENU_IZIN: { id: string; label: string; grup: string }[] = [
 // Urutan seksi utk pengelompokan tampilan hak akses
 const IZIN_GRUP_ORDER = ['Beranda', 'Hitung Produksi', 'Dokumen', 'Keuangan & Laporan', 'Master Cetak', 'Langganan', 'Pengaturan', 'Data Sensitif']
 
+// ===== Aksi CRUD per menu di kotak Hak Akses Menu (RBAC) =====
+// PERMINTAAN OWNER: RBAC lengkap seperti CRUD — tiap menu tercentang punya
+// pilihan Tambah/Ubah/Hapus. Entri izin aksi = `menu:tambah` dst (pemisah ':'
+// agar tidak bentrok dgn id sub-permission matriks role format 'menu-tambah').
+// Lihat (akses menu) = centang menu itu sendiri — perilaku lama tetap.
+const AKSI_CRUD: { id: 'tambah' | 'ubah' | 'hapus'; label: string }[] = [
+  { id: 'tambah', label: 'Tambah' },
+  { id: 'ubah', label: 'Ubah' },
+  { id: 'hapus', label: 'Hapus' },
+]
+const idAksi = (menuId: string, aksi: string) => `${menuId}:${aksi}`
+const isIdMenu = (id: string) => !id.includes(':')
+/** Aksi default saat menu baru dicentang — kasir hanya Tambah (peran kasir
+ *  melayani transaksi; Ubah/Hapus bisa diaktifkan Owner di kotak RBAC). */
+const aksiDefaultUntukPeran = (peran: string): string[] =>
+  peran === 'kasir' ? ['tambah'] : ['tambah', 'ubah', 'hapus']
+/** Label tampil peran anggota. Nilai 'admin' disimpan apa adanya di DB/API
+ *  (kompatibel data lama) — hanya LABEL tampilnya yang jadi "Admin Toko"
+ *  supaya tidak terkecoh dengan Admin sistem Darrellsoft. */
+const labelPeran = (peran: string) =>
+  peran === 'owner' ? 'Owner' : peran === 'admin' ? 'Admin Toko' : peran === 'kasir' ? 'Kasir' : 'Staf'
+/** Data izin LAMA (tanpa entri aksi) → menu tercentang dianggap CRUD penuh,
+ *  sehingga perilaku sebelumnya tidak berubah saat dibuka di halaman Edit. */
+function lengkapiAksiLegacy(izin: string[]): string[] {
+  const out = new Set(izin)
+  for (const id of izin.filter(isIdMenu)) {
+    const adaAksi = izin.some((x) => x.startsWith(`${id}:`))
+    if (!adaAksi) for (const a of AKSI_CRUD) out.add(idAksi(id, a.id))
+  }
+  return [...out]
+}
+
 const PESAN_KUOTA_PENUH =
   'Kuota akun Anda sudah penuh. Hapus atau keluarkan anggota yang tidak digunakan, atau pilih paket dengan kuota lebih besar.'
 
@@ -320,7 +352,7 @@ function GrupContent() {
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
             Owner: <span className="font-medium text-foreground">{grup.ownerNama || '-'}</span>
-            {' · '}Anda sebagai <span className="font-medium text-foreground">{data.saya?.peran === 'owner' ? 'Owner' : data.saya?.peran === 'admin' ? 'Admin' : 'Staf'}</span>
+            {' · '}Anda sebagai <span className="font-medium text-foreground">{labelPeran(data.saya?.peran ?? 'staf')}</span>
           </p>
         </div>
         {adalahOwner && (
@@ -598,7 +630,11 @@ function KartuAnggota({
                       <td className="p-2.5 whitespace-nowrap">
                         {a.peran === 'owner' ? (
                           <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-900/40 dark:text-emerald-300"><Crown className="mr-1 h-3 w-3" />Owner</Badge>
-                        ) : a.peran === 'admin' ? 'Admin' : 'Staf'}
+                        ) : a.peran === 'kasir' ? (
+                          <Badge className="bg-sky-100 text-sky-800 hover:bg-sky-100 dark:bg-sky-900/40 dark:text-sky-300">Kasir</Badge>
+                        ) : (
+                          labelPeran(a.peran)
+                        )}
                       </td>
                       <td className="p-2.5 whitespace-nowrap">
                         {a.status === 'aktif' ? (
@@ -651,8 +687,10 @@ function KartuAnggota({
                       <div className="mt-1 flex flex-wrap items-center gap-1">
                         {a.peran === 'owner' ? (
                           <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-900/40 dark:text-emerald-300"><Crown className="mr-1 h-3 w-3" />Owner</Badge>
+                        ) : a.peran === 'kasir' ? (
+                          <Badge className="bg-sky-100 text-sky-800 hover:bg-sky-100 dark:bg-sky-900/40 dark:text-sky-300">Kasir</Badge>
                         ) : (
-                          <Badge variant="outline" className="text-[10px]">{a.peran === 'admin' ? 'Admin' : 'Staf'}</Badge>
+                          <Badge variant="outline" className="text-[10px]">{labelPeran(a.peran)}</Badge>
                         )}
                         <Badge variant="outline" className={`text-[10px] ${a.status === 'aktif' ? 'border-emerald-300 text-emerald-700' : 'border-stone-300 text-stone-500'}`}>{a.status}</Badge>
                         <span className="text-[10px] text-muted-foreground">· gabung {fmtTanggal(a.tanggalGabung)}</span>
@@ -820,10 +858,23 @@ function HalamanTambahAnggota({
   const [izin, setIzin] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
 
-  const toggleIzin = (id: string) =>
-    setIzin((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+  // ===== Toggle izin dgn aksi CRUD =====
+  // Centang menu → tambah menu + aksi default per peran (kasir: hanya Tambah).
+  // Batal centang → buang menu + SEMUA entri aksinya.
+  const toggleMenuIzin = (id: string) =>
+    setIzin((prev) => {
+      if (prev.includes(id)) return prev.filter((x) => x !== id && !x.startsWith(`${id}:`))
+      return [...prev, id, ...aksiDefaultUntukPeran(peran).map((a) => idAksi(id, a))]
+    })
+  const toggleAksiIzin = (menuId: string, aksi: 'tambah' | 'ubah' | 'hapus') =>
+    setIzin((prev) =>
+      prev.includes(idAksi(menuId, aksi))
+        ? prev.filter((x) => x !== idAksi(menuId, aksi))
+        : [...prev, idAksi(menuId, aksi)],
+    )
 
-  const pilihSemua = () => setIzin(MENU_IZIN.map((m) => m.id))
+  const pilihSemua = () =>
+    setIzin(MENU_IZIN.flatMap((m) => [m.id, ...aksiDefaultUntukPeran(peran).map((a) => idAksi(m.id, a))]))
   const hapusSemua = () => setIzin([])
 
   const kembali = () => {
@@ -921,10 +972,18 @@ function HalamanTambahAnggota({
                 onChange={(e) => setPeran(e.target.value)}
                 className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
                 aria-label="Peran anggota"
+                data-testid="tambah-peran"
               >
                 <option value="staf">Staf</option>
-                <option value="admin">Admin</option>
+                <option value="admin">Admin Toko</option>
+                <option value="kasir">Kasir</option>
               </select>
+              {peran === 'kasir' && (
+                <p className="text-[11px] leading-snug text-muted-foreground">
+                  Kasir: menu yang dicentang default hanya bisa <span className="font-medium">Tambah</span> —
+                  aktifkan Ubah/Hapus per menu di kotak Hak Akses Menu bila perlu.
+                </p>
+              )}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="t-password">Kata Sandi Akun</Label>
@@ -969,7 +1028,7 @@ function HalamanTambahAnggota({
             <div>
               <CardTitle className="text-base">Hak Akses Menu (RBAC)</CardTitle>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Daftar lengkap semua menu aplikasi — centang menu yang boleh dibuka anggota.
+                Lengkap CRUD — centang menu (Lihat), lalu pilih aksi Tambah / Ubah / Hapus yang boleh dilakukan anggota.
               </p>
             </div>
             <div className="flex gap-1.5">
@@ -996,22 +1055,45 @@ function HalamanTambahAnggota({
                         className="text-[10px] font-medium text-emerald-700 hover:underline dark:text-emerald-400"
                         onClick={() => {
                           if (semuaTerpilih) {
-                            setIzin((prev) => prev.filter((x) => !items.some((m) => m.id === x)))
+                            setIzin((prev) => prev.filter((x) => !items.some((m) => x === m.id || x.startsWith(`${m.id}:`))))
                           } else {
-                            setIzin((prev) => [...new Set([...prev, ...items.map((m) => m.id)])])
+                            setIzin((prev) => [
+                              ...new Set([...prev, ...items.flatMap((m) => [m.id, ...aksiDefaultUntukPeran(peran).map((a) => idAksi(m.id, a))])]),
+                            ])
                           }
                         }}
                       >
                         {semuaTerpilih ? 'Kosongkan seksi' : 'Pilih seksi'}
                       </button>
                     </div>
-                    <div className="grid gap-1.5 sm:grid-cols-2">
-                      {items.map((m) => (
-                        <label key={m.id} className="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-sm hover:bg-accent/40">
-                          <Checkbox checked={izin.includes(m.id)} onCheckedChange={() => toggleIzin(m.id)} data-testid={`izin-${m.id}`} />
-                          <span className="min-w-0 truncate">{m.label}</span>
-                        </label>
-                      ))}
+                    <div className="grid gap-1 sm:grid-cols-2">
+                      {items.map((m) => {
+                        const aktif = izin.includes(m.id)
+                        return (
+                          <div key={m.id} className="rounded-md px-1.5 py-1 hover:bg-accent/40">
+                            <label className="flex cursor-pointer items-center gap-2 text-sm">
+                              <Checkbox checked={aktif} onCheckedChange={() => toggleMenuIzin(m.id)} data-testid={`izin-${m.id}`} />
+                              <span className="min-w-0 truncate">{m.label}</span>
+                            </label>
+                            {aktif && (
+                              <div className="ml-6 mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 pb-1">
+                                {AKSI_CRUD.map((a) => (
+                                  <label key={a.id} className="flex cursor-pointer items-center gap-1 text-[11px] text-muted-foreground">
+                                    <Checkbox
+                                      checked={izin.includes(idAksi(m.id, a.id))}
+                                      onCheckedChange={() => toggleAksiIzin(m.id, a.id)}
+                                      className="h-3.5 w-3.5"
+                                      aria-label={`${a.label} — ${m.label}`}
+                                      data-testid={`izin-${m.id}-${a.id}`}
+                                    />
+                                    {a.label}
+                                  </label>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )
+                      })}
                     </div>
                     {namaGrup === 'Langganan' && (
                       <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
@@ -1031,7 +1113,7 @@ function HalamanTambahAnggota({
               })}
             </div>
             <p className="mt-2 text-[11px] text-muted-foreground">
-              {izin.length} dari {MENU_IZIN.length} menu dipilih. Tanpa pilihan = anggota belum dapat mengakses menu data sampai Owner mengaturnya.
+              {izin.filter(isIdMenu).length} dari {MENU_IZIN.length} menu dipilih · {izin.filter((x) => !isIdMenu(x)).length} aksi Tambah/Ubah/Hapus aktif. Tanpa pilihan = anggota belum dapat mengakses menu data sampai Owner mengaturnya.
             </p>
           </CardContent>
         </Card>
@@ -1065,14 +1147,29 @@ function HalamanEditAnggota({
   const [namaLengkap, setNama] = useState(target.namaLengkap)
   const [email, setEmail] = useState(target.email)
   const [nomorHP, setNomorHP] = useState(target.nomorHP)
-  const [peran, setPeran] = useState(target.peran === 'admin' ? 'admin' : 'staf')
-  const [izin, setIzin] = useState<string[]>(target.izin)
+  const [peran, setPeran] = useState(
+    target.peran === 'admin' ? 'admin' : target.peran === 'kasir' ? 'kasir' : 'staf',
+  )
+  // Data izin LAMA (tanpa entri aksi) dilengkapi otomatis → menu tercentang
+  // tampil CRUD penuh, sesuai perilaku sebelum fitur aksi ada.
+  const [izin, setIzin] = useState<string[]>(() => lengkapiAksiLegacy(target.izin))
   const [saving, setSaving] = useState(false)
 
-  const toggleIzin = (id: string) =>
-    setIzin((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+  // ===== Toggle izin dgn aksi CRUD (pola sama dgn Tambah Anggota) =====
+  const toggleMenuIzin = (id: string) =>
+    setIzin((prev) => {
+      if (prev.includes(id)) return prev.filter((x) => x !== id && !x.startsWith(`${id}:`))
+      return [...prev, id, ...aksiDefaultUntukPeran(peran).map((a) => idAksi(id, a))]
+    })
+  const toggleAksiIzin = (menuId: string, aksi: 'tambah' | 'ubah' | 'hapus') =>
+    setIzin((prev) =>
+      prev.includes(idAksi(menuId, aksi))
+        ? prev.filter((x) => x !== idAksi(menuId, aksi))
+        : [...prev, idAksi(menuId, aksi)],
+    )
 
-  const pilihSemua = () => setIzin(MENU_IZIN.map((m) => m.id))
+  const pilihSemua = () =>
+    setIzin(MENU_IZIN.flatMap((m) => [m.id, ...aksiDefaultUntukPeran(peran).map((a) => idAksi(m.id, a))]))
   const hapusSemua = () => setIzin([])
 
   const kembali = () => {
@@ -1163,8 +1260,15 @@ function HalamanEditAnggota({
                 data-testid="edit-peran"
               >
                 <option value="staf">Staf</option>
-                <option value="admin">Admin</option>
+                <option value="admin">Admin Toko</option>
+                <option value="kasir">Kasir</option>
               </select>
+              {peran === 'kasir' && (
+                <p className="text-[11px] leading-snug text-muted-foreground">
+                  Kasir: menu yang dicentang default hanya bisa <span className="font-medium">Tambah</span> —
+                  aktifkan Ubah/Hapus per menu di kotak Hak Akses Menu bila perlu.
+                </p>
+              )}
             </div>
             <div className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs text-sky-800 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-300">
               Untuk mengganti kata sandi anggota, gunakan aksi <span className="font-semibold">Reset Kata Sandi</span> di daftar anggota.
@@ -1178,7 +1282,7 @@ function HalamanEditAnggota({
             <div>
               <CardTitle className="text-base">Hak Akses Menu (RBAC)</CardTitle>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Daftar lengkap semua menu aplikasi — centang menu yang boleh dibuka anggota.
+                Lengkap CRUD — centang menu (Lihat), lalu pilih aksi Tambah / Ubah / Hapus yang boleh dilakukan anggota.
               </p>
             </div>
             <div className="flex gap-1.5">
@@ -1205,22 +1309,45 @@ function HalamanEditAnggota({
                         className="text-[10px] font-medium text-emerald-700 hover:underline dark:text-emerald-400"
                         onClick={() => {
                           if (semuaTerpilih) {
-                            setIzin((prev) => prev.filter((x) => !items.some((m) => m.id === x)))
+                            setIzin((prev) => prev.filter((x) => !items.some((m) => x === m.id || x.startsWith(`${m.id}:`))))
                           } else {
-                            setIzin((prev) => [...new Set([...prev, ...items.map((m) => m.id)])])
+                            setIzin((prev) => [
+                              ...new Set([...prev, ...items.flatMap((m) => [m.id, ...aksiDefaultUntukPeran(peran).map((a) => idAksi(m.id, a))])]),
+                            ])
                           }
                         }}
                       >
                         {semuaTerpilih ? 'Kosongkan seksi' : 'Pilih seksi'}
                       </button>
                     </div>
-                    <div className="grid gap-1.5 sm:grid-cols-2">
-                      {items.map((m) => (
-                        <label key={m.id} className="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-sm hover:bg-accent/40">
-                          <Checkbox checked={izin.includes(m.id)} onCheckedChange={() => toggleIzin(m.id)} data-testid={`edit-izin-${m.id}`} />
-                          <span className="min-w-0 truncate">{m.label}</span>
-                        </label>
-                      ))}
+                    <div className="grid gap-1 sm:grid-cols-2">
+                      {items.map((m) => {
+                        const aktif = izin.includes(m.id)
+                        return (
+                          <div key={m.id} className="rounded-md px-1.5 py-1 hover:bg-accent/40">
+                            <label className="flex cursor-pointer items-center gap-2 text-sm">
+                              <Checkbox checked={aktif} onCheckedChange={() => toggleMenuIzin(m.id)} data-testid={`edit-izin-${m.id}`} />
+                              <span className="min-w-0 truncate">{m.label}</span>
+                            </label>
+                            {aktif && (
+                              <div className="ml-6 mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 pb-1">
+                                {AKSI_CRUD.map((a) => (
+                                  <label key={a.id} className="flex cursor-pointer items-center gap-1 text-[11px] text-muted-foreground">
+                                    <Checkbox
+                                      checked={izin.includes(idAksi(m.id, a.id))}
+                                      onCheckedChange={() => toggleAksiIzin(m.id, a.id)}
+                                      className="h-3.5 w-3.5"
+                                      aria-label={`${a.label} — ${m.label}`}
+                                      data-testid={`edit-izin-${m.id}-${a.id}`}
+                                    />
+                                    {a.label}
+                                  </label>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )
+                      })}
                     </div>
                     {namaGrup === 'Langganan' && (
                       <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
@@ -1240,7 +1367,7 @@ function HalamanEditAnggota({
               })}
             </div>
             <p className="mt-2 text-[11px] text-muted-foreground">
-              {izin.length} dari {MENU_IZIN.length} menu dipilih. Tanpa pilihan = anggota belum dapat mengakses menu data sampai Owner mengaturnya.
+              {izin.filter(isIdMenu).length} dari {MENU_IZIN.length} menu dipilih · {izin.filter((x) => !isIdMenu(x)).length} aksi Tambah/Ubah/Hapus aktif. Tanpa pilihan = anggota belum dapat mengakses menu data sampai Owner mengaturnya.
             </p>
           </CardContent>
         </Card>

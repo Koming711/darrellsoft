@@ -163,53 +163,56 @@ export function ServerStatusCard() {
       aria-label="Status server"
       className="rounded-xl border bg-card overflow-hidden"
     >
-      {/* Baris status utama */}
-      <div className="p-4 flex flex-wrap items-center gap-3 border-b">
-        <div
-          className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg ${
-            online
-              ? 'bg-emerald-100 dark:bg-emerald-900/40'
-              : checking && !health && !error
-                ? 'bg-slate-100 dark:bg-slate-800'
-                : 'bg-red-100 dark:bg-red-900/40'
-          }`}
-          aria-hidden="true"
-        >
-          {online ? (
-            <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
-          ) : checking && !health && !error ? (
-            <Activity className="h-5 w-5 text-slate-500 animate-pulse" />
-          ) : (
-            <CloudOff className="h-5 w-5 text-red-600 dark:text-red-400" />
-          )}
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 flex-wrap">
-            <p className="text-sm font-semibold">Status Server</p>
-            <span
-              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                online
-                  ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-                  : checking && !health && !error
-                    ? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-                    : 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300'
-              }`}
-              role="status"
-              aria-live="polite"
-            >
-              {online ? 'Online — siap 24/7' : checking && !health && !error ? 'Memeriksa…' : 'Tidak dapat dihubungi'}
-            </span>
+      {/* Baris status utama — PERMINTAAN OWNER (Task 78): mobile ikon+judul
+          tetap sebaris, tombol "Periksa Sekarang" full-width di bawahnya. */}
+      <div className="p-4 flex flex-col sm:flex-row sm:items-center gap-3 border-b">
+        <div className="flex min-w-0 w-full sm:flex-1 items-center gap-3">
+          <div
+            className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg ${
+              online
+                ? 'bg-emerald-100 dark:bg-emerald-900/40'
+                : checking && !health && !error
+                  ? 'bg-slate-100 dark:bg-slate-800'
+                  : 'bg-red-100 dark:bg-red-900/40'
+            }`}
+            aria-hidden="true"
+          >
+            {online ? (
+              <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+            ) : checking && !health && !error ? (
+              <Activity className="h-5 w-5 text-slate-500 animate-pulse" />
+            ) : (
+              <CloudOff className="h-5 w-5 text-red-600 dark:text-red-400" />
+            )}
           </div>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            {lastChecked
-              ? `Diperiksa ${lastChecked.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} · pembaruan otomatis 60 detik (tanpa query database)`
-              : 'Memeriksa ketersediaan aplikasi…'}
-          </p>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <p className="text-sm font-semibold">Status Server</p>
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                  online
+                    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                    : checking && !health && !error
+                      ? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                      : 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300'
+                }`}
+                role="status"
+                aria-live="polite"
+              >
+                {online ? 'Online — siap 24/7' : checking && !health && !error ? 'Memeriksa…' : 'Tidak dapat dihubungi'}
+              </span>
+            </div>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              {lastChecked
+                ? `Diperiksa ${lastChecked.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} · pembaruan otomatis 60 detik (tanpa query database)`
+                : 'Memeriksa ketersediaan aplikasi…'}
+            </p>
+          </div>
         </div>
         <Button
           variant="outline"
           size="sm"
-          className="shrink-0 gap-1.5"
+          className="w-full sm:w-auto sm:shrink-0 justify-center gap-1.5"
           onClick={() => void runCheck()}
           disabled={checking}
         >
@@ -224,9 +227,9 @@ export function ServerStatusCard() {
           <Timer className="h-4 w-4 text-muted-foreground shrink-0" aria-hidden="true" />
           <div className="min-w-0">
             <p className="text-xs text-muted-foreground">Respons server</p>
-            <p className={`font-medium mt-0.5 ${latencyTone}`} aria-label={`Latensi ${latencyMs ?? 'tidak tersedia'} milidetik`}>
+            <div className={`font-medium mt-0.5 ${latencyTone}`} aria-label={`Latensi ${latencyMs ?? 'tidak tersedia'} milidetik`}>
               {checking && latencyMs == null ? <Skeleton className="h-4 w-16" /> : latencyMs != null ? `${latencyMs} ms` : '-'}
-            </p>
+            </div>
           </div>
         </div>
         <div className="p-4 flex items-center gap-3">

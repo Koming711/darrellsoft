@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 
 import { createPrintStyleExcel, PrintColumn } from '@/lib/backup-excel'
+// PERMINTAAN USER ("download worksheet sampai 322mb"): buang kolom photoUrl
+// (base64 foto riwayat cetakan/potong kertas, ±300-400KB/baris) dari baris
+// mentah — sheet "Data" dulu ikut menulis foto base64 per baris sehingga file
+// backup riwayat membengkak ratusan MB (zip hampir tak mengecilkan base64).
+import { stripHeavyPhotoFields } from '@/lib/backup-sanitize'
 
 // Column definitions per table (matching print preview)
 const TABLE_COLUMNS: Record<string, PrintColumn[]> = {
@@ -196,18 +201,21 @@ async function generateBackup(table: string, userId: string) {
   const tableConfig = MASTER_TABLES[table]
   const filter: Record<string, any> = { userId, ...tableConfig.extraFilter }
   const rawData = await tableConfig.model.findMany({ where: filter, orderBy: { createdAt: 'desc' } })
+  // Baris mentah TANPA kolom foto base64 (photoUrl) — dipakai utk sheet "Data"
+  // & transformasi print; kolom cetak (TABLE_COLUMNS) tidak memakai photoUrl.
+  const rawDataClean = stripHeavyPhotoFields(rawData)
 
   // Get column config for this table (fallback to auto-detect)
   const columns = TABLE_COLUMNS[table] || Object.keys(rawData[0] || {}).map((k) => ({ key: k, label: k }))
 
   // Transform data for print view
-  const printData = transformForPrint(table, rawData)
+  const printData = transformForPrint(table, rawDataClean)
 
   const excelBuffer = await createPrintStyleExcel(
     tableConfig.name,
     columns,
     printData,
-    rawData,
+    rawDataClean,
     {
       type: 'master-backup',
       table,

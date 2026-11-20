@@ -119,6 +119,8 @@ interface BerandaData {
     sisa: number
     langgananStatus: string
     endDate: string | null
+    /** PERMINTAAN OWNER (Task 78): daftar anggota aktif — tampil langsung di beranda */
+    anggota?: { namaLengkap: string; username: string | null; peran: string }[]
   } | null
 }
 
@@ -144,11 +146,13 @@ const ROLE_LABEL: Record<string, string> = {
   demo: 'Demo',
 }
 
-// Nama peran grup perusahaan (Owner / Admin / Staf) — dipakai badge beranda
-// menggantikan label generik "User" agar identitas peran terlihat jelas.
+// Nama peran grup perusahaan (Owner / Admin Toko / Kasir / Staf) — dipakai
+// badge beranda menggantikan label generik "User" agar identitas peran
+// terlihat jelas. Label konsisten dgn halaman Grup (Task 76: Admin → Admin Toko).
 const GRUP_PERAN_LABEL: Record<string, string> = {
   owner: 'Owner',
-  admin: 'Admin',
+  admin: 'Admin Toko',
+  kasir: 'Kasir',
   staf: 'Staf',
 }
 
@@ -520,7 +524,7 @@ export default function PembukaanPage() {
 
           {/* Laba kotor — disembunyikan utk anggota grup tanpa izin 'profit' */}
           {bisaLihatProfit && (
-          <button className="text-left" onClick={() => navigate('/laporan/rugi-laba')} aria-label="Buka Laporan Rugi Laba">
+          <button className="text-left" onClick={() => navigate('/laporan/rugi-laba')} aria-label="Buka Laporan Laba Rugi">
             <Card className="p-0 gap-0 h-full transition-colors hover:border-emerald-300 dark:border-zinc-800 dark:hover:border-emerald-800">
               <CardContent className="p-4 md:p-5">
                 {loading ? (
@@ -588,24 +592,57 @@ export default function PembukaanPage() {
                       {s.grupRingkas.endDate ? `s/d ${formatTanggalID(s.grupRingkas.endDate)}` : '-'}
                     </p>
                   </div>
-                  <Button
-                    variant="outline"
-                    className="min-h-[44px]"
-                    onClick={() => navigate('/grup')}
-                    data-testid="tombol-kelola-grup"
-                  >
-                    {s.grupRingkas.peran === 'owner' ? (
-                      <>
-                        <Building2 className="mr-1.5 h-4 w-4" /> Kelola Grup
-                      </>
-                    ) : (
-                      <>
-                        <Building2 className="mr-1.5 h-4 w-4" /> Lihat Grup
-                      </>
-                    )}
-                  </Button>
+                  {/* PERMINTAAN OWNER (Task 78): anggota grup TANPA tombol "Lihat Grup" —
+                      daftar anggota ditampilkan langsung di bawah. Owner tetap
+                      mendapat tombol "Kelola Grup". */}
+                  {s.grupRingkas.peran === 'owner' && (
+                    <Button
+                      variant="outline"
+                      className="min-h-[44px]"
+                      onClick={() => navigate('/grup')}
+                      data-testid="tombol-kelola-grup"
+                    >
+                      <Building2 className="mr-1.5 h-4 w-4" /> Kelola Grup
+                    </Button>
+                  )}
                 </div>
               </div>
+
+              {/* PERMINTAAN OWNER (Task 78): anggota grup melihat daftar anggota
+                  langsung di beranda (tanpa tombol "Lihat Grup"). */}
+              {s.grupRingkas.peran !== 'owner' &&
+                Array.isArray(s.grupRingkas.anggota) &&
+                s.grupRingkas.anggota.length > 0 && (
+                  <div className="mt-4 border-t pt-3">
+                    <p className="mb-2 text-xs font-semibold text-muted-foreground">
+                      Anggota Grup ({s.grupRingkas.anggota.length})
+                    </p>
+                    <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
+                      {s.grupRingkas.anggota.map((a, i) => (
+                        <div key={`${a.username ?? a.namaLengkap}-${i}`} className="flex items-center gap-2.5">
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-[11px] font-bold text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
+                            {(a.namaLengkap || '?')
+                              .split(' ')
+                              .filter(Boolean)
+                              .slice(0, 2)
+                              .map((w) => w[0])
+                              .join('')
+                              .toUpperCase()}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-medium text-stone-900 dark:text-zinc-100">{a.namaLengkap}</p>
+                            {a.username && (
+                              <p className="truncate text-[11px] text-muted-foreground">@{a.username}</p>
+                            )}
+                          </div>
+                          <Badge variant="outline" className="shrink-0 text-[10px]">
+                            {GRUP_PERAN_LABEL[a.peran] || a.peran}
+                          </Badge>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
             </CardContent>
           </Card>
         )}
@@ -1146,7 +1183,7 @@ export default function PembukaanPage() {
             {canSeeFinance && (
               <>
                 {bisaLihatProfit && (
-                  <QuickLink icon={TrendingUp} title="Laba Kotor" desc="Laporan rugi laba" onClick={() => navigate('/laporan/rugi-laba')} />
+                  <QuickLink icon={TrendingUp} title="Laba Kotor" desc="Laporan laba rugi" onClick={() => navigate('/laporan/rugi-laba')} />
                 )}
                 <QuickLink icon={HandCoins} title="Hutang Dagang" desc="Tagihan PO ke pemasok" onClick={() => navigate('/hutang-dagang')} />
                 <QuickLink icon={Coins} title="Piutang Dagang" desc="Sisa pembayaran pelanggan" onClick={() => navigate('/piutang-dagang')} />

@@ -89,7 +89,44 @@ export function hasFeatureAccess(roleId: string, featureId: string): boolean {
 
 /** Check if a role has a specific sub-permission (CRUD operation) */
 export function hasSubPermission(roleId: string, featureId: string, subId: string): boolean {
+  // ===== RBAC GRUP PERUSAHAAN — HAK AKSES CRUD LENGKAP =====
+  // Anggota grup (peran admin/staf/kasir) mengikuti centang Owner di kotak
+  // "Hak Akses Menu (RBAC)" halaman Grup:
+  // - `-lihat` → menu tercentang (izin `featureId` ada)
+  // - `-tambah`/`-edit`(=`-ubah`)/`-hapus` → centang aksi CRUD Owner
+  //   (izin `featureId:tambah` dst). Data LAMA (izin tanpa satu pun entri
+  //   aksi) dianggap CRUD penuh agar perilaku sebelumnya tidak berubah.
+  const grup = getGrupInfo()
+  if (grup && grup.peran !== 'owner') {
+    if (subId.endsWith('-lihat')) return grup.izin.includes(featureId)
+    if (subId.endsWith('-tambah')) return grupAksiIzin(featureId, 'tambah')
+    if (subId.endsWith('-edit') || subId.endsWith('-ubah')) return grupAksiIzin(featureId, 'ubah')
+    if (subId.endsWith('-hapus')) return grupAksiIzin(featureId, 'hapus')
+  }
   return getSubPermissions(roleId, featureId)[subId] || false
+}
+
+export type GrupAksiIzin = 'tambah' | 'ubah' | 'hapus'
+
+/**
+ * Apakah anggota grup boleh melakukan AKSI CRUD pada menu tertentu —
+ * mengikuti centang Tambah/Ubah/Hapus per menu yang diatur Owner di kotak
+ * Hak Akses Menu (RBAC) halaman Grup. Owner grup, admin sistem, dan akun
+ * non-grup selalu boleh (perilaku lama). Data izin LAMA (tersimpan sebelum
+ * fitur CRUD ada — tidak memuat satu pun entri `menu:tambah`/`menu:ubah`/
+ * `menu:hapus`) dianggap CRUD penuh supaya anggota lama tidak tiba-tiba
+ * kehilangan kemampuan; begitu Owner menyimpan ulang hak akses, nilai
+ * eksplisit per aksi berlaku.
+ */
+export function grupAksiIzin(featureId: string, aksi: GrupAksiIzin): boolean {
+  const grup = getGrupInfo()
+  if (!grup || grup.peran === 'owner') return true
+  if (!grup.izin.includes(featureId)) return false
+  const adaEntriAksi = grup.izin.some(
+    (x) => x.endsWith(':tambah') || x.endsWith(':ubah') || x.endsWith(':hapus'),
+  )
+  if (!adaEntriAksi) return true // data lama — CRUD penuh dalam menu terizinkan
+  return grup.izin.includes(`${featureId}:${aksi}`)
 }
 
 /** Save all permissions (called from hak-akses page) */

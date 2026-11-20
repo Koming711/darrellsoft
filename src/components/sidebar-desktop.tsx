@@ -146,13 +146,6 @@ const menuItems = [
     section: 'master_cetakan',
   },
   {
-    titleKey: 'menu_daftar_kategori' as TranslationKey,
-    href: '/daftar-kategori',
-    icon: ListTree,
-    featureId: 'daftar-kategori',
-    section: 'master_cetakan',
-  },
-  {
     titleKey: 'master_ongkos_cetak' as TranslationKey,
     href: '/master-ongkos-cetak',
     icon: PiggyBank,
@@ -173,12 +166,37 @@ const menuItems = [
     featureId: 'master-toko-pemasok',
     section: 'master_cetakan',
   },
+  // PERMINTAAN OWNER: "Kategori" dipindah ke BAWAH "Master Suplier" (grup Master).
+  {
+    titleKey: 'menu_daftar_kategori' as TranslationKey,
+    href: '/daftar-kategori',
+    icon: ListTree,
+    featureId: 'daftar-kategori',
+    section: 'master_cetakan',
+  },
   {
     titleKey: 'stock_bahan' as TranslationKey,
     href: '/stock-bahan',
     icon: Boxes,
     featureId: 'stock-bahan',
     section: 'master_cetakan',
+  },
+  // PERMINTAAN OWNER: grup OPERASIONAL (Biaya Operasional) di atas grup LAPORAN,
+  // dan di dalam grup LAPORAN: "Rekap Tagihan Cust" paling atas (di atas
+  // "Laporan Penjualan"), sisanya mengikuti urutan lama.
+  {
+    titleKey: 'biaya_operasional' as TranslationKey,
+    href: '/biaya-operasional',
+    icon: Wallet,
+    featureId: 'biaya',
+    section: 'biaya',
+  },
+  {
+    titleKey: 'rekap_tagihan_cust' as TranslationKey,
+    href: '/rekap-tagihan',
+    icon: ReceiptText,
+    featureId: 'piutang-dagang',
+    section: 'laporan',
   },
   {
     titleKey: 'laporan_penjualan' as TranslationKey,
@@ -207,20 +225,6 @@ const menuItems = [
     icon: Coins,
     featureId: 'piutang-dagang',
     section: 'laporan',
-  },
-  {
-    titleKey: 'rekap_tagihan_cust' as TranslationKey,
-    href: '/rekap-tagihan',
-    icon: ReceiptText,
-    featureId: 'piutang-dagang',
-    section: 'laporan',
-  },
-  {
-    titleKey: 'biaya_operasional' as TranslationKey,
-    href: '/biaya-operasional',
-    icon: Wallet,
-    featureId: 'biaya',
-    section: 'biaya',
   },
   {
     titleKey: 'hitung_finishing' as TranslationKey,
@@ -292,16 +296,18 @@ const menuItems = [
 
 // Section rendering order with their i18n label keys (using dedicated section_* keys for
 // proper ID/EN translations of the UPPERCASE sidebar section headers).
-// Urutan (permintaan owner): Dokumen → Master → Laporan → Operasional →
-// Hitung Produksi → Langganan → Administrasi (termasuk Panel Admin) → Setting.
+// Urutan (permintaan owner Task 78): Dokumen → Hitung Produksi → Master →
+// Operasional → Laporan → Langganan → Administrasi (termasuk Panel Admin) → Setting.
+// PERMINTAAN OWNER (Task 77): grup OPERASIONAL naik ke ATAS grup LAPORAN.
+// PERMINTAAN OWNER (Task 78): grup HITUNG PRODUKSI pindah ke BAWAH grup DOKUMEN.
 const sectionOrder: { key: string | undefined; labelKey: TranslationKey }[] = [
   { key: undefined, labelKey: 'section_beranda' as TranslationKey },
   { key: 'hitung_biaya_produksi', labelKey: 'section_total_cost_calc' as TranslationKey },
   { key: 'dokumen', labelKey: 'section_documents' as TranslationKey },
-  { key: 'master_cetakan', labelKey: 'section_print_master' as TranslationKey },
-  { key: 'laporan', labelKey: 'section_laporan' as TranslationKey },
-  { key: 'biaya', labelKey: 'section_expenses' as TranslationKey },
   { key: 'biaya_produksi', labelKey: 'section_production_cost' as TranslationKey },
+  { key: 'master_cetakan', labelKey: 'section_print_master' as TranslationKey },
+  { key: 'biaya', labelKey: 'section_expenses' as TranslationKey },
+  { key: 'laporan', labelKey: 'section_laporan' as TranslationKey },
   { key: 'langganan', labelKey: 'section_langganan' as TranslationKey },
   { key: 'administrasi', labelKey: 'section_administration' as TranslationKey },
   { key: 'setting', labelKey: 'section_setting' as TranslationKey },

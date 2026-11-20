@@ -36,12 +36,39 @@ export async function GET(request: NextRequest) {
         packageType: true,
         grossAmount: true,
         customerName: true,
+        customerEmail: true,
         customerPhone: true,
         paymentType: true,
+        transactionId: true,
+        transactionTime: true,
         transactionStatus: true,
+        fraudStatus: true,
+        userId: true,
         createdAt: true,
       },
     })
+
+    // Data pendaftar (akun) — bila transaksi terkait akun terdaftar (userId)
+    const userIds = [...new Set(payments.map((p) => p.userId).filter((v): v is string => !!v))]
+    const users = userIds.length
+      ? await db.pengguna.findMany({
+          where: { id: { in: userIds } },
+          select: { id: true, username: true, namaLengkap: true, email: true, nomorHP: true, role: true, createdAt: true },
+        })
+      : []
+    const userMap = new Map(
+      users.map((u) => [
+        u.id,
+        {
+          username: u.username,
+          namaLengkap: u.namaLengkap,
+          email: u.email,
+          nomorHP: u.nomorHP,
+          role: u.role,
+          createdAt: u.createdAt.toISOString(),
+        },
+      ]),
+    )
 
     const items = payments.map(p => ({
       id: p.id,
@@ -50,8 +77,13 @@ export async function GET(request: NextRequest) {
       packageType: p.packageType,
       grossAmount: p.grossAmount,
       customerName: p.customerName,
+      customerEmail: p.customerEmail,
       customerPhone: p.customerPhone,
       paymentType: p.paymentType,
+      transactionId: p.transactionId,
+      transactionTime: p.transactionTime ? p.transactionTime.toISOString() : null,
+      fraudStatus: p.fraudStatus,
+      registrant: p.userId ? userMap.get(p.userId) ?? null : null,
       status: p.transactionStatus,
       settled: SETTLED.includes(p.transactionStatus),
       createdAt: p.createdAt.toISOString(),

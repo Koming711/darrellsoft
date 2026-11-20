@@ -394,10 +394,13 @@ export async function GET(request: NextRequest) {
     // ===== Ringkasan grup perusahaan (Dashboard Grup di beranda) =====
     // Owner & anggota grup melihat kotak ringkas: nama, kode, paket, kuota,
     // pemakaian akun, status langganan. User tanpa grup → null (kotak tak tampil).
+    // PERMINTAAN OWNER (Task 78): anggota grup melihat DAFTAR ANGGOTA langsung
+    // di beranda (tanpa tombol "Lihat Grup") — kirim daftar anggota aktif.
     let grupRingkas: {
       id: string; kode: string; nama: string; peran: string
       paket: string; kuotaAkun: number; terpakai: number; sisa: number
       langgananStatus: string; endDate: string | null
+      anggota: { namaLengkap: string; username: string | null; peran: string }[]
     } | null = null
     if (user?.id) {
       try {
@@ -418,12 +421,33 @@ export async function GET(request: NextRequest) {
             : null
           if (subOwner0?.plan) { kuota = subOwner0.plan.maxAccounts; paketNama = subOwner0.plan.name }
           if (!kuota) kuota = 1
+          // Daftar anggota aktif (semua peran, termasuk Owner) untuk tampilan
+          // langsung di beranda — ringan: nama + username + peran saja.
+          const anggotaRows = await db.grupAnggota.findMany({
+            where: { grupId: g.id, status: { not: 'keluar' } },
+            orderBy: [{ peran: 'asc' }, { tanggalGabung: 'asc' }],
+            select: { memberId: true, namaLengkap: true, peran: true },
+          })
+          const akunRows = await db.pengguna.findMany({
+            where: { id: { in: anggotaRows.map((a) => a.memberId) } },
+            select: { id: true, namaLengkap: true, username: true },
+          })
+          const akunMap = new Map(akunRows.map((p) => [p.id, p]))
+          const daftarAnggota = anggotaRows.map((a) => {
+            const akun = akunMap.get(a.memberId)
+            return {
+              namaLengkap: akun?.namaLengkap || a.namaLengkap || '-',
+              username: akun?.username ?? null,
+              peran: a.peran,
+            }
+          })
           grupRingkas = {
             id: g.id, kode: g.kode, nama: g.nama, peran: anggota.peran,
             paket: paketNama, kuotaAkun: kuota, terpakai,
             sisa: Math.max(0, kuota - terpakai),
             langgananStatus: subOwner0?.status ?? 'belum_aktif',
             endDate: subOwner0?.endDate?.toISOString() ?? null,
+            anggota: daftarAnggota,
           }
         }
       } catch (e) {

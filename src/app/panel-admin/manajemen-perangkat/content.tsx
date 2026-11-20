@@ -137,6 +137,31 @@ function RoleBadge({ role }: { role: string }) {
   )
 }
 
+/** Badge aksi audit log — dipakai tabel desktop & kartu mobile (Task 78). */
+function AuditAksiBadge({ aksi }: { aksi: string }) {
+  return (
+    <Badge
+      className={`text-[10px] ${
+        aksi === 'device_reset'
+          ? 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400'
+          : aksi === 'device_session_delete' || aksi === 'device_attempt_delete'
+            ? 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-400'
+            : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+      }`}
+    >
+      {aksi === 'device_reset'
+        ? 'Reset Perangkat'
+        : aksi === 'device_takeover'
+          ? 'Pindah Perangkat'
+          : aksi === 'device_session_delete'
+            ? 'Hapus Riwayat Sesi'
+            : aksi === 'device_attempt_delete'
+              ? 'Hapus Catatan Ditolak'
+              : 'Cabut Sesi'}
+    </Badge>
+  )
+}
+
 export function ManajemenPerangkatContent() {
   const [data, setData] = useState<Payload | null>(null)
   const [loading, setLoading] = useState(true)
@@ -256,8 +281,9 @@ export function ManajemenPerangkatContent() {
           menjalankan query DB — pemantauan tidak membakar kuota Supabase. */}
       <ServerStatusCard />
 
-      {/* Header info */}
-      <div className="rounded-xl border border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/40 p-4 flex items-start gap-3">
+      {/* Header info — PERMINTAAN OWNER (Task 78): di mobile elemen ditumpuk
+          vertikal (teks + tombol Segarkan) agar tidak sempit/bergeser. */}
+      <div className="rounded-xl border border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/40 p-4 flex flex-col sm:flex-row sm:items-start gap-3">
         <ShieldCheck className="h-5 w-5 text-emerald-600 mt-0.5 shrink-0" />
         <div className="min-w-0">
           <p className="text-sm font-semibold text-emerald-800 dark:text-emerald-300">Login 1 Perangkat — Manajemen Perangkat</p>
@@ -265,7 +291,7 @@ export function ManajemenPerangkatContent() {
             Satu akun hanya aktif pada satu perangkat. Cabut sesi bila perangkat hilang/rusak atau untuk membuka akses login kembali — setiap tindakan tercatat di audit log dan menotifikasi pemilik akun.
           </p>
         </div>
-        <Button variant="outline" size="sm" className="ml-auto shrink-0 gap-1.5" onClick={() => void load({ silent: true })}>
+        <Button variant="outline" size="sm" className="w-full sm:w-auto sm:ml-auto shrink-0 gap-1.5" onClick={() => void load({ silent: true })}>
           <RefreshCcw className="h-3.5 w-3.5" /> Segarkan
         </Button>
       </div>
@@ -301,8 +327,9 @@ export function ManajemenPerangkatContent() {
         </div>
       </div>
 
-      {/* Tab tampilan */}
-      <div className="flex flex-wrap gap-2">
+      {/* Tab tampilan — PERMINTAAN OWNER (Task 78): mobile pakai grid 2 kolom
+          agar 4 tab rapi tanpa wrap acak; desktop tetap baris horizontal. */}
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
         {([
           { key: 'aktif', label: 'Perangkat Aktif', icon: ShieldCheck },
           { key: 'riwayat', label: 'Riwayat Sesi', icon: History },
@@ -333,7 +360,9 @@ export function ManajemenPerangkatContent() {
           <Skeleton className="h-14 w-full" />
         </div>
       ) : view === 'aktif' ? (
-        <div className="rounded-xl border bg-card overflow-hidden">
+        <>
+        {/* Desktop: tabel (PERMINTAAN OWNER Task 78: mobile pakai kartu) */}
+        <div className="hidden rounded-xl border bg-card overflow-hidden md:block">
           <div className="max-h-96 overflow-y-auto">
             <Table>
               <TableHeader>
@@ -411,8 +440,72 @@ export function ManajemenPerangkatContent() {
             </Table>
           </div>
         </div>
+        {/* PERMINTAAN OWNER (Task 78): tampilan MOBILE — kartu ringkas
+            menggantikan tabel (tanpa scroll horizontal). */}
+        <div className="md:hidden rounded-xl border bg-card overflow-hidden">
+          <div className="max-h-96 divide-y overflow-y-auto">
+            {(data?.active ?? []).length === 0 ? (
+              <p className="py-8 text-center text-sm text-muted-foreground">
+                Belum ada perangkat aktif. Perangkat terdaftar otomatis saat akun login.
+              </p>
+            ) : (
+              (data?.active ?? []).map((s) => (
+                <div key={s.id} className="space-y-2.5 p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium">{s.akunNama || s.username}</p>
+                      <div className="mt-0.5 flex items-center gap-1.5">
+                        <span className="truncate text-xs text-muted-foreground">{s.username}</span>
+                        <RoleBadge role={s.userRole} />
+                      </div>
+                    </div>
+                    <Badge variant="outline" className="shrink-0 text-[10px]">
+                      {s.deviceType === 'mobile' ? 'HP' : s.deviceType === 'tablet' ? 'Tablet' : 'Komputer'}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center gap-2 text-sm">
+                    <DeviceIcon type={s.deviceType} className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    <span className="truncate">{s.deviceName}</span>
+                  </div>
+                  <p className="truncate text-xs text-muted-foreground">{s.browser} · {s.os}</p>
+                  <div className="grid grid-cols-2 gap-2 rounded-lg border bg-muted/30 p-2 text-[11px]">
+                    <div>
+                      <p className="text-muted-foreground">Login</p>
+                      <p className="font-medium">{fmtDateTime(s.loginAt)}</p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Aktivitas Terakhir</p>
+                      <p className="font-medium">{fmtRelative(s.lastActivityAt)}</p>
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-9 flex-1 gap-1.5 text-xs"
+                      onClick={() => setConfirmTarget({ session: s, action: 'revoke' })}
+                    >
+                      <ShieldOff className="h-3.5 w-3.5" /> Cabut Sesi
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-9 flex-1 gap-1.5 text-xs text-amber-700 border-amber-200 hover:bg-amber-50 dark:text-amber-400 dark:border-amber-900 dark:hover:bg-amber-950"
+                      onClick={() => setConfirmTarget({ session: s, action: 'reset' })}
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" /> Reset
+                    </Button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+        </>
       ) : view === 'riwayat' ? (
-        <div className="rounded-xl border bg-card overflow-hidden">
+        <>
+        {/* Desktop: tabel (PERMINTAAN OWNER Task 78: mobile pakai kartu) */}
+        <div className="hidden rounded-xl border bg-card overflow-hidden md:block">
           <div className="max-h-96 overflow-y-auto">
             <Table>
               <TableHeader>
@@ -481,8 +574,66 @@ export function ManajemenPerangkatContent() {
             </Table>
           </div>
         </div>
+        {/* PERMINTAAN OWNER (Task 78): tampilan MOBILE — kartu ringkas
+            menggantikan tabel (tanpa scroll horizontal). */}
+        <div className="md:hidden rounded-xl border bg-card overflow-hidden">
+          <div className="max-h-96 divide-y overflow-y-auto">
+            {(data?.history ?? []).length === 0 ? (
+              <p className="py-8 text-center text-sm text-muted-foreground">
+                Belum ada riwayat sesi yang berakhir.
+              </p>
+            ) : (
+              (data?.history ?? []).map((s) => (
+                <div key={s.id} className="space-y-2.5 p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium">{s.akunNama || s.username}</p>
+                      <div className="mt-0.5 flex items-center gap-1.5">
+                        <span className="truncate text-xs text-muted-foreground">{s.username}</span>
+                        <RoleBadge role={s.userRole} />
+                      </div>
+                    </div>
+                    {s.status === 'revoked' ? (
+                      <Badge className="shrink-0 bg-slate-200 text-slate-700 text-[10px] dark:bg-slate-800 dark:text-slate-300">
+                        {s.revokedBy ? 'Dicabut Admin' : 'Logout'}
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline" className="shrink-0 text-[10px] capitalize">{s.status}</Badge>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 text-sm">
+                    <DeviceIcon type={s.deviceType} className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    <span className="truncate">{s.deviceName}</span>
+                  </div>
+                  <p className="truncate text-xs text-muted-foreground">{s.browser} · {s.os}</p>
+                  <div className="grid grid-cols-2 gap-2 rounded-lg border bg-muted/30 p-2 text-[11px]">
+                    <div>
+                      <p className="text-muted-foreground">Login</p>
+                      <p className="font-medium">{fmtDateTime(s.loginAt)}</p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Berakhir</p>
+                      <p className="font-medium">{fmtDateTime(s.logoutAt)}</p>
+                    </div>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-9 w-full gap-1.5 text-xs text-red-600 border-red-200 hover:bg-red-50 dark:text-red-400 dark:border-red-900 dark:hover:bg-red-950"
+                    onClick={() => setDeleteTarget({ kind: 'session', id: s.id, label: `${s.akunNama || s.username} — ${s.deviceName} (${fmtDateTime(s.logoutAt)})` })}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" /> Delete
+                  </Button>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+        </>
       ) : view === 'audit' ? (
-        <div className="rounded-xl border bg-card overflow-hidden">
+        <>
+        {/* Desktop: tabel (PERMINTAAN OWNER Task 78: mobile pakai kartu) */}
+        <div className="hidden rounded-xl border bg-card overflow-hidden md:block">
           <div className="max-h-96 overflow-y-auto">
             <Table>
               <TableHeader>
@@ -515,25 +666,7 @@ export function ManajemenPerangkatContent() {
                         <p className="text-[10px] text-muted-foreground">{fmtRelative(l.createdAt)}</p>
                       </TableCell>
                       <TableCell>
-                        <Badge
-                          className={`text-[10px] ${
-                            l.aksi === 'device_reset'
-                              ? 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400'
-                              : l.aksi === 'device_session_delete' || l.aksi === 'device_attempt_delete'
-                                ? 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-400'
-                                : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                          }`}
-                        >
-                          {l.aksi === 'device_reset'
-                            ? 'Reset Perangkat'
-                            : l.aksi === 'device_takeover'
-                              ? 'Pindah Perangkat'
-                              : l.aksi === 'device_session_delete'
-                                ? 'Hapus Riwayat Sesi'
-                                : l.aksi === 'device_attempt_delete'
-                                  ? 'Hapus Catatan Ditolak'
-                                  : 'Cabut Sesi'}
-                        </Badge>
+                        <AuditAksiBadge aksi={l.aksi} />
                       </TableCell>
                       <TableCell>
                         <p className="text-sm font-medium">{l.akunNama || l.targetUsername || '-'}</p>
@@ -548,8 +681,51 @@ export function ManajemenPerangkatContent() {
             </Table>
           </div>
         </div>
+        {/* PERMINTAAN OWNER (Task 78): tampilan MOBILE — kartu ringkas
+            menggantikan tabel (tanpa scroll horizontal). */}
+        <div className="md:hidden rounded-xl border bg-card overflow-hidden">
+          <div className="max-h-96 divide-y overflow-y-auto">
+            {auditLoading ? (
+              <p className="py-8 text-center text-sm text-muted-foreground">Memuat log…</p>
+            ) : audit.length === 0 ? (
+              <p className="py-8 text-center text-sm text-muted-foreground">
+                Belum ada tindakan admin tercatat. Setiap Cabut Sesi / Reset Perangkat otomatis tercatat di sini.
+              </p>
+            ) : (
+              audit.map((l) => (
+                <div key={l.id} className="space-y-2 p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 text-xs">
+                      <p className="font-medium">{fmtDateTime(l.createdAt)}</p>
+                      <p className="text-[10px] text-muted-foreground">{fmtRelative(l.createdAt)}</p>
+                    </div>
+                    <AuditAksiBadge aksi={l.aksi} />
+                  </div>
+                  <div>
+                    <p className="text-[11px] text-muted-foreground">Akun Target</p>
+                    <p className="truncate text-sm font-medium">{l.akunNama || l.targetUsername || '-'}</p>
+                    <p className="truncate text-xs text-muted-foreground">{l.targetUsername}</p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-[11px]">
+                    <div className="min-w-0">
+                      <p className="text-muted-foreground">Perangkat</p>
+                      <p className="truncate font-medium">{l.deviceName || '-'}</p>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-muted-foreground">Admin</p>
+                      <p className="truncate font-medium">{l.aktorNama || '-'}</p>
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+        </>
       ) : (
-        <div className="rounded-xl border bg-card overflow-hidden">
+        <>
+        {/* Desktop: tabel (PERMINTAAN OWNER Task 78: mobile pakai kartu) */}
+        <div className="hidden rounded-xl border bg-card overflow-hidden md:block">
           <div className="max-h-96 overflow-y-auto">
             <Table>
               <TableHeader>
@@ -610,6 +786,49 @@ export function ManajemenPerangkatContent() {
             </Table>
           </div>
         </div>
+        {/* PERMINTAAN OWNER (Task 78): tampilan MOBILE — kartu ringkas
+            menggantikan tabel (tanpa scroll horizontal). */}
+        <div className="md:hidden rounded-xl border bg-card overflow-hidden">
+          <div className="max-h-96 divide-y overflow-y-auto">
+            {(data?.attempts ?? []).length === 0 ? (
+              <p className="py-8 text-center text-sm text-muted-foreground">
+                Belum ada percobaan login yang ditolak.
+              </p>
+            ) : (
+              (data?.attempts ?? []).map((a) => (
+                <div key={a.id} className="space-y-2.5 p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="truncate text-sm font-medium">{a.username || '-'}</p>
+                    <Badge className="shrink-0 bg-red-100 text-red-700 text-[10px] dark:bg-red-950 dark:text-red-400">
+                      {a.reason === 'device_conflict'
+                        ? 'Perangkat Lain Aktif'
+                        : a.reason === 'session_revoked'
+                          ? 'Sesi Dicabut Admin'
+                          : a.reason}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center gap-2 text-sm">
+                    <DeviceIcon type={a.deviceType} className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    <span className="truncate">{a.deviceName}</span>
+                  </div>
+                  <p className="truncate text-xs text-muted-foreground">{a.browser} · {a.os}</p>
+                  <p className="text-xs text-muted-foreground">
+                    Waktu: <span className="font-medium text-foreground">{fmtDateTime(a.createdAt)}</span>
+                  </p>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-9 w-full gap-1.5 text-xs text-red-600 border-red-200 hover:bg-red-50 dark:text-red-400 dark:border-red-900 dark:hover:bg-red-950"
+                    onClick={() => setDeleteTarget({ kind: 'attempt', id: a.id, label: `${a.username || '-'} — ${a.deviceName} (${fmtDateTime(a.createdAt)})` })}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" /> Delete
+                  </Button>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+        </>
       )}
 
       {/* Konfirmasi Cabut Sesi / Reset Perangkat */}
