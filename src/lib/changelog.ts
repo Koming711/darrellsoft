@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-11-19-v245'
+export const CURRENT_VERSION = '2026-11-19-v246'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,20 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-11-19-v246',
+    date: { id: '19 November 2026', en: '19 November 2026' },
+    title: {
+      id: 'Backup Data Langganan di Panel Admin',
+      en: 'Subscription Data Backup in Admin Panel',
+    },
+    items: [
+      {
+        id: 'Tombol "Backup" baru di Panel Admin › Pengguna › Langganan: mengunduh seluruh data langganan dalam file Excel (.xlsx) berisi semua akun (termasuk anggota grup) dengan status langganan, paket, tanggal, grup perusahaan, tanda pembayaran tertunda, dan riwayat lengkap semua tagihan — read-only, tidak mengubah data apa pun',
+        en: 'New "Backup" button in Admin Panel › Users › Subscriptions: downloads all subscription data as an Excel (.xlsx) file containing every account (including group members) with subscription status, plan, dates, company group, pending payment flag, and the full invoice history — read-only, changes no data',
+      },
+    ],
+  },
   {
     version: '2026-11-19-v245',
     date: { id: '19 November 2026', en: '19 November 2026' },

@@ -18723,3 +18723,29 @@ Work Log:
 
 Stage Summary:
 - Tombol "Login Masuk" navbar landing mobile kini KEASLI kecil: tinggi 28px, teks 11px piksel-tetap (kebal pengaturan font besar), chevron 10px (bug override shadcn size-4 ditemukan & dipatahkan dengan class size-*). Terverifikasi browser di 390px & 320px tanpa overflow, eslint bersih, versi v245 siap. Menunggu perintah deploy.
+
+---
+Task ID: 71
+Agent: Main
+Task: Tombol "Backup" di halaman Panel Admin › Pengguna › Langganan — perintah owner "dihalaman panel admin langganan, tambahkan backup"
+
+Work Log:
+- Perintah owner: tambahkan backup di halaman panel admin langganan. Target = sub-tab 'langganan' seksi Pengguna (KelolaPelangganContent, /panel-admin?tab=pelanggan&sub=langganan) — halaman Kelola Pengguna dgn filter status langganan.
+- FITUR BARU — ENDPOINT GET /api/panel-admin/subscriptions/backup (file baru, requireAdmin, READ-ONLY — hanya findMany, nol mutasi): menghasilkan .xlsx (ExcelJS, pola konsisten dgn backup master lain) berisi 3 sheet:
+  * "Langganan" — SEMUA akun (Pengguna + CalonPembeli, TERMASUK anggota grup yang di UI disembunyikan di dalam baris owner) : Username, Nama, Email, No. HP, Role, Perusahaan, Grup (nama+peran), Paket, Status langganan (label Indonesia: Aktif/Expired/Akan Berakhir/Ditangguhkan/Belum Aktif/Dibatalkan via derivedSubscriptionStatus), Mulai, Berakhir, Expired Akun, Terdaftar, tanda Pembayaran Tertunda (YA/-).
+  * "Tagihan" — RIWAYAT PENUH semua SubscriptionInvoice (semua status, label Indonesia via derivedInvoiceStatus): No. Invoice, Pelanggan, Email, Paket, Jumlah (numFmt #,##0), Status, Jatuh Tempo, Dibuat.
+  * "Info" — metadata: jenis backup, waktu, admin pembuat (dari cookie sesi), jumlah baris per sheet, catatan read-only.
+  * Styling: header bold + fill hijau muda + freeze baris 1 + auto filter; filename backup-langganan-YYYYMMDDHHMM.xlsx (Content-Disposition).
+- FITUR BARU — UI (content.tsx): tombol "Backup" (outline sm, ikon DatabaseBackup) DI SEBELAH tombol "Muat Ulang" di header Kelola Pengguna; klik → authFetch → blob → unduh (nama file dari Content-Disposition) → toast sukses/error; spinner saat proses; aria-label + title penjelasan. Pola identik dgn BackupRestoreButtons /barang & /harga-customer.
+- VERSION BUMP: changelog.ts CURRENT_VERSION → '2026-11-19-v246' + entri changelog v246 (id/en); public/sw.js CACHE_NAME v245 → v246.
+- eslint content.tsx + backup route + changelog.ts = 0 error.
+- E2E REAL BROWSER + API (sesi admin lokal via cookie userId/userRole + localStorage auth — READ-ONLY, nol perubahan data):
+  * API curl (superadmin): HTTP 200, 10.096 bytes, content-type xlsx, file = "Microsoft Excel 2007+", 3 sheet [Langganan, Tagihan, Info] terverifikasi via zipfile; sheet Langganan 7 baris akun (data asli: dede, william (staf) grup, admin dsb), Tagihan 9 tagihan, Info 6 keterangan.
+  * AUTH GUARD: tanpa login = 401; role 'user' (id valid) = 403; admin/superadmin = 200.
+  * BROWSER: buka /panel-admin?tab=pelanggan&sub=langganan → tombol "Backup" tampil di samping "Muat Ulang" → klik → request GET backup 200 + toast "Backup data langganan berhasil diunduh" muncul → screenshot desktop & mobile 390px (tombol rapi, tanpa overflow, dark mode OK).
+  * BONUS terverifikasi: popup "What's New" v246 tampil saat sesi uji = bump changelog berfungsi.
+  * CLEANUP: localStorage auth + cookies dibersihkan, browser ditutup. Dev log bersih tanpa error.
+- BELUM DIDEPLY — menunggu perintah deploy owner (v246 akan naik bersama rilis berikutnya).
+
+Stage Summary:
+- Panel Admin › Pengguna › Langganan kini punya tombol "Backup": sekali klik mengunduh file Excel berisi SELURUH data langganan — 7 akun (termasuk anggota grup tersembunyi) dgn status/paket/tanggal/grup/tanda pembayaran tertunda di sheet Langganan, riwayat lengkap 9 tagihan di sheet Tagihan, plus metadata di sheet Info. Read-only (nol mutasi data), ter-guard admin (401/403), diverifikasi browser klik-to-download sukses dgn toast. Versi v246 siap, menunggu perintah deploy.

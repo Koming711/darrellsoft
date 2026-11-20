@@ -57,6 +57,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  DatabaseBackup,
   Loader2,
   Mail,
   Phone,
@@ -279,6 +280,8 @@ export function KelolaPelangganContent() {
   const [previewUser, setPreviewUser] = useState<Row | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Row | null>(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
+  // Backup data langganan (.xlsx) — unduh langsung, read-only.
+  const [backupBusy, setBackupBusy] = useState(false)
 
   // Dialog tangguhkan
   const [suspendTarget, setSuspendTarget] = useState<Row | null>(null)
@@ -316,6 +319,44 @@ export function KelolaPelangganContent() {
 
   // Data masuk real-time: pengguna & status langganan baru tampil otomatis
   const { lastUpdated } = useLiveData({ load, intervalMs: 12000 })
+
+  /** Unduh backup data langganan (.xlsx) — endpoint read-only, tanpa ubah data. */
+  const handleBackup = async () => {
+    setBackupBusy(true)
+    try {
+      const res = await authFetch('/api/panel-admin/subscriptions/backup')
+      if (!res.ok) {
+        let errMsg = 'Gagal membuat backup data langganan'
+        try {
+          const errData = await res.json()
+          errMsg = errData?.error || errMsg
+        } catch {}
+        toast.error(errMsg)
+        return
+      }
+      const blob = await res.blob()
+      if (blob.size === 0) {
+        toast.error('Backup kosong — tidak ada data')
+        return
+      }
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      const disposition = res.headers.get('Content-Disposition')
+      const match = disposition?.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i)
+      a.download = match ? decodeURIComponent(match[1]) : `backup-langganan-${Date.now()}.xlsx`
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      URL.revokeObjectURL(url)
+      toast.success('Backup data langganan berhasil diunduh')
+    } catch (e) {
+      console.error('Backup langganan error:', e)
+      toast.error('Gagal membuat backup data langganan')
+    } finally {
+      setBackupBusy(false)
+    }
+  }
 
   // Filter tab status di klien — ganti tab instan tanpa refetch;
   // polling live 12s tetap menyegarkan hitungan & isi tab otomatis
@@ -501,9 +542,27 @@ export function KelolaPelangganContent() {
             lengkap, langganan, dan aksi.
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={() => load()} className="gap-1.5">
-          <RefreshCcw className="h-3.5 w-3.5" /> Muat Ulang
-        </Button>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleBackup}
+            disabled={backupBusy}
+            className="gap-1.5"
+            aria-label="Unduh backup data langganan"
+            title="Unduh backup data langganan (.xlsx) — semua akun + tagihan"
+          >
+            {backupBusy ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <DatabaseBackup className="h-3.5 w-3.5" />
+            )}
+            Backup
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => load()} className="gap-1.5">
+            <RefreshCcw className="h-3.5 w-3.5" /> Muat Ulang
+          </Button>
+        </div>
         <LiveIndicator lastUpdated={lastUpdated} className="self-center" />
       </div>
 
