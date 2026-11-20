@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-11-19-v246'
+export const CURRENT_VERSION = '2026-11-19-v247'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,24 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-11-19-v247',
+    date: { id: '19 November 2026', en: '19 November 2026' },
+    title: {
+      id: 'Restore Data Langganan di Panel Admin + File Backup Diperkuat',
+      en: 'Subscription Data Restore in Admin Panel + Hardened Backup File',
+    },
+    items: [
+      {
+        id: 'Tombol "Restore" di samping "Backup" di Panel Admin › Pengguna › Langganan: unggah file backup (.xlsx) untuk memulihkan status, tanggal langganan, dan tagihan yang hilang — dengan dialog konfirmasi, validasi penuh SEBELUM data disentuh (file tidak valid dibatalkan tanpa mengubah apa pun), dan tidak ada data yang dihapus',
+        en: 'New "Restore" button next to "Backup" in Admin Panel › Users › Subscriptions: upload a backup (.xlsx) file to restore subscription statuses, dates, and missing invoices — with a confirmation dialog, full validation BEFORE touching data (invalid files are rejected without changing anything), and no data is ever deleted',
+      },
+      {
+        id: 'File backup kini menyertakan sheet data mentah (ID asli, status, tanggal ISO) sehingga restore memulihkan data secara presisi — tagihan yang sudah ada beserta bukti pembayarannya tidak pernah ditimpa',
+        en: 'Backup files now include raw data sheets (original IDs, statuses, ISO dates) so restore recovers data precisely — existing invoices with their payment proofs are never overwritten',
+      },
+    ],
+  },
   {
     version: '2026-11-19-v246',
     date: { id: '19 November 2026', en: '19 November 2026' },

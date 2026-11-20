@@ -18749,3 +18749,28 @@ Work Log:
 
 Stage Summary:
 - Panel Admin › Pengguna › Langganan kini punya tombol "Backup": sekali klik mengunduh file Excel berisi SELURUH data langganan — 7 akun (termasuk anggota grup tersembunyi) dgn status/paket/tanggal/grup/tanda pembayaran tertunda di sheet Langganan, riwayat lengkap 9 tagihan di sheet Tagihan, plus metadata di sheet Info. Read-only (nol mutasi data), ter-guard admin (401/403), diverifikasi browser klik-to-download sukses dgn toast. Versi v246 siap, menunggu perintah deploy.
+
+---
+Task ID: 72
+Agent: Main
+Task: Tombol "Restore" di halaman Panel Admin › Pengguna › Langganan (pelengkap backup Task 71) — perintah owner "dihalaman panel admin langganan, tambahkan backup dan restore"
+
+Work Log:
+- Backup (Task 71, v246) sudah ada; task ini menambah RESTORE yang aman + memperkuat file backup. Karena v246 belum dideploy, FORMAT file backup boleh diubah.
+- BACKUP DIPERKUAT (route.ts): file .xlsx kini 5 sheet — 3 lama (Langganan/Tagihan/Info) + 2 sheet machine-readable "Mentah Langganan" & "Mentah Tagihan" (userId/planId ASLI, status RAW, tanggal ISO, suspendReason, isPlanChange) sebagai sumber restore presisi; sheet Info diberi catatan "sheet Mentah dipakai Restore — jangan diubah/dihapus".
+- ENDPOINT BARU POST /api/panel-admin/subscriptions/restore (requireAdmin): multipart file .xlsx (maks 15 MB) → ExcelJS parse → WAJIB sheet Mentah dgn header lengkap (400 "Sheet Mentah tidak ditemukan" bila tidak) → VALIDASI SEMUA baris DULU (userId dikenal? planId ada? status raw valid? tanggal ISO valid? amount numeric?) → baru eksekusi. SEMANTIK AMAN (merge, NOL penghapusan): (1) Langganan = upsert per akun — buat CustomerSubscription bila belum ada, perbarui plan/status/tanggal/alasan penangguhan bila ada + tanggal expired akun (Pengguna.validUntil / CalonPembeli.expiredDate) hanya bila file membawa nilai; (2) Tagihan = HANYA nomor invoice yang BELUM ada di DB yang dibuat ulang (createdAt/dueDate dipulihkan presisi) — tagihan existing + bukti pembayaran TIDAK disentuh; (3) baris bermasalah (akun tak dikenal/paket terhapus/dll) DILEWATI & dilaporkan per baris dgn alasan — akun tidak pernah dibuat otomatis.
+- UI (content.tsx): tombol "Restore" (outline sm, ikon ArchiveRestore) di samping "Backup"; klik → file picker (.xlsx saja) → AlertDialog konfirmasi "Restore Data Langganan?" (jelaskan semantik merge + nama file) → POST multipart → toast ringkasan (dibuat/diperbarui/dibuat ulang/sudah ada/dilewati, durasi 8 dtk) → daftar segar (silent). Spinner saat proses; tombol Backup/Restore saling disable.
+- BUG: ikon "DatabaseRestore" TIDAK ADA di lucide-react terpasang (build error saat restore route dipanggil pertama — 500 HTML) → diganti "ArchiveRestore" (ada, semantik cocok). Terverifikasi build pulih.
+- VERSION BUMP: changelog.ts CURRENT_VERSION → '2026-11-19-v247' + entri v247 (id/en, 2 butir); public/sw.js CACHE_NAME v246 → v247.
+- eslint content.tsx + backup route + restore route + changelog.ts = 0 error.
+- E2E API (DB lokal dev; data uji dipulihkan penuh — nol data hilang):
+  * Backup baru: HTTP 200, 5 sheet [Langganan, Tagihan, Info, Mentah Langganan, Mentah Tagihan]; Mentah konsisten dgn sheet manusiawi (3 akun, 5 tagihan).
+  * GOLDEN PATH: hapus 1 tagihan milik akun hidup (SUB-2610-ECT4, Basic, Rp 119.604, disetujui, isPlanChange=true) → restore file backup → respons "0 langganan dibuat, 3 diperbarui, 1 tagihan dibuat ulang, 3 sudah ada" → VERIFIKASI DB: tagihan dibuat ulang IDENTIK field-per-field (userId, planId, planName, amount, status, dueDate & createdAt persis ke milidetik, isPlanChange).
+  * Kasus orphan: tagihan SUB-2611-JHBX (pemiliknya sudah dihapus dulu di DB) di-skip dgn alasan "akun tidak ditemukan di database" — TIDAK dibuat buta (benar).
+  * GUARD: file palsu (bukan zip) → 400 "File tidak dapat dibaca…"; xlsx valid tanpa sheet Mentah → 400 "Sheet Mentah Langganan tidak ditemukan"; tanpa login → 401; role user → 403.
+  * Idempoten: restore ulang file yang sama → semua "sudah ada"/"diperbarui", nol duplikat.
+- E2E BROWSER (sesi admin lokal cookie+localStorage): halaman Langganan → tombol [Backup | Restore | Muat Ulang] → klik Restore → pilih file backup → dialog konfirmasi tampil → "Restore Sekarang" → POST 200 + toast "Restore selesai: 0 langganan dibuat, 3 diperbarui, 0 tagihan dibuat ulang, 4 sudah ada, 1 baris dilewati" → daftar segar otomatis. Mobile 390px: 3 tombol rapi tanpa overflow (screenshot /tmp/v247-backup-restore.png & /tmp/v247-mobile.png). Popup What's New v247 muncul = bump berfungsi. CLEANUP: localStorage + cookies dibersihkan, browser ditutup.
+- BELUM DIDEPLY — menunggu perintah deploy owner (v247 naik bersama v242-v246).
+
+Stage Summary:
+- Halaman Langganan Panel Admin kini lengkap: BACKUP (unduh .xlsx 5 sheet) + RESTORE (unggah balik dgn konfirmasi, validasi penuh sebelum eksekusi, merge tanpa hapus). Terbukti nyata: tagihan dihapus di DB uji dibuat ulang PERSIS identik oleh restore; file rusak/salah format ditolak 400 tanpa mengubah apa pun; tagihan existing + bukti pembayaran tidak pernah ditimpa; akun admin-only guard 401/403. Versi v247 siap, menunggu perintah deploy.

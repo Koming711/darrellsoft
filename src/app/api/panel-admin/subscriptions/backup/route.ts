@@ -1,12 +1,16 @@
 // GET /api/panel-admin/subscriptions/backup — unduh BACKUP data langganan (.xlsx)
 // untuk halaman Panel Admin › Pengguna › Langganan (Kelola Pengguna).
 //
-// Isi file (3 sheet, ExcelJS — pola sama dgn backup master lain):
-//   1. "Langganan" — SEMUA akun (Pengguna + CalonPembeli, TERMASUK anggota grup
-//      yang di UI disembunyikan di dalam baris owner) dgn status langganan,
-//      paket, tanggal, grup perusahaan, dan tanda pembayaran tertunda.
-//   2. "Tagihan"   — SEMUA tagihan langganan (riwayat penuh, semua status).
-//   3. "Info"      — metadata backup (waktu, jumlah baris, admin pembuat).
+// Isi file (5 sheet, ExcelJS — pola sama dgn backup master lain):
+//   1. "Langganan"       — SEMUA akun (Pengguna + CalonPembeli, TERMASUK anggota grup
+//                          yang di UI disembunyikan di dalam baris owner) dgn status
+//                          langganan, paket, tanggal, grup perusahaan, dan tanda
+//                          pembayaran tertunda (manusiawi).
+//   2. "Tagihan"         — SEMUA tagihan langganan (riwayat penuh, semua status) (manusiawi).
+//   3. "Info"            — metadata backup (waktu, jumlah baris, admin pembuat).
+//   4. "Mentah Langganan"— DATA MENTAH machine-readable (ID asli, status raw, tanggal
+//                          ISO) — dipakai endpoint RESTORE utk pemulihan presisi.
+//   5. "Mentah Tagihan"  — data mentah tagihan: ID/status/tanggal ISO.
 //
 // BACA-ONLY: tidak ada data yang diubah/dihapus. Auth: requireAdmin.
 import { NextRequest, NextResponse } from 'next/server'
@@ -247,8 +251,85 @@ export async function GET(request: NextRequest) {
       { k: 'Jumlah akun (sheet Langganan)', v: barisLangganan.length },
       { k: 'Jumlah tagihan (sheet Tagihan)', v: barisTagihan.length },
       { k: 'Catatan', v: 'Baca-only — file ini tidak mengubah data aplikasi' },
+      { k: 'Restore', v: 'Sheet "Mentah Langganan" + "Mentah Tagihan" dipakai tombol Restore — JANGAN diubah/dihapus' },
     ])
     styleSheet(wsI)
+
+    // ===== Sheet 4: Mentah Langganan (machine-readable — sumber RESTORE) =====
+    // Satu baris per akun: ID asli, status raw, tanggal ISO. Tipe: pengguna|calon.
+    const wsML = wb.addWorksheet('Mentah Langganan')
+    wsML.columns = [
+      { header: 'tipe', key: 'tipe', width: 10 },
+      { header: 'userId', key: 'userId', width: 26 },
+      { header: 'username', key: 'username', width: 16 },
+      { header: 'email', key: 'email', width: 26 },
+      { header: 'expiredAtISO', key: 'expiredAtISO', width: 26 },
+      { header: 'planId', key: 'planId', width: 26 },
+      { header: 'statusRaw', key: 'statusRaw', width: 15 },
+      { header: 'startDateISO', key: 'startDateISO', width: 26 },
+      { header: 'endDateISO', key: 'endDateISO', width: 26 },
+      { header: 'suspendReason', key: 'suspendReason', width: 30 },
+    ]
+    for (const u of penggunas) {
+      const s = subMap.get(u.id)
+      wsML.addRow({
+        tipe: 'pengguna',
+        userId: u.id,
+        username: u.username ?? '',
+        email: u.email ?? '',
+        expiredAtISO: u.validUntil ? new Date(u.validUntil).toISOString() : '',
+        planId: s?.planId ?? '',
+        statusRaw: s?.status ?? '',
+        startDateISO: s?.startDate ? new Date(s.startDate).toISOString() : '',
+        endDateISO: s?.endDate ? new Date(s.endDate).toISOString() : '',
+        suspendReason: s?.suspendReason ?? '',
+      })
+    }
+    for (const c of calons) {
+      if (penggunaIds.has(c.id)) continue
+      const s = subMap.get(c.id)
+      wsML.addRow({
+        tipe: 'calon',
+        userId: c.id,
+        username: c.username ?? '',
+        email: c.email ?? '',
+        expiredAtISO: c.expiredDate ? new Date(c.expiredDate).toISOString() : '',
+        planId: s?.planId ?? '',
+        statusRaw: s?.status ?? '',
+        startDateISO: s?.startDate ? new Date(s.startDate).toISOString() : '',
+        endDateISO: s?.endDate ? new Date(s.endDate).toISOString() : '',
+        suspendReason: s?.suspendReason ?? '',
+      })
+    }
+    styleSheet(wsML)
+
+    // ===== Sheet 5: Mentah Tagihan (machine-readable — sumber RESTORE) =====
+    const wsMT = wb.addWorksheet('Mentah Tagihan')
+    wsMT.columns = [
+      { header: 'invoiceNumber', key: 'invoiceNumber', width: 20 },
+      { header: 'userId', key: 'userId', width: 26 },
+      { header: 'planId', key: 'planId', width: 26 },
+      { header: 'planName', key: 'planName', width: 18 },
+      { header: 'amount', key: 'amount', width: 12 },
+      { header: 'statusRaw', key: 'statusRaw', width: 20 },
+      { header: 'dueDateISO', key: 'dueDateISO', width: 26 },
+      { header: 'createdAtISO', key: 'createdAtISO', width: 26 },
+      { header: 'isPlanChange', key: 'isPlanChange', width: 12 },
+    ]
+    for (const i of invoices) {
+      wsMT.addRow({
+        invoiceNumber: i.invoiceNumber,
+        userId: i.userId,
+        planId: i.planId,
+        planName: i.planName,
+        amount: i.amount,
+        statusRaw: i.status,
+        dueDateISO: new Date(i.dueDate).toISOString(),
+        createdAtISO: new Date(i.createdAt).toISOString(),
+        isPlanChange: i.isPlanChange ? 'YA' : '',
+      })
+    }
+    styleSheet(wsMT)
 
     const buffer = await wb.xlsx.writeBuffer()
     const stamp = now.toISOString().slice(0, 16).replace(/[-:T]/g, '')

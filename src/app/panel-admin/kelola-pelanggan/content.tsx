@@ -11,7 +11,7 @@
 // Aksi langganan (Aktifkan / Tangguhkan / Aktifkan Kembali) tetap ada —
 // dipindah ke dalam popup detail agar daftar tetap bersih seperti referensi.
 
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
@@ -58,6 +58,7 @@ import {
   ChevronDown,
   ChevronRight,
   DatabaseBackup,
+  ArchiveRestore,
   Loader2,
   Mail,
   Phone,
@@ -282,6 +283,11 @@ export function KelolaPelangganContent() {
   const [deleteBusy, setDeleteBusy] = useState(false)
   // Backup data langganan (.xlsx) — unduh langsung, read-only.
   const [backupBusy, setBackupBusy] = useState(false)
+  // Restore data langganan dari file backup (.xlsx) — merge aman, konfirmasi dulu.
+  const [restoreBusy, setRestoreBusy] = useState(false)
+  const [restoreFile, setRestoreFile] = useState<File | null>(null)
+  const [restoreConfirmOpen, setRestoreConfirmOpen] = useState(false)
+  const restoreFileRef = useRef<HTMLInputElement>(null)
 
   // Dialog tangguhkan
   const [suspendTarget, setSuspendTarget] = useState<Row | null>(null)
@@ -355,6 +361,54 @@ export function KelolaPelangganContent() {
       toast.error('Gagal membuat backup data langganan')
     } finally {
       setBackupBusy(false)
+    }
+  }
+
+  /** Restore: pilih file backup → dialog konfirmasi → POST multipart. */
+  const handlePickRestoreFile = () => restoreFileRef.current?.click()
+
+  const handleRestoreFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0] ?? null
+    e.target.value = '' // izinkan memilih file yang sama lagi nanti
+    if (!f) return
+    if (!f.name.toLowerCase().endsWith('.xlsx')) {
+      toast.error('Pilih file backup .xlsx hasil tombol Backup')
+      return
+    }
+    setRestoreFile(f)
+    setRestoreConfirmOpen(true)
+  }
+
+  const doRestore = async () => {
+    if (!restoreFile) return
+    setRestoreBusy(true)
+    try {
+      const fd = new FormData()
+      fd.append('file', restoreFile)
+      const res = await authFetch('/api/panel-admin/subscriptions/restore', {
+        method: 'POST',
+        body: fd,
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.ok) {
+        toast.error(json?.error || 'Gagal restore data langganan')
+        return
+      }
+      const l = json.langganan ?? {}
+      const t = json.tagihan ?? {}
+      const skipCount = (l.skipped?.length ?? 0) + (t.skipped?.length ?? 0)
+      toast.success(
+        `Restore selesai: ${l.created ?? 0} langganan dibuat, ${l.updated ?? 0} diperbarui, ${t.created ?? 0} tagihan dibuat ulang, ${t.sudahAda ?? 0} sudah ada${skipCount ? `, ${skipCount} baris dilewati` : ''}`,
+        { duration: 8000 },
+      )
+      setRestoreConfirmOpen(false)
+      setRestoreFile(null)
+      await load({ silent: true })
+    } catch (e) {
+      console.error('Restore langganan error:', e)
+      toast.error('Gagal terhubung ke server saat restore')
+    } finally {
+      setRestoreBusy(false)
     }
   }
 
@@ -547,7 +601,7 @@ export function KelolaPelangganContent() {
             variant="outline"
             size="sm"
             onClick={handleBackup}
-            disabled={backupBusy}
+            disabled={backupBusy || restoreBusy}
             className="gap-1.5"
             aria-label="Unduh backup data langganan"
             title="Unduh backup data langganan (.xlsx) — semua akun + tagihan"
@@ -559,6 +613,31 @@ export function KelolaPelangganContent() {
             )}
             Backup
           </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handlePickRestoreFile}
+            disabled={backupBusy || restoreBusy}
+            className="gap-1.5"
+            aria-label="Restore data langganan dari file backup"
+            title="Restore data langganan dari file backup (.xlsx) — tanpa menghapus data"
+          >
+            {restoreBusy ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <ArchiveRestore className="h-3.5 w-3.5" />
+            )}
+            Restore
+          </Button>
+          <input
+            ref={restoreFileRef}
+            type="file"
+            accept=".xlsx"
+            className="hidden"
+            onChange={handleRestoreFileChange}
+            aria-hidden="true"
+            tabIndex={-1}
+          />
           <Button variant="outline" size="sm" onClick={() => load()} className="gap-1.5">
             <RefreshCcw className="h-3.5 w-3.5" /> Muat Ulang
           </Button>
@@ -1037,6 +1116,34 @@ export function KelolaPelangganContent() {
           </div>
         </div>
       )}
+
+      {/* Konfirmasi restore (upload file backup — wajib konfirmasi dulu) */}
+      <AlertDialog open={restoreConfirmOpen} onOpenChange={(o) => { if (!o && !restoreBusy) { setRestoreConfirmOpen(false); setRestoreFile(null) } }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Restore Data Langganan?</AlertDialogTitle>
+            <AlertDialogDescription>
+              File terpilih: {restoreFile?.name ?? '-'}
+              <br /><br />
+              Data dari file akan diterapkan kembali: status & tanggal langganan tiap akun
+              diperbarui sesuai isi backup, dan tagihan yang TIDAK ada di database dibuat ulang.
+              Tagihan yang sudah ada (beserta bukti pembayarannya) tidak disentuh, dan tidak ada
+              data yang dihapus. Tindakan ini tercatat di log server.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={restoreBusy}>Batal</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => { e.preventDefault(); doRestore() }}
+              disabled={restoreBusy}
+              className="bg-emerald-600 text-white hover:bg-emerald-700"
+            >
+              {restoreBusy ? <Loader2 className="size-4 animate-spin" /> : <ArchiveRestore className="size-4" />}
+              {restoreBusy ? 'Memulihkan…' : 'Restore Sekarang'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Konfirmasi hapus (pola referensi: AlertDialog) */}
       <AlertDialog open={deleteTarget !== null} onOpenChange={(o) => !o && setDeleteTarget(null)}>
