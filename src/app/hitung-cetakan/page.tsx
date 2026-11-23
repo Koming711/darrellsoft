@@ -1580,14 +1580,16 @@ function HitungCetakanPage() {
         body: JSON.stringify(buildRiwayatPayload())
       })
       if (res.ok) {
-        toast.success('Riwayat hitung cetakan berhasil disimpan!', { description: 'Data form tetap — cukup ketik jumlah pesanan & profit baru untuk hitungan berikutnya.' })
+        toast.success('Riwayat hitung cetakan berhasil disimpan!', { description: 'Form di-reset otomatis — siap untuk hitungan berikutnya.' })
         notifyDataChange('riwayat-cetakan')
         fetchRiwayatCetakan()
         fetchNextNumber()
-        // Form TIDAK direset: parameter lama tetap terpakai (cukup ubah jumlah pesanan & profit).
-        setRestoredRiwayatId(null)
-        // Relasi PK ↔ HC kini tersimpan + snapshot dibuat di server → muat status panel
-        if (pkLinkRiwayatIdRef.current) refreshPkSync(pkLinkRiwayatIdRef.current, false)
+        // PERMINTAAN OWNER (Task 96): setelah Simpan Riwayat, form OTOMATIS di-reset
+        // — editor bersih, nomor berikutnya langsung tampil, siap hitungan baru.
+        // (Perilaku lama "Data form tetap" diganti — parameter lama bisa di-restore
+        // kapan saja dari tab Riwayat bila masih diperlukan.)
+        pkLinkRiwayatIdRef.current = ''
+        resetFormForRiwayat()
       } else { toast.error('Gagal menyimpan riwayat') }
     } catch { toast.error('Gagal menyimpan riwayat') }
     setSavingRiwayat(false)
@@ -1706,16 +1708,17 @@ function HitungCetakanPage() {
         body: JSON.stringify(buildRiwayatPayload())
       })
       if (res.ok) {
-        toast.success('Riwayat berhasil diupdate!', { description: 'Data form tetap — cukup ketik jumlah pesanan & profit baru untuk hitungan berikutnya.' })
+        toast.success('Riwayat berhasil diupdate!', { description: 'Form di-reset otomatis — siap untuk hitungan berikutnya.' })
         notifyDataChange('riwayat-cetakan')
         fetchRiwayatCetakan()
         // Kembali ke mode perhitungan baru → nomor tampil kembali ke nomor berikutnya
         fetchNextNumber()
-        // Form TIDAK direset: parameter lama tetap terpakai (cukup ubah jumlah pesanan & profit).
-        setRestoredRiwayatId(null)
-        // Bila HC ter-link ke PK: bila field sumber diubah manual di HC, status akan
-        // menunjukkan "Perlu diperbarui" (sumber PK tak lagi identik) — konsisten §6.
-        if (pkLinkRiwayatIdRef.current) refreshPkSync(pkLinkRiwayatIdRef.current, false)
+        // PERMINTAAN OWNER (Task 96): setelah Update Riwayat, form OTOMATIS di-reset
+        // — keluar dari mode Ubah, editor bersih, siap hitungan baru (pola sama dgn Simpan).
+        // Bila HC ter-link ke PK: relasi tersimpan di server; reset menghapus panel sinkron
+        // PK dari form bersama seluruh field (pola resetFormForRiwayat).
+        pkLinkRiwayatIdRef.current = ''
+        resetFormForRiwayat()
       } else { toast.error('Gagal mengupdate riwayat') }
     } catch { toast.error('Gagal mengupdate riwayat') }
     setSavingRiwayat(false)

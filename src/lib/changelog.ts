@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-11-22-v268'
+export const CURRENT_VERSION = '2026-11-23-v269'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,24 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-11-23-v269',
+    date: { id: '23 November 2026', en: '23 November 2026' },
+    title: {
+      id: 'Hitung Cetakan: Form Otomatis Bersih Setelah Simpan/Update',
+      en: 'Print Calculation: Form Auto-Clears After Save/Update',
+    },
+    items: [
+      {
+        id: 'Perubahan alur halaman Hitung Cetakan (permintaan owner): setelah klik Simpan Riwayat maupun Update Riwayat, form kini OTOMATIS di-reset bersih — semua kolom (nama cetakan, ukuran bahan & potong, jumlah pesanan, harga kertas, biaya lain, foto lampiran) dikosongkan dan nomor berikutnya langsung tampil, siap untuk hitungan baru tanpa perlu klik tombol Reset dulu',
+        en: 'Print Calculation page flow change (owner request): after clicking Save History or Update History, the form now automatically resets — all fields (item name, paper & cut sizes, order quantity, paper price, other costs, attachment photo) are cleared and the next number appears immediately, ready for a new calculation without pressing the Reset button first',
+      },
+      {
+        id: 'Berlaku di tampilan desktop & mobile (tombol sama); data lama yang sudah disimpan tetap aman di tab Riwayat dan bisa dibuka lagi kapan saja lewat tombol Buka/Restore — panel status sinkron Potong Kertas juga ikut bersih dari form',
+        en: 'Applies to both desktop & mobile views (same button); previously saved data stays safe in the History tab and can be reopened anytime via the Open/Restore button — the Paper Cutting sync status panel is also cleared from the form',
+      },
+    ],
+  },
   {
     version: '2026-11-22-v268',
     date: { id: '22 November 2026', en: '22 November 2026' },
