@@ -1,4 +1,19 @@
 ---
+Task ID: 98
+Agent: Main
+Task: Potong Kertas — "dihalaman potong kertas. tab otomatis, posisi lebar potongan dan panjang potongan ditukar tempat." — tukar urutan kolom input ukuran potongan di tab Otomatis
+
+Work Log:
+- PERMINTAAN USER: di halaman Potong Kertas tab Otomatis, posisi kolom "Lebar Potongan" dan "Panjang Potongan" ditukar tempat (melanjutkan rename Task 97 — kini urutannya Panjang dulu, baru Lebar).
+- LOKALISASI: panel Otomatis di src/app/potong-kertas/page.tsx (grid grid-cols-2 baris ~1883-1892, setelah baris Gramatur + Harga/Lembar otomatis) — sebelumnya div pertama = "Lebar Potongan (cm)" (cutWidth, placeholder "misal: 21,5") dan div kedua = "Panjang Potongan (cm)" (cutHeight, placeholder "misal: 28,5").
+- FIX: dua blok <div> kolom ditukar utuh — kini pertama/kiri = "Panjang Potongan (cm)" (value=cutHeight, placeholder "misal: 28,5") dan kedua/kanan = "Lebar Potongan (cm)" (value=cutWidth, placeholder "misal: 21,5"). Setiap input tetap membawa value/onChange/placeholder pasangannya masing-masing (value binding TIDAK diubah — hanya urutan visual); scope sengaja dibatasi tab Otomatis sesuai permintaan (mode Manual tidak disentuh).
+- VERIFIKASI E2E (agent-browser superadmin, /potong-kertas default tab Otomatis): DESKTOP 1366x768 — urutan DOM label [Panjang Potongan (cm), Lebar Potongan (cm)], Panjang kiri x=78 vs Lebar kanan x=279, satu baris (sameRow), binding benar (Panjang -> placeholder "misal: 28,5", Lebar -> "misal: 21,5"); MOBILE 375x812 — Panjang dulu (panjangY = lebarY = 491, satu baris grid-cols-2), binding benar; browser errors kosong; sesi browser ditutup.
+- LINT: bunx eslint page.tsx -> bersih (exit 0).
+- VERSI: bump v270 -> v271 (changelog.ts CURRENT_VERSION '2026-11-23-v271' + entri bilingual id/en 2 butir; public/sw.js CACHE_NAME darrell-soft-v271). Belum di-deploy — menunggu perintah "deploy" dari owner.
+
+STAGE SUMMARY: Tab Otomatis halaman Potong Kertas kini menampilkan kolom "Panjang Potongan (cm)" di kiri (pertama) dan "Lebar Potongan (cm)" di kanan (kedua) — urutan visual saja, value binding & placeholder tetap benar (panjang = cutHeight, lebar = cutWidth); terverifikasi E2E desktop + mobile (urutan DOM & posisi kooridnat, binding benar, console bersih), lint bersih, v271 siap (belum deploy).
+
+---
 Task ID: 97
 Agent: Main
 Task: Potong Kertas — "dihalaman potong kertas, tuisan tinggi potongan (cm) diganti jadi Panjang potongan (cm) check and fix" — rename label kolom input potongan

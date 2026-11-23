@@ -1882,12 +1882,12 @@ function CalculatorPage() {
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className={lbl}>Lebar Potongan (cm)</label>
-                      <input type="number" step="0.1" min="0" placeholder="misal: 21,5" value={cutWidth} onChange={(e) => setCutWidth(e.target.value)} className={inp} />
-                    </div>
-                    <div>
                       <label className={lbl}>Panjang Potongan (cm)</label>
                       <input type="number" step="0.1" min="0" placeholder="misal: 28,5" value={cutHeight} onChange={(e) => setCutHeight(e.target.value)} className={inp} />
+                    </div>
+                    <div>
+                      <label className={lbl}>Lebar Potongan (cm)</label>
+                      <input type="number" step="0.1" min="0" placeholder="misal: 21,5" value={cutWidth} onChange={(e) => setCutWidth(e.target.value)} className={inp} />
                     </div>
                   </div>
                   {/* ===== Rekomendasi otomatis (terisi dari hasil optimasi / restore) ===== */}

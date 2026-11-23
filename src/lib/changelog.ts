@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-11-23-v270'
+export const CURRENT_VERSION = '2026-11-23-v271'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,24 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-11-23-v271',
+    date: { id: '23 November 2026', en: '23 November 2026' },
+    title: {
+      id: 'Potong Kertas: Posisi Kolom Panjang & Lebar Potongan Ditukar (Tab Otomatis)',
+      en: 'Paper Cutting: Length & Width Input Positions Swapped (Auto Tab)',
+    },
+    items: [
+      {
+        id: 'Halaman Potong Kertas, tab Otomatis (permintaan owner): urutan kolom input ukuran potongan ditukar — kolom "Panjang Potongan (cm)" kini berada di kiri (pertama) dan "Lebar Potongan (cm)" di kanan (kedua)',
+        en: 'Paper Cutting page, Auto tab (owner request): the cut size input columns have been swapped — "Panjang Potongan (cm)" (Cut Length) now sits on the left (first) and "Lebar Potongan (cm)" (Cut Width) on the right (second)',
+      },
+      {
+        id: 'Tidak ada perubahan cara kerja — nilai yang tersimpan tetap benar (panjang = dimensi potongan H, lebar = dimensi potongan W); berlaku juga di tampilan mobile',
+        en: 'No behavior changed — saved values remain correct (length = cut dimension H, width = cut dimension W); also applies on mobile view',
+      },
+    ],
+  },
   {
     version: '2026-11-23-v270',
     date: { id: '23 November 2026', en: '23 November 2026' },
