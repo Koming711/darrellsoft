@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-11-23-v271'
+export const CURRENT_VERSION = '2026-11-23-v272'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,24 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-11-23-v272',
+    date: { id: '23 November 2026', en: '23 November 2026' },
+    title: {
+      id: 'Halaman File Drop: Tombol Unduh untuk File di Server (Streaming)',
+      en: 'File Drop Page: Download Button for Server Files (Streaming)',
+    },
+    items: [
+      {
+        id: 'Halaman Transfer File ke Server kini punya tombol "Unduh" untuk setiap file di daftar "File di server" — mengatasi file workspace yang tidak bisa dikirim lewat chat karena kebesaran: file diunduh langsung lewat browser dengan respons streaming, jadi ukuran file ratusan MB tetap bisa',
+        en: 'The Transfer File to Server page now has a "Unduh" (Download) button for every file in the "File di server" list — solving large workspace archives that cannot be sent via chat because of their size: files download directly through the browser with a streaming response, so even hundreds of MB work',
+      },
+      {
+        id: 'Download streaming tanpa memuat file utuh ke memori, nama file asli dipertahankan, wajib login, dan tervalidasi hanya mengizinkan file yang benar-benar ada di folder upload (aman dari path traversal)',
+        en: 'Streaming download without loading the whole file into memory, original file names preserved, login required, and validated to only allow files that actually exist in the upload folder (safe from path traversal)',
+      },
+    ],
+  },
   {
     version: '2026-11-23-v271',
     date: { id: '23 November 2026', en: '23 November 2026' },

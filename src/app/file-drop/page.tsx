@@ -14,10 +14,14 @@
  *    atau satu tar.gz / zip).
  * 3. File dipecah otomatis jadi chunk 4MB dan digabung di server.
  * 4. Beri tahu asisten bila semua file sudah terupload.
+ *
+ * Download: file di folder upload juga bisa diunduh balik lewat tombol
+ * "Unduh" — respons streaming dari server, jadi ukuran file besar tidak
+ * jadi masalah (jalur yang sama dengan upload, hanya arah kebalikannya).
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowLeft, CheckCircle2, CloudUpload, Loader2, RefreshCw } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, CloudUpload, Download, Loader2, RefreshCw } from 'lucide-react'
 import { getAuthUser } from '@/lib/auth'
 import { getAuthHeaders } from '@/lib/auth-fetch'
 
@@ -141,6 +145,7 @@ export default function FileDropPage() {
           <p className="mt-1 text-sm text-muted-foreground">
             Upload arsip workspace (tar/zip) langsung lewat aplikasi. File dipecah otomatis jadi chunk 4MB
             sehingga aman melewati gateway. Setelah semua file terupload, beri tahu asisten untuk mengekstrak.
+            File di bawah juga bisa diunduh balik (streaming, aman untuk file besar).
           </p>
 
           <label
@@ -214,7 +219,17 @@ export default function FileDropPage() {
               {serverFiles.map(f => (
                 <li key={f.name} className="flex items-center justify-between gap-2 py-2 text-sm">
                   <span className="min-w-0 truncate font-mono">{f.name}</span>
-                  <span className="shrink-0 text-xs text-muted-foreground">{formatBytes(f.size)}</span>
+                  <span className="flex shrink-0 items-center gap-2">
+                    <span className="text-xs text-muted-foreground">{formatBytes(f.size)}</span>
+                    <a
+                      href={`/api/temp-file-drop/download?name=${encodeURIComponent(f.name)}`}
+                      download
+                      className="inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-semibold hover:bg-stone-50"
+                      title={`Unduh ${f.name}`}
+                    >
+                      <Download className="h-3.5 w-3.5" /> Unduh
+                    </a>
+                  </span>
                 </li>
               ))}
             </ul>

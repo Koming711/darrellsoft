@@ -1,4 +1,18 @@
 ---
+Task ID: 99
+Agent: Main
+Task: File Drop — "download workspace tidak bisa. sepertinya file kebesaran, fix" — tombol Unduh streaming utk file di folder upload
+
+Work Log:
+- PERMINTAAN USER: download workspace tidak bisa — file terlalu besar utk dikirim lewat IM/chat gateway. Konteks: fitur /file-drop (Task lama) hanya menyediakan jalur UPLOAD arsip workspace (chunk 4MB); folder upload berisi 4 part arsip workspace user (workspace-4e225f91-...tar.001-004, 3x50MB + 1x48MB = ~201MB) yang diupload lewat jalur itu — TIDAK ADA jalur download sama sekali, dan pengiriman file besar via chat memang selalu ditolak gateway.
+- FIX (2 file): (1) ENDPOINT BARU src/app/api/temp-file-drop/download/route.ts — GET ?name=<file>: requireAuth (pola sama dgn endpoint file-drop lain), nama yang diminta HARUS persis sama dgn salah satu entri folder upload via readdir (path traversal mustahil; + tolak defensif '/'/'\\'/'..'), stat wajib isFile, respons STREAMING (fs.createReadStream -> Readable.toWeb) TANPA memuat file utuh ke memori — aman utk file ratusan MB; header Content-Length exact, Content-Disposition attachment dgn ASCII fallback + filename* RFC 5987 (nama asli dgn spasi/kurung dipertahankan), Cache-Control no-store, X-Content-Type-Options nosniff; error stream dibuang agar proses tidak crash bila klien membatalkan. (2) UI src/app/file-drop/page.tsx — tiap baris "File di server" diberi tombol "Unduh" (anchor same-origin -> auth via cookie, download attribute) + keterangan streaming di deskripsi halaman & docblock.
+- VERIFIKASI: file uji 12MB (random) dibuat di upload/ -> download via curl dgn cookie auth: 200, Content-Length 12582912 exact, BYTE-IDENTICAL (sha256 sama), header lengkap; NEGATIF: tanpa cookie 401, tanpa ?name 400, traversal ../db/custom.db 400, file tak ada 404; FILE ASLI 50MB (tar.001 dgn spasi+kurung di nama): 200, Content-Length 52428800 exact, nama asli utuh via filename*; UI agent-browser superadmin /file-drop: 5 tombol Unduh ter-render (4 part workspace + 1 file uji), href encodeURIComponent benar, teks "Unduh" ada; console browser kosong; file uji DIHAPUS setelah tes (data user di folder upload tidak tersentuh).
+- LINT: bunx eslint route.ts + page.tsx -> bersih (exit 0).
+- VERSI: bump v271 -> v272 (changelog.ts CURRENT_VERSION '2026-11-23-v272' + entri bilingual id/en 2 butir; public/sw.js CACHE_NAME darrell-soft-v272). Belum di-deploy — menunggu perintah "deploy" dari owner.
+
+STAGE SUMMARY: Download file di halaman File Drop kini berfungsi — tombol "Unduh" di tiap baris file server membuka download streaming via /api/temp-file-drop/download (wajib login, nama tervalidasi persis dgn entri folder upload, anti path traversal, tanpa buffer memori) sehingga arsip workspace ~50MB/part yang tak mungkin lewat chat kini bisa diunduh langsung via browser; terverifikasi E2E byte-identical (12MB), header & nama file asli benar (50MB), kasus negatif 401/400/404 lolos, lint bersih, v272 siap (belum deploy).
+
+---
 Task ID: 98
 Agent: Main
 Task: Potong Kertas — "dihalaman potong kertas. tab otomatis, posisi lebar potongan dan panjang potongan ditukar tempat." — tukar urutan kolom input ukuran potongan di tab Otomatis
