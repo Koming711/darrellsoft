@@ -1,4 +1,19 @@
 ---
+Task ID: 97
+Agent: Main
+Task: Potong Kertas — "dihalaman potong kertas, tuisan tinggi potongan (cm) diganti jadi Panjang potongan (cm) check and fix" — rename label kolom input potongan
+
+Work Log:
+- PERMINTAAN USER: ubah teks label "Tinggi potongan (cm)" menjadi "Panjang potongan (cm)" di halaman Potong Kertas (pemakaian kata konsisten dgn orientasi kertas — sisi memanjang disebut "panjang", bukan "tinggi").
+- LOKALISASI (rg "tinggi" di src/app/potong-kertas + folder API-nya): label muncul di DUA varian form — (a) desktop/auto-panel: hardcoded `<label>Tinggi Potongan (cm)</label>` (page.tsx baris ~1889); (b) mode manual/mobile: via translation key `t('tinggi_potongan')` (page.tsx baris ~2058) -> dictionary src/lib/i18n.ts: id 'Tinggi Potongan (cm)' (baris 309) + en 'Cut Height (cm)' (baris 1066). String pendamping dgn makna sama juga disesuaikan agar konsisten: toast validasi "Isi lebar & tinggi potongan yang diinginkan" (page.tsx baris 752, handler runAutoOptimize) dan pesan error API POST /api/potong-kertas/optimize "Lebar & tinggi potongan wajib diisi (cm)" (route.ts baris 54).
+- FIX (5 titik, murni teks UI — tidak ada perubahan logika/state/field): page.tsx 1889 -> "Panjang Potongan (cm)" (hardcoded); page.tsx 752 -> "Isi lebar & panjang potongan yang diinginkan"; i18n.ts id -> tinggi_potongan: 'Panjang Potongan (cm)'; i18n.ts en -> tinggi_potongan: 'Cut Length (cm)' (padanan en utk "panjang" = length); route.ts 54 -> "Lebar & panjang potongan wajib diisi (cm)". Di luar scope (sengaja tidak diubah): label "Tinggi Kertas (cm)" (dimensi kertas, bukan potongan) dan header kolom "Tinggi" di tabel Rincian Sisa Kertas (dimensi area waste, bukan input potongan) — mematuhi permintaan spesifik owner.
+- VERIFIKASI E2E (agent-browser superadmin viewport 1366x768 + 375x812, /potong-kertas): label "Panjang Potongan (cm)" terverifikasi TAMPIL 1x dgn "Tinggi Potongan (cm)" 0x di KEDUA viewport (desktop = varian hardcoded, mobile = varian t()); label terikat benar ke input potongan H (placeholder "H"/"misal: 28,5"). GOLDEN PATH manual: pilih "Nama Bahan Kertas" -> opsi custom (DB lokal kosong Master Bahan, jalur mode otomatis dibiarkan) -> isi Lebar Kertas 65, Tinggi Kertas 100, Lebar Potongan 21, Panjang Potongan 29.7, gramatur 150, harga/lembar 1000, jumlah cetakan 10 -> klik "Hitung Potongan" -> hasil ter-render "Sisa Kertas (3 area / lembar)" tanpa toast error; console browser bersih (hanya log Fast Refresh HMR); dev.log semua 200. Draft uji hanya ada di profil browser ephemeral E2E (ditutup), tidak menyentuh data user; TIDAK ada data uji masuk DB (kalkulasi manual murni client-side).
+- LINT: bunx eslint page.tsx + i18n.ts + changelog.ts + route.ts -> bersih (exit 0).
+- VERSI: bump v269 -> v270 (changelog.ts CURRENT_VERSION '2026-11-23-v270' + entri bilingual id/en 2 butir; public/sw.js CACHE_NAME darrell-soft-v270). Belum di-deploy — menunggu perintah "deploy" dari owner.
+
+STAGE SUMMARY: Halaman Potong Kertas kini memakai label "Panjang Potongan (cm)" menggantikan "Tinggi Potongan (cm)" di seluruh varian tampilan (desktop, mode manual/mobile, termasuk translation en "Cut Length (cm)") beserta pesan validasi & error API yang menyebut field yang sama — murni rename teks tanpa perubahan logika; terverifikasi E2E di kedua viewport + hitungan uji manual sukses (hasil sisa kertas ter-render, console bersih), lint bersih, v270 siap (belum deploy).
+
+---
 Task ID: 96
 Agent: Main
 Task: Hitung Cetakan — "dihalaman hitung cetakan, apabila data sudah diisi dan diklik tombol simpan/update, maka data otomatis di reset. check and fix" — setelah Simpan/Update Riwayat, form kini OTOMATIS di-reset bersih (Catatan: nomor 96 juga terpakai entri lama jauh di bawah — melanjutkan urutan sesi terkini 93/94/95, pola sama dgn duplikat 90/91/95 yang sudah ada.)

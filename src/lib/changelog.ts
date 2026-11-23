@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-11-23-v269'
+export const CURRENT_VERSION = '2026-11-23-v270'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,24 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-11-23-v270',
+    date: { id: '23 November 2026', en: '23 November 2026' },
+    title: {
+      id: 'Potong Kertas: Label "Tinggi Potongan" Menjadi "Panjang Potongan"',
+      en: 'Paper Cutting: "Cut Height" Label Renamed to "Cut Length"',
+    },
+    items: [
+      {
+        id: 'Halaman Potong Kertas (permintaan owner): teks label kolom input "Tinggi Potongan (cm)" diganti menjadi "Panjang Potongan (cm)" — berlaku di tampilan desktop maupun mobile; pesan validasi "Isi lebar & tinggi potongan" dan pesan error API juga ikut disesuaikan menjadi "panjang potongan"',
+        en: 'Paper Cutting page (owner request): the "Cut Height (cm)" input label has been renamed to "Cut Length (cm)" (Panjang Potongan) — applies to both desktop and mobile views; the "Isi lebar & tinggi potongan" validation message and the API error message were updated to match as well',
+      },
+      {
+        id: 'Tidak ada perubahan cara kerja perhitungan — kolom ini tetap mewakili dimensi potongan (H) seperti sebelumnya, hanya penamaan yang diperbarui',
+        en: 'No calculation behavior changed — this field still represents the cut dimension (H) as before; only the naming was updated',
+      },
+    ],
+  },
   {
     version: '2026-11-23-v269',
     date: { id: '23 November 2026', en: '23 November 2026' },

@@ -51,7 +51,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Gramatur wajib dipilih' }, { status: 400 })
     }
     if (!(cutWidth > 0) || !(cutHeight > 0)) {
-      return NextResponse.json({ error: 'Lebar & tinggi potongan wajib diisi (cm)' }, { status: 400 })
+      return NextResponse.json({ error: 'Lebar & panjang potongan wajib diisi (cm)' }, { status: 400 })
     }
     if (cutWidth > 500 || cutHeight > 500) {
       return NextResponse.json({ error: 'Ukuran potongan tidak wajar (maks 500 cm)' }, { status: 400 })

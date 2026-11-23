@@ -749,7 +749,7 @@ function CalculatorPage() {
       return
     }
     if (!(cw > 0) || !(ch > 0)) {
-      toast.error('Isi lebar & tinggi potongan yang diinginkan')
+      toast.error('Isi lebar & panjang potongan yang diinginkan')
       return
     }
     if (qty <= 0) {
@@ -1886,7 +1886,7 @@ function CalculatorPage() {
                       <input type="number" step="0.1" min="0" placeholder="misal: 21,5" value={cutWidth} onChange={(e) => setCutWidth(e.target.value)} className={inp} />
                     </div>
                     <div>
-                      <label className={lbl}>Tinggi Potongan (cm)</label>
+                      <label className={lbl}>Panjang Potongan (cm)</label>
                       <input type="number" step="0.1" min="0" placeholder="misal: 28,5" value={cutHeight} onChange={(e) => setCutHeight(e.target.value)} className={inp} />
                     </div>
                   </div>
