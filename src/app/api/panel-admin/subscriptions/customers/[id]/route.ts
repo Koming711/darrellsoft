@@ -145,6 +145,11 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     const password = body?.password !== undefined ? String(body.password) : undefined
     const username = body?.username !== undefined ? String(body.username).trim() : undefined
     const companyName = body?.companyName !== undefined ? String(body.companyName).trim().slice(0, 120) : undefined
+    // Task 101: edit Tanggal Bergabung (createdAt akun) & Tanggal Expired (validUntil/
+    // expiredDate akun — batasan login di /api/auth/login). Format 'yyyy-mm-dd';
+    // tanggalExpired '' = hapus batas (akun tanpa batas waktu).
+    const tanggalBergabung = body?.tanggalBergabung !== undefined ? String(body.tanggalBergabung) : undefined
+    const tanggalExpired = body?.tanggalExpired !== undefined ? String(body.tanggalExpired) : undefined
 
     // ===== Guard role =====
     if (role !== undefined) {
@@ -174,6 +179,21 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     if (password !== undefined && password !== '' && password.length < 6) {
       return NextResponse.json({ error: 'Password baru minimal 6 karakter' }, { status: 400 })
     }
+    // ===== Validasi tanggal (Task 101) =====
+    const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+    if (
+      tanggalBergabung !== undefined &&
+      (!DATE_RE.test(tanggalBergabung) || isNaN(new Date(`${tanggalBergabung}T00:00:00.000+07:00`).getTime()))
+    ) {
+      return NextResponse.json({ error: 'Format tanggal bergabung tidak valid (harus yyyy-mm-dd)' }, { status: 400 })
+    }
+    if (
+      tanggalExpired !== undefined &&
+      tanggalExpired !== '' &&
+      (!DATE_RE.test(tanggalExpired) || isNaN(new Date(`${tanggalExpired}T23:59:59.999+07:00`).getTime()))
+    ) {
+      return NextResponse.json({ error: 'Format tanggal expired tidak valid (harus yyyy-mm-dd)' }, { status: 400 })
+    }
     if (username !== undefined && username !== profile.username) {
       if (!USERNAME_RE.test(username)) {
         return NextResponse.json(
@@ -197,7 +217,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     const changed: string[] = []
 
     if (t.source === 'pengguna' && t.pengguna) {
-      const data: Record<string, string> = {}
+      const data: Record<string, string | Date | null> = {}
       if (namaLengkap !== undefined && namaLengkap !== t.pengguna.namaLengkap) {
         data.namaLengkap = namaLengkap
         changed.push('nama')
@@ -222,11 +242,35 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         data.password = hashPassword(password) // bcrypt
         changed.push('password (reset)')
       }
+      // Task 101: tanggal bergabung & expired (Pengguna.createdAt / Pengguna.validUntil).
+      // Bergabung = awal hari WIB dgn tanggal terpilih; expired = akhir hari WIB dgn
+      // tanggal terpilih (akun berlaku penuh s/d hari itu, sesuai makna "berlaku s/d").
+      if (tanggalBergabung !== undefined) {
+        const nd = new Date(`${tanggalBergabung}T00:00:00.000+07:00`)
+        if (nd.getTime() !== new Date(t.pengguna.createdAt).getTime()) {
+          data.createdAt = nd
+          changed.push('tanggal bergabung')
+        }
+      }
+      if (tanggalExpired !== undefined) {
+        if (tanggalExpired === '') {
+          if (t.pengguna.validUntil) {
+            data.validUntil = null
+            changed.push('tanggal expired (dihapus — tanpa batas)')
+          }
+        } else {
+          const nd = new Date(`${tanggalExpired}T23:59:59.999+07:00`)
+          if (!t.pengguna.validUntil || new Date(t.pengguna.validUntil).getTime() !== nd.getTime()) {
+            data.validUntil = nd
+            changed.push('tanggal expired')
+          }
+        }
+      }
       if (Object.keys(data).length > 0) {
         await db.pengguna.update({ where: { id }, data })
       }
     } else if (t.calon) {
-      const data: Record<string, string> = {}
+      const data: Record<string, string | Date | null> = {}
       if (namaLengkap !== undefined && namaLengkap !== t.calon.nama) {
         data.nama = namaLengkap
         changed.push('nama')
@@ -250,6 +294,28 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       if (password !== undefined && password !== '') {
         data.password = hashPassword(password) // bcrypt
         changed.push('password (reset)')
+      }
+      // Task 101: tanggal bergabung & expired (CalonPembeli.createdAt / .expiredDate)
+      if (tanggalBergabung !== undefined) {
+        const nd = new Date(`${tanggalBergabung}T00:00:00.000+07:00`)
+        if (nd.getTime() !== new Date(t.calon.createdAt).getTime()) {
+          data.createdAt = nd
+          changed.push('tanggal bergabung')
+        }
+      }
+      if (tanggalExpired !== undefined) {
+        if (tanggalExpired === '') {
+          if (t.calon.expiredDate) {
+            data.expiredDate = null
+            changed.push('tanggal expired (dihapus — tanpa batas)')
+          }
+        } else {
+          const nd = new Date(`${tanggalExpired}T23:59:59.999+07:00`)
+          if (!t.calon.expiredDate || new Date(t.calon.expiredDate).getTime() !== nd.getTime()) {
+            data.expiredDate = nd
+            changed.push('tanggal expired')
+          }
+        }
       }
       if (Object.keys(data).length > 0) {
         await db.calonPembeli.update({ where: { id }, data })

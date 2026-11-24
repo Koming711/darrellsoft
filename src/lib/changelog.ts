@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-11-24-v273'
+export const CURRENT_VERSION = '2026-11-24-v274'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,24 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-11-24-v274',
+    date: { id: '24 November 2026', en: '24 November 2026' },
+    title: {
+      id: 'Panel Admin — Edit Pengguna: Bisa Edit Tanggal Bergabung & Tanggal Expired (Field Password Dihapus)',
+      en: 'Admin Panel — Edit User: Join Date & Expiry Date Now Editable (Password Field Removed)',
+    },
+    items: [
+      {
+        id: 'Popup "Edit Pengguna" di Panel Admin (menu Pengguna) kini punya kolom "Tanggal Bergabung" dan "Tanggal Expired" yang bisa diedit: tanggal bergabung = tanggal akun dibuat, tanggal expired = batas berlaku akun (kosongkan = tanpa batas) — perubahan tercatat di audit log',
+        en: 'The "Edit Pengguna" (Edit User) popup in the Admin Panel (Pengguna menu) now has editable "Tanggal Bergabung" (Join Date) and "Tanggal Expired" (Expiry Date) fields: join date = account creation date, expiry date = account validity limit (leave empty = no limit) — changes are recorded in the audit log',
+      },
+      {
+        id: 'Field "Password Baru" dihapus dari popup Edit Pengguna sesuai permintaan — reset password tidak lagi tersedia dari popup ini',
+        en: 'The "Password Baru" (New Password) field has been removed from the Edit User popup as requested — password reset is no longer available from this popup',
+      },
+    ],
+  },
   {
     version: '2026-11-24-v273',
     date: { id: '24 November 2026', en: '24 November 2026' },

@@ -74,6 +74,14 @@ const rupiah = (n: number) => `Rp ${Math.round(n ?? 0).toLocaleString('id-ID')}`
 const fmtDate = (d: string | null | undefined) =>
   d ? new Date(d).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) : '-'
 
+/** ISO string → 'yyyy-mm-dd' zona lokal utk <input type="date"> ('' bila kosong/tak valid). */
+const toInputDate = (d: string | null | undefined) => {
+  if (!d) return ''
+  const dt = new Date(d)
+  if (isNaN(dt.getTime())) return ''
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`
+}
+
 /** Tanggal expired akun (validUntil/expiredDate) — merah = sudah lewat, amber = ≤30 hari lagi. */
 const expiryInfo = (d: string | null | undefined) => {
   if (!d) return { text: '-', className: 'text-muted-foreground' }
@@ -292,7 +300,10 @@ export function KelolaPelangganContent() {
   const [editHP, setEditHP] = useState('')
   const [editCompany, setEditCompany] = useState('')
   const [editRole, setEditRole] = useState('user')
-  const [editPassword, setEditPassword] = useState('')
+  // Task 101: edit Tanggal Bergabung + Tanggal Expired (format 'yyyy-mm-dd' dari input date;
+  // '' utk expired = hapus batas). Field "Password Baru" DIHAPUS dari dialog (permintaan owner).
+  const [editBergabung, setEditBergabung] = useState('')
+  const [editExpired, setEditExpired] = useState('')
   const [editBusy, setEditBusy] = useState(false)
   // Backup data langganan (.xlsx) — unduh langsung, read-only.
   const [backupBusy, setBackupBusy] = useState(false)
@@ -492,7 +503,8 @@ export function KelolaPelangganContent() {
     setEditHP(u.nomorHP || '')
     setEditCompany(u.companyName || '')
     setEditRole(u.role || 'user')
-    setEditPassword('')
+    setEditBergabung(toInputDate(u.registeredAt))
+    setEditExpired(toInputDate(u.expiredAt))
     setEditTarget(u)
   }
 
@@ -507,7 +519,10 @@ export function KelolaPelangganContent() {
     if (editHP.trim() && editHP.trim() !== editTarget.nomorHP) body.nomorHP = editHP.trim()
     if (editCompany.trim() !== editTarget.companyName) body.companyName = editCompany.trim()
     if (!isAdminRow(editTarget) && editRole !== editTarget.role) body.role = editRole
-    if (editPassword) body.password = editPassword
+    // Task 101: tanggal bergabung (createdAt akun) & tanggal expired (validUntil/
+    // expiredDate akun — batasan login). '' utk expired = tanpa batas (hapus).
+    if (editBergabung && editBergabung !== toInputDate(editTarget.registeredAt)) body.tanggalBergabung = editBergabung
+    if (editExpired !== toInputDate(editTarget.expiredAt)) body.tanggalExpired = editExpired
     if (Object.keys(body).length === 0) {
       toast.info('Tidak ada perubahan yang disimpan')
       setEditTarget(null)
@@ -1328,7 +1343,7 @@ export function KelolaPelangganContent() {
             </DialogTitle>
             <DialogDescription>
               {editTarget
-                ? `${editTarget.namaLengkap || editTarget.username} (@${editTarget.username}) — ubah data profil, role, atau reset password.
+                ? `${editTarget.namaLengkap || editTarget.username} (@${editTarget.username}) — ubah data profil, role, tanggal bergabung, atau tanggal expired.
                   Kosongkan field yang tidak ingin diubah.`
                 : ''}
             </DialogDescription>
@@ -1371,16 +1386,27 @@ export function KelolaPelangganContent() {
                 </Select>
               )}
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="edit-password">Password Baru (opsional)</Label>
-              <Input
-                id="edit-password"
-                type="password"
-                value={editPassword}
-                onChange={(e) => setEditPassword(e.target.value)}
-                placeholder="Minimal 6 karakter — kosongkan bila tidak diubah"
-                autoComplete="new-password"
-              />
+            {/* Task 101: edit tanggal bergabung & tanggal expired (field "Password Baru" dihapus) */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-bergabung">Tanggal Bergabung</Label>
+                <Input
+                  id="edit-bergabung"
+                  type="date"
+                  value={editBergabung}
+                  onChange={(e) => setEditBergabung(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-expired">Tanggal Expired</Label>
+                <Input
+                  id="edit-expired"
+                  type="date"
+                  value={editExpired}
+                  onChange={(e) => setEditExpired(e.target.value)}
+                />
+                <p className="text-[11px] text-muted-foreground">Kosongkan = tanpa batas</p>
+              </div>
             </div>
           </div>
           <DialogFooter>

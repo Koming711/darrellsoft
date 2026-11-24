@@ -1,4 +1,22 @@
 ---
+Task ID: 101
+Agent: Main
+Task: Panel Admin Langganan > Pengguna — popup "Edit Pengguna": tambah kolom editable Tanggal Bergabung & Tanggal Expired; field "Password Baru" DIHAPUS (permintaan owner: "tambahkan tanggal bergabung dan tanggal expired agar bisa diedit. password baru didelete")
+
+Work Log:
+- LOKASI: sidebar "Panel Admin Langganan" menu "Pengguna" = tab pelanggan (src/app/panel-admin/kelola-pelanggan/content.tsx). Dialog edit sudah ada (Nama/Username/Email/HP/Perusahaan/Role/Password Baru) — save via PUT /api/panel-admin/subscriptions/customers/[id]. Data tanggal SUDAH tersedia di baris (registeredAt = createdAt akun; expiredAt = Pengguna.validUntil / CalonPembeli.expiredDate — selalu level akun, bukan endDate langganan).
+- FRONTEND (content.tsx): state editPassword DIGANTI editBergabung + editExpired ('yyyy-mm-dd' dari input date); helper toInputDate() (ISO -> tanggal lokal utk nilai awal); openEdit mengisi keduanya; saveEdit mengirim body.tanggalBergabung (bila berubah & tak kosong) + body.tanggalExpired ('' = hapus batas); field "Password Baru (opsional)" DIHAPUS dari dialog & diganti grid 2 kolom input type=date "Tanggal Bergabung" + "Tanggal Expired" (keterangan "Kosongkan = tanpa batas"); DialogDescription diperbarui. Backend tetap mendukung reset password via API (dipakai alur lain) — hanya UI-nya yang dihapus.
+- BACKEND (PUT customers/[id]): parsing tanggalBergabung/tanggalExpired + validasi format ^\d{4}-\d{2}-\d{2}$ dan Date valid (400 bila salah); PENGUNA: createdAt = <tgl>T00:00:00.000+07:00 (awal hari WIB), validUntil = <tgl>T23:59:59.999+07:00 (akhir hari WIB — makna "berlaku s/d hari itu"; akhirnya mengunci login via cek validUntil di /api/auth/login), '' = validUntil null; CALON: sama utk CalonPembeli.createdAt/.expiredDate; dedupe (tidak menulis bila nilai sama); tiap perubahan masuk daftar `changed` -> audit log 'customer_updated' otomatis; tipe data update diperlebar (string|Date|null).
+- VERIFIKASI API (curl + akun uji murni): PUT set 2026-11-01/2027-01-31 -> 200 changed [tanggal bergabung, tanggal expired]; DB: createdAt = 2026-10-31T17:00Z (= 1 Nov 00:00 WIB) benar; PUT tanggalExpired '' -> 200, expiredDate null; PUT format '31-01-2027' -> 400 format error; PUT tanpa cookie -> 401; audit log 'customer_updated' tercatat dgn notes benar.
+- VERIFIKASI BROWSER (superadmin injection, golden path): /panel-admin?tab=pelanggan -> baris akun uji -> klik Edit -> dialog: input Date "Tanggal Bergabung" & "Tanggal Expired" terisi nilai awal, field Password TIDAK ADA (eval: passwordField=false, bergabung/expired=true); ubah ke 2026-05-01 / 2027-02-28 (native setter + event React) -> Simpan -> toast "Perubahan pengguna tersimpan"; tabel "Bergabung/Tanggal Expired" kini "30 Apr 2026 / 28 Feb 2027"; DB: createdAt 2026-04-30T17:00Z (= 1 Mei WIB), expiredDate 2027-02-28T16:59:59.999Z (= 28 Feb 23:59:59 WIB) — konversi zona konsisten dua arah; screenshot disimpan; tanpa page error.
+- CLEANUP: akun uji + semua baris terkait (UserSetting/DeviceSession/audit/subscription/Setting sesi) DIHAPUS — terverifikasi DB bersih; data user nyata tak tersentuh.
+- LINT: bunx eslint content.tsx + [id]/route.ts + changelog.ts -> bersih; dev.log tanpa error; /api/health 200.
+- VERSI: bump v273 -> v274 (changelog.ts CURRENT_VERSION '2026-11-24-v274' + entri bilingual id/en 2 butir; public/sw.js CACHE_NAME darrell-soft-v274). Belum di-deploy — menunggu perintah "deploy" dari owner.
+
+Stage Summary:
+- Popup "Edit Pengguna" di Panel Admin > Pengguna kini punya kolom editable "Tanggal Bergabung" & "Tanggal Expired" (input date; kosongkan expired = tanpa batas; perubahan tercatat audit log) dan field "Password Baru" sudah DIHAPUS sesuai permintaan owner; tanggal expired mengikuti konvensi WIB (akhir hari terpilih) sehingga akun berlaku penuh s/d tanggal itu dan langsung mengunci login setelahnya; teruji API (positif/negatif/401) & browser (edit -> simpan -> tabel & DB tepat) tanpa menyentuh data nyata.
+
+---
 Task ID: 100
 Agent: Main
 Task: Popup "Selamat!!! Akun Anda telah aktif" pada login pertama setelah akun berbayar diverifikasi admin — "di halaman buat akun baru, apabila semua sudah lengkap dan dibayar paketnya dan setelah di verifikasi oleh admin maka pada waktu pertama kali login dan masuk, maka muncul popup selamat !!! akun anda telah aktif,. paket anda adalah... tanggal berlaku akun anda s/d...."
