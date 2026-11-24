@@ -1,4 +1,20 @@
 ---
+Task ID: 102
+Agent: Main
+Task: Fix "di halaman kelola pengguna, tanggal expire sudah dirubah tapi kenapa tidak berubah ditabelnya?" — kolom Tanggal Expired tabel kini selalu = tanggal akun (konsisten dgn popup edit)
+
+Work Log:
+- DIAGNOSIS: edit popup Task 101 mengedit tanggal expired AKUN (Pengguna.validUntil / CalonPembeli.expiredDate), tapi helper expiredTampil() di kelola-pelanggan/content.tsx menampilkan endDate LANGGANAN utk baris OWNER GRUP (r.grupDetail ? subscription.endDate : expiredAt — perilaku lama sengaja, komentar "bukan validUntil akun (bisa beda)"). Akibatnya edit Tanggal Expired pd akun owner grup (mis. joni/william) tersimpan benar di DB tapi kolom tabel tak berubah — persis laporan owner. (load() setelah simpan pakai authFetch langsung tanpa cache klien & API list force-dynamic — bukan masalah cache.)
+- FIX (1 helper): expiredTampil = (r) => r.expiredAt utk SEMUA baris — desktop table, kartu mobile, dan panel preview kini menampilkan tanggal expired akun, sama persis dgn yang diedit popup; header detail grup tetap menampilkan masa langganan (terlabel "langganan", tak tersentuh).
+- VERIFIKASI (data uji murni merekonduksi kasus): dibuat akun uji CALON = OWNER GRUP ("Grup Uji 102", GRP-00003) dgn expiredAt akun +5 hari (29 Nov 2026) ≠ endDate langganan +30 hari (24 Des 2026) -> tabel (dgn fix) menampilkan 29 Nov 2026 (tanggal akun), BUKAN 24 Des (kode lama); popup edit terisi expired 2026-11-29 & password=false; ubah expired -> 2027-03-15, Simpan -> tabel langsung "15 Mar 2027"; DB validUntil = 2027-03-15T16:59:59.999Z (= 15 Mar 23:59:59.999 WIB) benar; tanpa page error; screenshot disimpan.
+- CLEANUP: seluruh data uji dihapus (GrupAnggota, Grup, CustomerSubscription, SubscriptionPlan, CalonPembeli, UserSetting, DeviceSession, audit, Setting sesi) — terverifikasi DB bersih; data user nyata tak tersentuh.
+- LINT: bunx eslint content.tsx + changelog.ts -> bersih; /api/health 200.
+- VERSI: bump v274 -> v275 (changelog.ts CURRENT_VERSION '2026-11-24-v275' + entri bilingual id/en 2 butir; public/sw.js CACHE_NAME darrell-soft-v275). Belum di-deploy — menunggu perintah "deploy" dari owner.
+
+Stage Summary:
+- Kolom "Tanggal Expired" di halaman Kelola Pengguna (desktop, mobile, panel detail) kini SELALU menampilkan tanggal expired akun — sama persis dgn yang diedit di popup "Edit Pengguna" — sehingga setelah edit & simpan, tabel langsung menunjukkan tanggal baru (termasuk baris owner grup yang sebelumnya menampilkan endDate langganan); masa langganan grup tetap terlihat di header detail grup; teruji browser dgn skenario owner-grup exact-match laporan owner tanpa menyentuh data nyata.
+
+---
 Task ID: 101
 Agent: Main
 Task: Panel Admin Langganan > Pengguna — popup "Edit Pengguna": tambah kolom editable Tanggal Bergabung & Tanggal Expired; field "Password Baru" DIHAPUS (permintaan owner: "tambahkan tanggal bergabung dan tanggal expired agar bisa diedit. password baru didelete")

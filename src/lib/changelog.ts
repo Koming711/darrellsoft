@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-11-24-v274'
+export const CURRENT_VERSION = '2026-11-24-v275'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,24 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-11-24-v275',
+    date: { id: '24 November 2026', en: '24 November 2026' },
+    title: {
+      id: 'Panel Admin — Kolom "Tanggal Expired" di Kelola Pengguna Kini Selalu Menunjukkan Tanggal Akun (Konsisten dengan Popup Edit)',
+      en: 'Admin Panel — "Tanggal Expired" Column in User Management Now Always Shows the Account Date (Consistent with Edit Popup)',
+    },
+    items: [
+      {
+        id: 'Perbaikan: setelah Tanggal Expired diedit lewat popup "Edit Pengguna", kolom "Tanggal Expired" di tabel Kelola Pengguna kini langsung menunjukkan tanggal yang baru — sebelumnya baris pemilik grup menampilkan tanggal berakhirnya langganan grup (bukan tanggal akun), sehingga tabel tampak tidak berubah setelah diedit',
+        en: 'Fix: after the Expiry Date is edited via the "Edit Pengguna" (Edit User) popup, the "Tanggal Expired" column in the User Management table now immediately shows the new date — previously, group owner rows displayed the group subscription end date (not the account date), so the table appeared unchanged after editing',
+      },
+      {
+        id: 'Kolom "Tanggal Expired" (tampilan desktop, mobile, dan panel detail) kini selalu menampilkan tanggal expired akun — sama persis dengan yang bisa diedit di popup; masa langganan grup tetap tampil di header detail grup',
+        en: 'The "Tanggal Expired" column (desktop view, mobile view, and detail panel) now always shows the account expiry date — exactly what can be edited in the popup; the group subscription period remains visible in the group detail header',
+      },
+    ],
+  },
   {
     version: '2026-11-24-v274',
     date: { id: '24 November 2026', en: '24 November 2026' },

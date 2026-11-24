@@ -153,10 +153,13 @@ const peranGrupLabel = (peran: string) =>
 /** Teks keterangan grup — "Grup william · Owner" */
 const grupKeterangan = (g: Row['grup']) => (g ? `Grup ${g.nama} · ${peranGrupLabel(g.peran)}` : null)
 
-/** Kolom Tanggal Expired utk baris owner grup = akhir langganan grup
- * (mis. 15 Des), bukan validUntil akun (bisa beda). */
-const expiredTampil = (r: Row) =>
-  r.grupDetail ? (r.subscription?.endDate ?? r.expiredAt) : r.expiredAt
+/** Kolom "Tanggal Expired" = tanggal expired AKUN (validUntil/expiredDate) utk
+ * SEMUA baris — konsisten dgn popup "Edit Pengguna" yang mengedit tanggal akun
+ * (Task 102, permintaan owner: "tanggal expire sudah dirubah tapi tidak berubah
+ * di tabelnya" — sebelumnya baris owner grup menampilkan endDate langganan yang
+ * tidak ikut berubah saat edit). Header detail grup tetap menampilkan masa
+ * langganan (terlabel jelas), bukan bagian kolom ini. */
+const expiredTampil = (r: Row) => r.expiredAt
 
 const badgePeranKelas = (peran: string) =>
   peran === 'owner'
