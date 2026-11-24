@@ -196,6 +196,15 @@ function LoginContent() {
       // Arahan lanjut sesuai status langganan (tagihan terbuka / belum pilih paket)
       postLoginTargetRef.current = typeof data.subscriptionRedirect === 'string' ? data.subscriptionRedirect : ''
 
+      // Popup "Selamat! Akun Anda telah aktif" (Task 100): payload dari server
+      // (langganan aktif + flag belum ditandai) disimpan di sessionStorage agar
+      // beranda (/pembukaan) menampilkannya setelah halaman pindah.
+      if (data.welcomeAktif && typeof data.welcomeAktif === 'object') {
+        try {
+          sessionStorage.setItem('dsWelcomeAktif', JSON.stringify(data.welcomeAktif))
+        } catch {}
+      }
+
       // Popup "Akun Demo" dihapus — login langsung lanjut ke arahan berikutnya
       applyThemeAfterLogin()
       // Use hard navigation to ensure DashboardLayout reads fresh auth state

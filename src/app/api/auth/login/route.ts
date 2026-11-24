@@ -254,16 +254,43 @@ async function buildLoginResponse(
   // - Role 'user' (aktivasi manual admin tanpa record langganan) tidak dipaksa ke
   //   /pilih-paket agar alur lama tetap berfungsi — cukup tagihan terbuka yang dicek.
   let subscriptionRedirect: string | null = null
+  // ===== Popup "Selamat! Akun Anda telah aktif" (Task 100) =====
+  // Akun berbayar yang sudah diverifikasi admin (langganan aktif) mendapat popup
+  // selamat datang SEKALI pada login pertama setelah aktivasi: nama paket + masa
+  // berlaku akun. Status "sudah ditampilkan" disimpan di UserSetting key
+  // 'welcome_aktif_shown' — flag baru dibuat saat user MENUTUP popup di beranda
+  // (POST /api/subscription/welcome), sehingga popup tak hilang bila user menutup
+  // browser sebelum sempat melihatnya.
+  let welcomeAktif: { planName: string; endDate: string | null } | null = null
   if (role !== 'admin' && role !== 'superadmin' && role !== 'manager') {
     try {
-      const [openInv, sub] = await Promise.all([
+      const [openInv, sub, welcomeShown] = await Promise.all([
         db.subscriptionInvoice.findFirst({
           where: { userId, status: { in: ['menunggu_pembayaran', 'menunggu_verifikasi'] } },
           orderBy: { createdAt: 'desc' },
           select: { id: true, status: true },
         }),
-        db.customerSubscription.findUnique({ where: { userId }, select: { status: true } }),
+        db.customerSubscription.findUnique({
+          where: { userId },
+          select: { status: true, endDate: true, plan: { select: { name: true } } },
+        }),
+        db.userSetting.findUnique({
+          where: { userId_key: { userId, key: 'welcome_aktif_shown' } },
+          select: { value: true },
+        }).catch(() => null),
       ])
+      if (
+        sub &&
+        sub.status === 'aktif' &&
+        sub.plan?.name &&
+        !welcomeShown?.value &&
+        !openInv // masih ada tagihan terbuka → belum "diverifikasi lengkap"
+      ) {
+        welcomeAktif = {
+          planName: sub.plan.name,
+          endDate: sub.endDate ? new Date(sub.endDate).toISOString() : null,
+        }
+      }
       if (openInv) {
         subscriptionRedirect =
           openInv.status === 'menunggu_verifikasi'
@@ -333,6 +360,7 @@ async function buildLoginResponse(
     permissions: { features, subPermissions },
     subscriptionRedirect,
     grup: grupInfo,
+    ...(welcomeAktif ? { welcomeAktif } : {}),
     ...(demoPopupMessage ? { demoPopupMessage, demoRemainingDays } : {}),
   })
 

@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-11-23-v272'
+export const CURRENT_VERSION = '2026-11-24-v273'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,24 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-11-24-v273',
+    date: { id: '24 November 2026', en: '24 November 2026' },
+    title: {
+      id: 'Popup Selamat pada Login Pertama Setelah Akun Berbayar Diverifikasi Admin',
+      en: 'Congratulations Popup on First Login After Admin Verifies Paid Account',
+    },
+    items: [
+      {
+        id: 'Akun baru yang datanya lengkap, paketnya sudah dibayar, dan sudah diverifikasi admin kini disambut popup "Selamat!!!" pada saat pertama kali login dan masuk: popup menampilkan nama paket yang dibeli serta tanggal berlaku akun s/d kapan',
+        en: 'New accounts with complete data, a paid package, and admin verification are now greeted with a "Selamat!!!" (Congratulations) popup the first time they log in: the popup shows the purchased package name and the account validity date',
+      },
+      {
+        id: 'Popup hanya tampil satu kali — menutupnya menandai status di server, sehingga login berikutnya langsung masuk ke beranda tanpa popup; bila user menutup browser sebelum sempat menutup popup, popup akan tampil lagi pada login berikutnya',
+        en: 'The popup appears only once — closing it marks the status on the server, so the next login goes straight to the home page without the popup; if the user closes the browser before dismissing the popup, it will appear again on the next login',
+      },
+    ],
+  },
   {
     version: '2026-11-23-v272',
     date: { id: '23 November 2026', en: '23 November 2026' },

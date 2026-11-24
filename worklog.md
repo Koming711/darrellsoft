@@ -1,4 +1,22 @@
 ---
+Task ID: 100
+Agent: Main
+Task: Popup "Selamat!!! Akun Anda telah aktif" pada login pertama setelah akun berbayar diverifikasi admin — "di halaman buat akun baru, apabila semua sudah lengkap dan dibayar paketnya dan setelah di verifikasi oleh admin maka pada waktu pertama kali login dan masuk, maka muncul popup selamat !!! akun anda telah aktif,. paket anda adalah... tanggal berlaku akun anda s/d...."
+
+Work Log:
+- INVESTIGASI: alur pendaftaran -> pilih paket -> bayar -> verifikasi admin (reviewPayment di src/lib/subscription.ts) menyetel CustomerSubscription.status='aktif' + endDate + planId, dan mengaktifkan CalonPembeli (demo -> user). Login (src/app/api/auth/login/route.ts) sudah memuat langganan utk hitung subscriptionRedirect — titik natural utk mendeteksi "login pertama setelah aktivasi". Halaman setelah login default = /pembukaan (beranda).
+- DESAIN: payload popup dihitung di LOGIN RESPONSE (bukan polling): utk role non-admin, bila langganan 'aktif' + nama paket ada + TIDAK ada tagihan terbuka + UserSetting key 'welcome_aktif_shown' belum ada -> response berisi welcomeAktif {planName, endDate}. Flag "sudah tampil" BARU dibuat saat user MENUTUP popup (POST /api/subscription/welcome) — popup tidak hilang bila user menutup browser sebelum sempat melihatnya. Popup sekali per aktivasi: renewal/ganti paket tidak memunculkan lagi (flag persist).
+- IMPLEMENTASI (4 file): (1) src/app/api/auth/login/route.ts — Promise.all diperluas: select langganan +plan.name +endDate, +cari flag welcome_aktif_shown (catch non-fatal), bangun welcomeAktif, sertakan di response JSON. (2) ENDPOINT BARU src/app/api/subscription/welcome/route.ts — POST getServerUser -> upsert UserSetting 'welcome_aktif_shown'='1' (idempoten; 401 bila tanpa sesi). (3) src/app/login/page.tsx — setelah sukses login, bila data.welcomeAktif -> sessionStorage.setItem('dsWelcomeAktif', JSON) sebelum redirect. (4) src/app/pembukaan/page.tsx — baca sessionStorage saat mount (validasi + buang bila rusak), Dialog shadcn: ikon centang emerald, judul "Selamat!!!", "Akun Anda telah aktif.", kotak hijau "Paket Anda adalah <paket>." + "Tanggal berlaku akun Anda s/d <tanggal id-ID>.", tombol "Mulai Menggunakan Aplikasi" -> dismiss: hapus sessionStorage + POST ack (fire-and-forget).
+- VERIFIKASI API (curl, data uji murni): akun uji CalonPembeli 'uji-task100' (role user, plaintext password legacy) + SubscriptionPlan 'Paket Uji Task100' + CustomerSubscription aktif endDate+30d -> login 200 dgn welcomeAktif {"planName":"Paket Uji Task100","endDate":"2026-12-24T..."}; POST ack dgn cookie 200 {"ok":true}, tanpa cookie 401; login ke-2 welcomeAktif TIDAK ada lagi.
+- VERIFIKASI BROWSER (agent-browser, golden path): login via form -> landing /pembukaan -> dialog "Selamat!!!" tampil dgn teks persis (Akun Anda telah aktif / Paket Anda adalah Paket Uji Task100 / Tanggal berlaku akun Anda s/d 24 Desember 2026) — screenshot disimpan; klik "Mulai Menggunakan Aplikasi" -> dialog hilang + flag UserSetting terverifikasi di DB (value '1'); hapus DeviceSession (perilaku sah 1-akun-1-perangkat memblokir login ke-2 dgn token baru) -> login ke-2 -> /pembukaan TANPA dialog (hanya greeting beranda), sessionStorage null, tanpa page error.
+- CLEANUP: seluruh data uji dihapus (CalonPembeli, SubscriptionPlan, CustomerSubscription, UserSetting flag, DeviceSession, session Setting, data seeded per-user best-effort) — terverifikasi DB bersih; script uji sementara dihapus.
+- LINT: bunx eslint (login route, welcome route, login page, pembukaan page, changelog) -> bersih; dev.log tanpa error, /api/health 200.
+- VERSI: bump v272 -> v273 (changelog.ts CURRENT_VERSION '2026-11-24-v273' + entri bilingual id/en 2 butir; public/sw.js CACHE_NAME darrell-soft-v273). Belum di-deploy — menunggu perintah "deploy" dari owner.
+
+Stage Summary:
+- Popup sambutan "Selamat!!! Akun Anda telah aktif. Paket Anda adalah <paket>. Tanggal berlaku akun Anda s/d <tanggal>." kini tampil SEKALI pada login pertama akun berbayar yang sudah diverifikasi admin (langganan aktif), persis seperti permintaan owner; popup sekali-per-aktivasi (flag UserSetting dibuat saat popup ditutup), aman bila browser ditutup sebelum popup terlihat, tidak memengaruhi akun demo/langganan menunggu/role admin, dan semua endpoint teruji (positif + negatif 401) tanpa menyentuh data user nyata.
+
+---
 Task ID: 99
 Agent: Main
 Task: File Drop — "download workspace tidak bisa. sepertinya file kebesaran, fix" — tombol Unduh streaming utk file di folder upload

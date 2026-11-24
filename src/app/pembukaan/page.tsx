@@ -52,6 +52,14 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import {
   Table,
   TableBody,
   TableCell,
@@ -313,6 +321,36 @@ export default function PembukaanPage() {
   // Izin grup: anggota tanpa centangan "Profit (Laba Invoice)" tidak melihat Laba Kotor
   const [bisaLihatProfit, setBisaLihatProfit] = useState(true)
   useEffect(() => { setBisaLihatProfit(hasProfitAccess()) }, [])
+
+  // ===== Popup "Selamat! Akun Anda telah aktif" (Task 100) =====
+  // Payload di-set halaman login ke sessionStorage saat server melaporkan
+  // langganan aktif yang belum pernah disambut (UserSetting 'welcome_aktif_shown'
+  // belum ada). Popup tampil SEKALI; menutupnya menandai flag via
+  // POST /api/subscription/welcome — login berikutnya tidak memunculkan lagi.
+  const [welcomeAktif, setWelcomeAktif] = useState<{ planName: string; endDate: string | null } | null>(null)
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem('dsWelcomeAktif')
+      if (!raw) return
+      const parsed: unknown = JSON.parse(raw)
+      if (parsed && typeof parsed === 'object' && typeof (parsed as { planName?: unknown }).planName === 'string') {
+        const p = parsed as { planName: string; endDate?: unknown }
+        setWelcomeAktif({ planName: p.planName, endDate: typeof p.endDate === 'string' ? p.endDate : null })
+      } else {
+        sessionStorage.removeItem('dsWelcomeAktif')
+      }
+    } catch {
+      try { sessionStorage.removeItem('dsWelcomeAktif') } catch {}
+    }
+  }, [])
+
+  const dismissWelcomeAktif = useCallback(() => {
+    setWelcomeAktif(null)
+    try { sessionStorage.removeItem('dsWelcomeAktif') } catch {}
+    // Tandai "sudah ditampilkan" di server — fire and forget, kegagalan hanya
+    // membuat popup tampil lagi di login berikutnya (aman).
+    fetch('/api/subscription/welcome', { method: 'POST' }).catch(() => {})
+  }, [])
 
   /**
    * Muat data beranda lewat SMART CACHE: tampil instan dari data lokal bila
@@ -1192,6 +1230,46 @@ export default function PembukaanPage() {
             )}
           </div>
         </section>
+
+        {/* ===== Popup "Selamat! Akun Anda telah aktif" (Task 100) ===== */}
+        <Dialog
+          open={!!welcomeAktif}
+          onOpenChange={(open) => { if (!open) dismissWelcomeAktif() }}
+        >
+          <DialogContent className="sm:max-w-md" showCloseButton={false}>
+            <DialogHeader className="items-center text-center">
+              <div className="mx-auto mb-1 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
+                <CheckCircle2 className="h-7 w-7" />
+              </div>
+              <DialogTitle className="text-center text-xl">Selamat!!!</DialogTitle>
+              <DialogDescription className="text-center">
+                Akun Anda telah aktif.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 px-4 py-3 text-sm dark:border-emerald-900 dark:bg-emerald-950/40">
+              <p className="text-stone-700 dark:text-zinc-200">
+                Paket Anda adalah{' '}
+                <span className="font-bold text-emerald-700 dark:text-emerald-300">{welcomeAktif?.planName}</span>.
+              </p>
+              {welcomeAktif?.endDate && (
+                <p className="mt-1 text-stone-700 dark:text-zinc-200">
+                  Tanggal berlaku akun Anda s/d{' '}
+                  <span className="font-bold text-stone-900 dark:text-zinc-100">
+                    {new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(welcomeAktif.endDate))}
+                  </span>.
+                </p>
+              )}
+            </div>
+            <DialogFooter>
+              <Button
+                onClick={dismissWelcomeAktif}
+                className="w-full bg-emerald-600 text-white hover:bg-emerald-700 sm:w-auto"
+              >
+                Mulai Menggunakan Aplikasi
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </DashboardLayout>
   )
