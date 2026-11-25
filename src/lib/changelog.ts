@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-11-25-v279'
+export const CURRENT_VERSION = '2026-11-25-v280'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,24 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-11-25-v280',
+    date: { id: '25 November 2026', en: '25 November 2026' },
+    title: {
+      id: 'Alur Daftar Akun Baru: Langsung ke Beranda + Popup Data Perusahaan + Kotak Paket di Beranda',
+      en: 'New-Account Flow: Straight to Home + Company Data Popup + Package Box on Home',
+    },
+    items: [
+      {
+        id: 'Setelah mengirim konfirmasi pembayaran (bukti bayar terunggah) di halaman pembayaran pendaftaran akun baru, aplikasi otomatis langsung masuk ke Beranda dan popup "Lengkapi Data Perusahaan" muncul untuk diisi — setelah disimpan, popup "Menunggu Verifikasi Admin" tampil otomatis sampai pembayaran disetujui',
+        en: 'After sending the payment confirmation (proof uploaded) on the new-account registration payment page, the app goes straight to the Home page and the "Lengkapi Data Perusahaan" (Complete Company Data) popup opens automatically — once saved, the "Waiting for Admin Verification" popup appears automatically until the payment is approved',
+      },
+      {
+        id: 'Baru: kotak tombol nama paket yang dipilih di Beranda — tampil "Menunggu Verifikasi" (amber) selagi pembayaran diperiksa admin, "Aktif s/d …" (emerald) saat langganan berjalan, "Kedaluwarsa" (merah) saat berakhir; mengetuk kotak membuka halaman Langganan Saya',
+        en: 'New: a box-style button showing the selected package name on the Home page — shows "Menunggu Verifikasi" (amber) while the payment is being reviewed, "Aktif s/d …" (emerald) while the subscription is active, "Kedaluwarsa" (red) when expired; tapping the box opens the My Subscription page',
+      },
+    ],
+  },
   {
     version: '2026-11-25-v279',
     date: { id: '25 November 2026', en: '25 November 2026' },

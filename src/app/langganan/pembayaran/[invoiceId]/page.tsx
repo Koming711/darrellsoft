@@ -85,6 +85,11 @@ type Invoice = {
   plan: { name: string; features: string[]; durationDays: number; maxAccounts: number }
 }
 
+// Status langganan akun (dari GET invoice) — 'belum_aktif' = akun pendaftar baru
+// yang belum pernah di-approval admin (dipakai utk memutuskan redirect beranda
+// + popup data perusahaan setelah konfirmasi pembayaran terkirim, Task 107).
+type SubscriptionInfo = { status: string; planName: string | null; endDate: string | null }
+
 type PaymentRow = {
   id: string
   paymentMethod: string
@@ -141,6 +146,8 @@ function PembayaranContent() {
   const [proofDataUrl, setProofDataUrl] = useState('')
   const proofInputRef = useRef<HTMLInputElement>(null)
   const [submitting, setSubmitting] = useState(false)
+  // Status langganan akun — 'belum_aktif' = pendaftar baru (Task 107)
+  const [accountSubStatus, setAccountSubStatus] = useState<string | null>(null)
 
   // Perbesar QRIS: klik/ketuk gambar QR → popup besar agar mudah discan
   // (mobile: gambar memenuhi lebar layar HP — "fit to mobile phone").
@@ -152,10 +159,12 @@ function PembayaranContent() {
         invoice: Invoice
         payments: PaymentRow[]
         settings: PaymentSettings | null
+        subscription?: SubscriptionInfo | null
       }>(`/api/subscription/invoice/${invoiceId}`)
       setInvoice(res.invoice)
       setPayments(res.payments ?? [])
       setSettings(res.settings ?? null)
+      setAccountSubStatus(res.subscription?.status ?? null)
       setInvoiceError(null)
       // Prefill metode & nama pengirim dari pembayaran terakhir (jika ada)
       const last = (res.payments ?? [])[0]
@@ -283,6 +292,21 @@ function PembayaranContent() {
         },
       })
       toast.success('Bukti pembayaran terkirim — menunggu verifikasi admin')
+      // PERMINTAAN OWNER (Task 107): alur DAFTAR AKUN BARU — setelah konfirmasi
+      // pembayaran terkirim, langsung masuk ke Beranda (/pembukaan) dan popup
+      // "Lengkapi Data Perusahaan" muncul otomatis (query ?fill_company=1);
+      // setelah popup disimpan, popup "Menunggu Verifikasi" tampil sendiri
+      // (orkestrasi DashboardLayout). Hanya utk akun pendaftar baru
+      // (langganan belum_aktif) — perpanjangan akun lama TETAP di halaman ini
+      // (status verifikasi + polling otomatis tidak berubah).
+      if (accountSubStatus === 'belum_aktif') {
+        // Popup data perusahaan hanya bila data BELUM diisi (flag dari halaman
+        // daftar; hilang setelah disimpan — hindari popup muncul ulang pd
+        // kirim ulang bukti setelah penolakan admin).
+        const needCompany = localStorage.getItem('companyDataRequired') === 'true'
+        router.replace(needCompany ? '/pembukaan?fill_company=1' : '/pembukaan')
+        return
+      }
       clearProof()
       await loadInvoice()
       // Langsung menuju tampilan halaman Verifikasi (langkah 4) — permintaan owner:

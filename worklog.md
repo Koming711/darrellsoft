@@ -1,4 +1,20 @@
 ---
+Task ID: 107
+Agent: Main
+Task: "dihalaman daftar akun baru, di pembayaran, apabila bukti bayar sudah di kirim. lalu diklik kirim konfirmasi pembayaran, maka otomatis langsung masuk ke halaman beranda dan lalu mengisi popup lengkapi data perusahaan. dan menunggu verifikasi. tambahkan nama paket yang dipilih di halaman beranda. buat seperti kotak tombol. check and fix"
+
+Work Log:
+- Investigasi alur: halaman pembayaran pendaftaran = /langganan/pembayaran/[invoiceId] (tombol "Kirim Konfirmasi Pembayaran"). Setelah submit, halaman LAMA hanya berhenti di status verifikasi (tetap di halaman). Orkestrasi popup beranda SUDAH ada (DashboardLayout): popup "Lengkapi Data Perusahaan" terbuka via ?fill_company=1 / flag localStorage companyDataRequired (diset halaman /daftar saat registrasi), dan popup "Aplikasi Belum Dapat Digunakan / Menunggu Verifikasi Admin" (SubscriptionWaitingPopup) sengaja DITUNDA selagi popup perusahaan terbuka — muncul otomatis setelah data perusahaan disimpan. Yang kurang HANYA redirect-nya.
+- FIX 1 (src/app/langganan/pembayaran/[invoiceId]/page.tsx): setelah bukti terkirim, bila langganan akun = 'belum_aktif' (pendaftar baru — status langganan kini ikut dikirim GET invoice) → router.replace ke /pembukaan?fill_company=1 (popup perusahaan langsung terbuka); bila flag companyDataRequired sudah terhapus (data perusahaan pernah diisi, mis. kirim ulang bukti setelah penolakan admin) → /pembukaan polos. Perpanjangan/ganti paket akun lama TIDAK berubah (tetap di halaman verifikasi dgn polling).
+- FIX 2 (API /api/beranda + /api/subscription/my): langgananSaya ditambah field subscriptionStatus (status langganan mentah) + fallback planName dari tagihan terbuka — penting: utk pendaftar baru CustomerSubscription.planId masih null (diset saat approval), jadi tanpa fallback nama paket TIDAK muncul di beranda selagi menunggu verifikasi.
+- FIX 3 (src/app/pembukaan/page.tsx): kotak tombol nama paket di beranda (data-testid kotak-paket, tepat di atas sapaan): ikon paket + "Paket {nama}" + badge status — amber "Menunggu Verifikasi" (belum_aktif) / emerald "Aktif s/d {tgl}" / amber "Berakhir dalam N hari" / merah "Kedaluwarsa"; klik → halaman Langganan Saya. Responsif (dites 1280px & 375px).
+- E2E browser (akun uji sendiri e2e_t107 role 'demo' = role registrasi nyata + invoice Pro menunggu_pembayaran, dihapus semua beserta payment/notification/audit/setting/device session setelahnya): bukti diunggah via inject DataTransfer (CLI upload tidak mendukung input hidden) → klik "Kirim Konfirmasi Pembayaran" → URL berubah ke /pembukaan + toast sukses → popup "Lengkapi Data Perusahaan" TERBUKA otomatis → diisi (nama/alamat/telepon) + simpan → popup "Aplikasi Belum Dapat Digunakan / MENUNGGU VERIFIKASI ADMIN" muncul OTOMATIS (berisi nomor tagihan, Paket Pro, Rp 199.137, status Menunggu Verifikasi) → ditutup → kotak "Paket Pro — Menunggu Verifikasi" tampil di beranda → klik kotak → masuk /langganan-saya. verify-session API dicek langsung: allowed=false reason=menunggu_verifikasi.
+- Catatan teknis: role 'user' di-exempt dari subscription gate (akun lama aktivasi manual) — popup menunggu verifikasi memang hanya utk registrasi baru (role 'demo' dari /api/auth/register, berubah 'user' saat approval). E2E awal dengan role 'user' justru membuktikan exempt bekerja.
+- eslint bersih (6 file); bump v279 → v280 (changelog bilingual + sw CACHE_NAME); belum deploy.
+
+Stage Summary: selesai — alur daftar akun baru kini: kirim konfirmasi pembayaran → otomatis masuk Beranda → popup "Lengkapi Data Perusahaan" terbuka → setelah disimpan popup "Menunggu Verifikasi" tampil → nama paket yang dipilih tampil sebagai kotak tombol di beranda (klik → Langganan Saya). Perpanjangan akun lama tidak berubah.
+
+---
 Task ID: 106
 Agent: Main
 Task: "dihalaman hitung cetakan, tulisan simpan ke master barang di tombol diganti jadi simpan ke harga customer. check and fix"

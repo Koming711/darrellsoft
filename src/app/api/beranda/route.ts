@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getServerUser, getDataFilter , requireGroupMenu } from '@/lib/server-auth'
-import { accountExpiryStatus } from '@/lib/subscription'
+import { accountExpiryStatus, INVOICE_STATUS } from '@/lib/subscription'
 
 /**
  * GET /api/beranda — agregat data untuk halaman Beranda (/pembukaan).
@@ -78,9 +78,24 @@ export async function GET(request: NextRequest) {
     const subSaya = user?.id
       ? await db.customerSubscription.findUnique({
           where: { userId: user.id },
-          select: { endDate: true, plan: { select: { name: true } } },
+          select: { status: true, endDate: true, plan: { select: { name: true } } },
         })
       : null
+    // PERMINTAAN OWNER (Task 107): nama paket yang dipilih harus tampil di beranda
+    // juga selagi MENUNGGU VERIFIKASI — utk pendaftar baru sub.planId masih null
+    // (baru diset saat approval), jadi fallback ke nama paket di tagihan terbuka.
+    let displayPlanName = subSaya?.plan?.name ?? null
+    if (user?.id && !displayPlanName) {
+      const openSubInv = await db.subscriptionInvoice.findFirst({
+        where: {
+          userId: user.id,
+          status: { in: [INVOICE_STATUS.MENUNGGU_PEMBAYARAN, INVOICE_STATUS.MENUNGGU_VERIFIKASI] },
+        },
+        orderBy: { createdAt: 'desc' },
+        select: { planName: true },
+      })
+      if (openSubInv?.planName) displayPlanName = openSubInv.planName
+    }
     const langgananSaya = user?.id
       ? {
           status: expiry.status,
@@ -89,7 +104,10 @@ export async function GET(request: NextRequest) {
               ? new Date(validUntilRaw).toISOString()
               : null,
           daysLeft: expiry.daysLeft,
-          planName: subSaya?.plan?.name ?? null,
+          planName: displayPlanName,
+          // Status langganan mentah (belum_aktif = menunggu verifikasi pembayaran,
+          // aktif/akan_berakhir/kedaluwarsa/ditangguhkan) — dipakai kotak paket beranda
+          subscriptionStatus: subSaya?.status ?? null,
         }
       : null
 

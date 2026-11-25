@@ -10,6 +10,7 @@ import {
   derivedInvoiceStatus,
   subscriptionDaysLeft,
   accountExpiryStatus,
+  INVOICE_STATUS,
 } from '@/lib/subscription'
 import { ensureExpiryRemindersForUser, stripReminderRef } from '@/lib/subscription-reminders'
 
@@ -63,6 +64,14 @@ export async function GET(request: NextRequest) {
       })),
     }))
 
+    // PERMINTAAN OWNER (Task 107): nama paket tampil di beranda juga selagi
+    // MENUNGGU VERIFIKASI — utk pendaftar baru sub.planId masih null (diset saat
+    // approval), fallback ke nama paket tagihan terbuka terbaru.
+    const openSubInv = invoices.find(
+      (inv) => inv.status === INVOICE_STATUS.MENUNGGU_PEMBAYARAN || inv.status === INVOICE_STATUS.MENUNGGU_VERIFIKASI,
+    )
+    const displayPlanName = sub.plan?.name ?? openSubInv?.planName ?? null
+
     return NextResponse.json({
       user: customer,
       subscription: {
@@ -84,7 +93,10 @@ export async function GET(request: NextRequest) {
             ? new Date(customer.validUntil).toISOString()
             : null,
         daysLeft: accountExpiryStatus(customer.validUntil).daysLeft,
-        planName: sub.plan?.name ?? null,
+        planName: displayPlanName,
+        // Status langganan mentah (belum_aktif = menunggu verifikasi pembayaran) —
+        // dipakai kotak paket beranda (Task 107)
+        subscriptionStatus: sub.status,
       },
       invoices: invoicesSafe,
       notifications: notifications.map((n) => ({ ...n, body: stripReminderRef(n.body) })),
