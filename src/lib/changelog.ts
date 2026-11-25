@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-11-25-v278'
+export const CURRENT_VERSION = '2026-11-25-v279'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,24 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-11-25-v279',
+    date: { id: '25 November 2026', en: '25 November 2026' },
+    title: {
+      id: 'Tombol "Simpan ke Harga Customer" di Halaman Hitung Cetakan',
+      en: '"Save to Customer Price" Button on the Print Calculation Page',
+    },
+    items: [
+      {
+        id: 'Perubahan label: tombol "Simpan ke Master Barang" di halaman Hitung Cetakan diganti menjadi "Simpan ke Harga Customer" (versi desktop dan mobile) — nama tombol kini sesuai fungsinya: perhitungan tersimpan sebagai harga khusus untuk customer yang dipilih',
+        en: 'Label change: the "Simpan ke Master Barang" (Save to Item Master) button on the Print Calculation page is renamed to "Simpan ke Harga Customer" (Save to Customer Price) on both desktop and mobile — the button name now matches its function: the calculation is saved as a dedicated price for the selected customer',
+      },
+      {
+        id: 'Pesan konfirmasi ikut disesuaikan: setelah menyimpan dengan customer terpilih muncul "tersimpan ke Harga Customer" (tanpa customer tetap "tersimpan ke Master Barang"), sehingga umpan balik konsisten dengan nama tombol',
+        en: 'Confirmation messages updated to match: saving with a selected customer now shows "tersimpan ke Harga Customer" (without a customer it still says "tersimpan ke Master Barang"), keeping the feedback consistent with the button name',
+      },
+    ],
+  },
   {
     version: '2026-11-25-v278',
     date: { id: '25 November 2026', en: '25 November 2026' },

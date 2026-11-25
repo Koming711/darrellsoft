@@ -1,4 +1,17 @@
 ---
+Task ID: 106
+Agent: Main
+Task: "dihalaman hitung cetakan, tulisan simpan ke master barang di tombol diganti jadi simpan ke harga customer. check and fix"
+
+Work Log:
+- Investigasi: tombol "Simpan ke Master Barang" di halaman /hitung-cetakan ada 2 varian (desktop + mobile) di src/app/hitung-cetakan/page.tsx. Fungsi handleSaveToMaster menyimpan perhitungan sebagai barang via POST /api/items — dan bila nama customer cocok dengan Master Customer, barang OTOMATIS terdaftar sebagai BarangCustomer (harga khusus customer, unik barangId+customerId, harga = harga jual/pcs). Jadi label baru "Simpan ke Harga Customer" sesuai fungsi nyata (harga khusus customer memang tercatat); perilaku kode TIDAK diubah, hanya label dan pesan.
+- Perubahan (semua user-visible): (1) tombol desktop & mobile "Simpan ke Master Barang" → "Simpan ke Harga Customer"; (2) label terkunci setelah simpan "Sudah Tersimpan di Master" → "Sudah Tersimpan di Harga Customer"; (3) toast error nama kosong → "… menyimpan ke Harga Customer"; (4) toast sukses kini kontekstual: dengan customer cocok "Barang … tersimpan ke Harga Customer", tanpa customer tetap "tersimpan ke Master Barang" (akurat karena BarangCustomer hanya dibuat bila customer cocok); (5) toast gagal → "Gagal menyimpan ke Harga Customer"; (6) komentar kode menyebut nama tombol baru.
+- E2E browser (akun uji sendiri e2e_t106, dibuat lalu DIHAPUS beserta device session-nya): /hitung-cetakan render normal; a11y snapshot 1280px → button "Simpan ke Harga Customer" (disabled karena total 0 — perilaku benar); viewport 375px → button "Simpan ke Harga Customer" juga tampil; screenshot desktop + mobile diperiksa visual; rg memastikan 0 sisa string "Simpan ke Master Barang" / "Sudah Tersimpan di Master" di src/.
+- eslint bersih (2 file berubah); bump v278 → v279 (changelog bilingual 2 item + sw CACHE_NAME); belum deploy.
+
+Stage Summary: selesai — tombol di Hitung Cetakan kini berlabel "Simpan ke Harga Customer" (desktop + mobile) dengan pesan sukses/gagal yang konsisten; logika simpan tidak berubah (barang tetap dibuat dan harga khusus customer tercatat saat customer dipilih).
+
+---
 Task ID: 105
 Agent: Main
 Task: "di akun bambang expired kenapa tanggal 24 jan 2027. harusnya sesuai dengan masa berlaku paket yang dipilih. check and fix"

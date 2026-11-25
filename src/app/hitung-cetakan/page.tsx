@@ -1600,7 +1600,7 @@ function HitungCetakanPage() {
   const handleSaveToMaster = async () => {
     const name = formData.printName.trim()
     if (!name) {
-      toast.error('Isi Nama Cetakan dulu sebelum menyimpan ke Master Barang')
+      toast.error('Isi Nama Cetakan dulu sebelum menyimpan ke Harga Customer')
       return
     }
     if (summaryHargaPerlembar <= 0) {
@@ -1628,17 +1628,17 @@ function HitungCetakanPage() {
       if (res.ok) {
         const data = await res.json().catch(() => null)
         const code = data?.item?.code ? ` (${data.item.code})` : ''
-        toast.success(`Barang "${name}"${code} tersimpan ke Master Barang`, {
+        toast.success(`Barang "${name}"${code}${custMatch ? ' tersimpan ke Harga Customer' : ' tersimpan ke Master Barang'}`, {
           description: `Jual Rp ${Math.round(summaryHargaPerlembar).toLocaleString('id-ID')}/pcs · Modal Rp ${Math.round(summaryHargaModal).toLocaleString('id-ID')}/pcs${custMatch ? ` · Pelanggan: ${custMatch.name}` : ''}`,
         })
         setSavedItemSnapshot(itemSavePayload)
         notifyDataChange('items')
       } else {
         const err = await res.json().catch(() => null)
-        toast.error(err?.error || 'Gagal menyimpan ke Master Barang')
+        toast.error(err?.error || 'Gagal menyimpan ke Harga Customer')
       }
     } catch {
-      toast.error('Gagal menyimpan ke Master Barang')
+      toast.error('Gagal menyimpan ke Harga Customer')
     }
     setSavingItem(false)
   }
@@ -3153,9 +3153,9 @@ function HitungCetakanPage() {
                 <Button onClick={resetForm} variant="outline" className="flex-1 h-10 text-sm"><RotateCcw className="w-4 h-4 mr-1.5" /> Reset</Button>
               </div>
               <div className="lg:hidden px-3 pb-3">
-                <Button onClick={handleSaveToMaster} disabled={!hasGrandTotal || savingItem || itemSaveLocked} title={itemSaveLocked ? 'Sudah tersimpan — ubah data untuk bisa menyimpan lagi' : undefined} className="w-full h-10 text-sm font-semibold bg-teal-600 hover:bg-teal-700 text-white disabled:bg-slate-400"><Package className="w-4 h-4 mr-1.5" /> {itemSaveLocked ? 'Sudah Tersimpan di Master' : savingItem ? 'Menyimpan...' : 'Simpan ke Master Barang'}</Button>
+                <Button onClick={handleSaveToMaster} disabled={!hasGrandTotal || savingItem || itemSaveLocked} title={itemSaveLocked ? 'Sudah tersimpan — ubah data untuk bisa menyimpan lagi' : undefined} className="w-full h-10 text-sm font-semibold bg-teal-600 hover:bg-teal-700 text-white disabled:bg-slate-400"><Package className="w-4 h-4 mr-1.5" /> {itemSaveLocked ? 'Sudah Tersimpan di Harga Customer' : savingItem ? 'Menyimpan...' : 'Simpan ke Harga Customer'}</Button>
               </div>
-              {/* Simulasi Cepat (mobile): dipindah ke bawah tombol Simpan ke Master Barang */}
+              {/* Simulasi Cepat (mobile): dipindah ke bawah tombol Simpan ke Harga Customer */}
               {simulasiCard}
               </div>{/* end mobile-only wrapper */}
             </div>{/* end column 1 card */}
@@ -3459,7 +3459,7 @@ function HitungCetakanPage() {
                   <Button onClick={handlePreview} disabled={!hasGrandTotal} className="h-8 text-[11px] font-semibold bg-blue-600 hover:bg-blue-700 text-white disabled:bg-slate-400"><Eye className="w-3.5 h-3.5 mr-1" /> Preview</Button>
                   <Button onClick={handleWhatsApp} disabled={!hasGrandTotal} className="h-8 text-[11px] font-semibold bg-green-600 hover:bg-green-700 text-white disabled:bg-slate-400"><MessageCircle className="w-3.5 h-3.5 mr-1" /> WhatsApp</Button>
                 </div>
-                <Button onClick={handleSaveToMaster} disabled={!hasGrandTotal || savingItem || itemSaveLocked} title={itemSaveLocked ? 'Sudah tersimpan — ubah data untuk bisa menyimpan lagi' : undefined} className="w-full h-8 text-[11px] font-semibold bg-teal-600 hover:bg-teal-700 text-white disabled:bg-slate-400"><Package className="w-3.5 h-3.5 mr-1" /> {itemSaveLocked ? 'Sudah Tersimpan di Master' : savingItem ? 'Menyimpan...' : 'Simpan ke Master Barang'}</Button>
+                <Button onClick={handleSaveToMaster} disabled={!hasGrandTotal || savingItem || itemSaveLocked} title={itemSaveLocked ? 'Sudah tersimpan — ubah data untuk bisa menyimpan lagi' : undefined} className="w-full h-8 text-[11px] font-semibold bg-teal-600 hover:bg-teal-700 text-white disabled:bg-slate-400"><Package className="w-3.5 h-3.5 mr-1" /> {itemSaveLocked ? 'Sudah Tersimpan di Harga Customer' : savingItem ? 'Menyimpan...' : 'Simpan ke Harga Customer'}</Button>
                 <Button onClick={resetForm} variant="outline" className="w-full h-8 text-[11px] font-semibold"><RotateCcw className="w-3.5 h-3.5 mr-1" /> Reset Form</Button>
               </div>
             </div>
