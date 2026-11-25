@@ -122,6 +122,30 @@ export function subscriptionDaysLeft(endDate: Date | string | null): number | nu
   return Math.ceil((end.getTime() - Date.now()) / DAY_MS)
 }
 
+// ===== STATUS MASA AKTIF AKUN (Task 103) =====
+/**
+ * Status masa aktif AKUN berdasarkan batas login (Pengguna.validUntil /
+ * CalonPembeli.expiredDate) — tanggal yang sama yg dipakai Panel Admin
+ * (Task 101/102) dan pengecekan login. Status turunan:
+ *   sudah lewat          → kedaluwarsa (banner merah)
+ *   ≤ EXPIRY_WARNING_DAYS → akan_berakhir (banner amber)
+ *   lebih                → aktif
+ *   tanpa tanggal        → tanpa_batas
+ */
+export type AccountExpiryState = {
+  status: 'aktif' | 'akan_berakhir' | 'kedaluwarsa' | 'tanpa_batas'
+  daysLeft: number | null
+}
+export function accountExpiryStatus(validUntil: Date | string | null | undefined): AccountExpiryState {
+  if (!validUntil) return { status: 'tanpa_batas', daysLeft: null }
+  const ms = new Date(validUntil).getTime()
+  if (Number.isNaN(ms)) return { status: 'tanpa_batas', daysLeft: null }
+  const daysLeft = Math.ceil((ms - Date.now()) / DAY_MS)
+  if (daysLeft < 0) return { status: 'kedaluwarsa', daysLeft }
+  if (daysLeft <= EXPIRY_WARNING_DAYS) return { status: 'akan_berakhir', daysLeft }
+  return { status: 'aktif', daysLeft }
+}
+
 /** Status tagihan turunan — tagihan menunggu_pembayaran yang lewat dueDate → kedaluwarsa. */
 export function derivedInvoiceStatus(inv: { status: string; dueDate: Date | string }): string {
   if (inv.status !== INVOICE_STATUS.MENUNGGU_PEMBAYARAN) return inv.status
@@ -289,6 +313,8 @@ export interface CustomerInfo {
   nomorHP: string
   role: string
   source: 'pengguna' | 'calon'
+  /** Batas masa aktif akun: Pengguna.validUntil / CalonPembeli.expiredDate (Task 103) */
+  validUntil: Date | string | null
 }
 
 /** Cari pelanggan berdasarkan userId — cek Pengguna dulu, lalu CalonPembeli. */
@@ -296,12 +322,12 @@ export async function findCustomerById(userId: string): Promise<CustomerInfo | n
   if (!userId) return null
   const p = await db.pengguna.findUnique({
     where: { id: userId },
-    select: { id: true, username: true, namaLengkap: true, email: true, nomorHP: true, role: true },
+    select: { id: true, username: true, namaLengkap: true, email: true, nomorHP: true, role: true, validUntil: true },
   })
   if (p) return { ...p, source: 'pengguna' }
   const c = await db.calonPembeli.findUnique({
     where: { id: userId },
-    select: { id: true, username: true, nama: true, email: true, nomorHP: true, role: true },
+    select: { id: true, username: true, nama: true, email: true, nomorHP: true, role: true, expiredDate: true },
   })
   if (c) {
     return {
@@ -312,6 +338,7 @@ export async function findCustomerById(userId: string): Promise<CustomerInfo | n
       nomorHP: c.nomorHP,
       role: c.role ?? 'demo',
       source: 'calon',
+      validUntil: c.expiredDate,
     }
   }
   return null

@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-11-24-v275'
+export const CURRENT_VERSION = '2026-11-25-v276'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,24 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-11-25-v276',
+    date: { id: '25 November 2026', en: '25 November 2026' },
+    title: {
+      id: 'Beranda — Tanda Jelas Saat Langganan Berakhir / Hampir Berakhir',
+      en: 'Home — Clear Indicator When the Subscription Has Expired / Is About to Expire',
+    },
+    items: [
+      {
+        id: 'Baru: saat masa aktif akun sudah lewat, halaman Beranda kini menampilkan banner MERAH mencolok "Langganan Telah Berakhir" di paling atas (berisi tanggal berakhir + tombol Perpanjang Sekarang) — sebelumnya tidak ada tanda apa pun sehingga pengguna tidak sadar langganannya sudah berakhir',
+        en: 'New: when the account validity period has passed, the Home page now shows a prominent RED banner "Langganan Telah Berakhir" (Subscription Has Ended) at the very top — with the end date and a "Perpanjang Sekarang" (Renew Now) button — previously there was no indicator at all, so users did not realize their subscription had expired',
+      },
+      {
+        id: 'Peringatan dini: 7 hari sebelum masa aktif habis, Beranda menampilkan banner KUNING "Langganan Akan Berakhir" (sisa hari + tanggal berakhir + tombol perpanjang); banner otomatis hilang saat langganan kembali aktif dan selalu menampilkan status TERBARU (tidak terpaku cache) — sumber tanggal sama dengan batas login & Panel Admin',
+        en: 'Early warning: within 7 days of expiry, the Home page shows an AMBER banner "Langganan Akan Berakhir" (Subscription About to End) with the remaining days, end date, and a renew button; the banner disappears automatically once the subscription is active again and always reflects the LATEST status (never stuck on cache) — sourced from the same account expiry date used by the login boundary and the Admin Panel',
+      },
+    ],
+  },
   {
     version: '2026-11-24-v275',
     date: { id: '24 November 2026', en: '24 November 2026' },

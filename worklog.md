@@ -1,4 +1,22 @@
 ---
+Task ID: 103
+Agent: Main
+Task: "di halaman beranda akun, buat tanda yang jelas expired langganan" — banner mencolok di Beranda (/pembukaan) saat langganan berakhir / hampir berakhir
+
+Work Log:
+- DIAGNOSIS: Beranda tidak menampilkan indikator masa aktif akun sama sekali — hanya kotak Grup (grupRingkas) yg menampilkan status langganan utk anggota grup; akun biasa (validUntil/expiredDate lewat) tampil normal tanpa peringatan apapun. Payload /api/beranda juga tidak memuat info langganan, dan smartGet bisa menyajikan cache basi — status langganan wajib segar.
+- BACKEND: (1) src/lib/subscription.ts — helper baru accountExpiryStatus(validUntil) → {status: aktif|akan_berakhir|kedaluwarsa|tanpa_batas, daysLeft}, threshold 7 hari (EXPIRY_WARNING_DAYS, konsisten dgn status langganan); sumber tanggal = batas login AKUN (Pengguna.validUntil / CalonPembeli.expiredDate) yg sama dgn Panel Admin (Task 101/102); findCustomerById kini ikut mengembalikan validUntil (tipe CustomerInfo ditambah). (2) GET /api/beranda — field baru langgananSaya {status, accountValidUntil, daysLeft, planName} di response. (3) GET /api/subscription/my (force-dynamic, tak pernah di-cache) — field baru langgananSaya yg sama → sumber segar.
+- FRONTEND (pembukaan/page.tsx): banner full-width di PALING ATAS Beranda (role=alert, data-testid=banner-langganan): KEDALUWARSA → merah (AlertTriangle, "Langganan Telah Berakhir", tanggal berakhir, tombol merah "Perpanjang Sekarang" → /langganan-saya); ≤ 7 hari → amber (AlarmClock, "Langganan Akan Berakhir", "berakhir dalam N hari lagi", tombol amber). Status = langgananFresh ?? payload beranda — useEffect fetch /api/subscription/my saat mount + visibilitychange (pola SubscriptionPendingBanner) sehingga begitu akun diperpanjang/admin ubah tanggal expired, banner berubah/hilang segera tanpa nunggu cache beranda basi; aktif/tanpa_batas → tanpa banner.
+- E2E (akun uji sendiri, dihapus semua setelahnya): seed Pengguna e2e_banerview; API curl x-user-id → kedaluwarsa (-3h, daysLeft -3), akan_berakhir (+3h), aktif (+30h), tanpa_batas (null) — semua tepat. Browser (cookies+localStorage auth): banner merah tampil "Masa aktif akun Anda berakhir pada 22 Nov 2026", tombol → pindah ke Langganan Saya; ubah DB ke +3h tanpa logout → banner OTOMATIS jadi amber "berakhir dalam 3 hari lagi — 28 Nov 2026" (fresh override menang atas cache basi); +30h → banner hilang, halaman normal; screenshot desktop+mobile (375px) — banner stack vertikal rapi, tombol 44px.
+- eslint (4 file berubah + changelog/sw) bersih; bump v275 → v276 (changelog bilingual + sw CACHE_NAME); belum deploy
+
+Stage Summary:
+- Beranda kini punya tanda yang jelas utk langganan expired: banner merah (sudah berakhir) / amber (≤ 7 hari lagi) di paling atas, berisi tanggal berakhir + tombol Perpanjang Sekarang ke /langganan-saya.
+- Status selalu segar (fetch force-dynamic saat mount & tab kembali aktif) — aman terhadap cache beranda; sumber tanggal = batas login akun (validUntil/expiredDate) yg konsisten dgn popup Edit Pengguna & login.
+- Superadmin/admin (validUntil null) & akun aktif > 7 hari tidak melihat banner — tidak ada noise.
+- Version: v276 (2026-11-25-v276); belum deploy.
+
+---
 Task ID: 102
 Agent: Main
 Task: Fix "di halaman kelola pengguna, tanggal expire sudah dirubah tapi kenapa tidak berubah ditabelnya?" — kolom Tanggal Expired tabel kini selalu = tanggal akun (konsisten dgn popup edit)

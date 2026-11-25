@@ -9,6 +9,7 @@ import {
   derivedSubscriptionStatus,
   derivedInvoiceStatus,
   subscriptionDaysLeft,
+  accountExpiryStatus,
 } from '@/lib/subscription'
 import { ensureExpiryRemindersForUser, stripReminderRef } from '@/lib/subscription-reminders'
 
@@ -70,6 +71,20 @@ export async function GET(request: NextRequest) {
         planPrice: sub.plan?.monthlyPrice ?? null,
         status,
         daysLeft: subscriptionDaysLeft(sub.endDate),
+      },
+      // Indikator masa aktif AKUN (Task 103) — dipakai banner "Langganan
+      // Berakhir / Akan Berakhir" di Beranda. Endpoint ini force-dynamic
+      // (tidak pernah di-cache) sehingga banner selalu segar: begitu admin
+      // memperpanjang / owner mengubah tanggal expired, banner berubah
+      // begitu tab kembali aktif — tanpa menunggu cache beranda kadaluarsa.
+      langgananSaya: {
+        status: accountExpiryStatus(customer.validUntil).status,
+        accountValidUntil:
+          customer.validUntil && !Number.isNaN(new Date(customer.validUntil).getTime())
+            ? new Date(customer.validUntil).toISOString()
+            : null,
+        daysLeft: accountExpiryStatus(customer.validUntil).daysLeft,
+        planName: sub.plan?.name ?? null,
       },
       invoices: invoicesSafe,
       notifications: notifications.map((n) => ({ ...n, body: stripReminderRef(n.body) })),

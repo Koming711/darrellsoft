@@ -29,6 +29,7 @@ import {
   Coins,
   Building2,
   Sparkles,
+  AlertTriangle,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
@@ -44,6 +45,7 @@ import {
 } from 'recharts'
 import { DashboardLayout } from '@/components/dashboard-layout'
 import { smartGet } from '@/lib/smart-fetch'
+import { authFetch } from '@/lib/auth-fetch'
 import { formatRupiah } from '@/lib/format'
 import { hasProfitAccess } from '@/lib/permissions'
 import { startNavigation } from '@/components/navigation-progress'
@@ -129,6 +131,14 @@ interface BerandaData {
     endDate: string | null
     /** PERMINTAAN OWNER (Task 78): daftar anggota aktif — tampil langsung di beranda */
     anggota?: { namaLengkap: string; username: string | null; peran: string }[]
+  } | null
+  /** Indikator langganan akun sendiri (Task 103): batas masa aktif akun
+   *  (Pengguna.validUntil / CalonPembeli.expiredDate = batas login) */
+  langgananSaya?: {
+    status: 'aktif' | 'akan_berakhir' | 'kedaluwarsa' | 'tanpa_batas'
+    accountValidUntil: string | null
+    daysLeft: number | null
+    planName: string | null
   } | null
 }
 
@@ -381,6 +391,38 @@ export default function PembukaanPage() {
     load()
   }, [load])
 
+  // ===== Status langganan SEGAR (Task 103) =====
+  // Payload /api/beranda bisa berasal dari smart cache (bisa basi beberapa
+  // menit). Status masa aktif akun HARUS segar: begitu admin memperpanjang /
+  // owner mengubah tanggal expired, banner merah/amber di beranda harus
+  // berubah begitu halaman dibuka atau tab kembali aktif. /api/subscription/my
+  // = force-dynamic (tidak pernah di-cache) — pola sama dgn banner
+  // SubscriptionPendingBanner.
+  const [langgananFresh, setLanggananFresh] = useState<BerandaData['langgananSaya']>(null)
+  const loadLanggananFresh = useCallback(() => {
+    authFetch('/api/subscription/my')
+      .then(async (r) => {
+        if (!r.ok) {
+          setLanggananFresh(null)
+          return
+        }
+        const j: unknown = await r.json()
+        const lg = (j as { langgananSaya?: BerandaData['langgananSaya'] })?.langgananSaya ?? null
+        setLanggananFresh(lg)
+      })
+      .catch(() => {
+        /* jaringan gagal — biarkan nilai sebelumnya (dari payload beranda) */
+      })
+  }, [])
+  useEffect(() => {
+    loadLanggananFresh()
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') loadLanggananFresh()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [loadLanggananFresh])
+
   const navigate = useCallback(
     (path: string) => {
       startNavigation()
@@ -403,6 +445,19 @@ export default function PembukaanPage() {
   const role = s?.user?.role ?? ''
   const canSeeFinance = role !== 'user' && role !== 'demo'
 
+  // ===== Indikator langganan (Task 103) =====
+  // PERMINTAAN OWNER: tanda yang JELAS di beranda saat langganan berakhir /
+  // hampir berakhir — banner merah (kedaluwarsa) atau amber (≤ 7 hari).
+  // Sumber tanggal = batas login akun (validUntil/expiredDate), sama dgn Panel Admin.
+  const langganan = langgananFresh ?? s?.langgananSaya ?? null
+  const langgananExpired = langganan?.status === 'kedaluwarsa'
+  const langgananSoon = langganan?.status === 'akan_berakhir'
+  const langgananTgl = langganan?.accountValidUntil ? formatTanggalID(langganan.accountValidUntil) : '-'
+  const langgananDaysText =
+    langganan?.daysLeft != null && langganan.daysLeft > 0
+      ? `dalam ${langganan.daysLeft} hari lagi`
+      : 'hari ini'
+
   // Data donut status (hapus slice bernilai 0)
   const statusTotal = s ? s.status.lunas + s.status.belum + s.status.jatuhTempo : 0
   const statusData = s
@@ -424,6 +479,67 @@ export default function PembukaanPage() {
   return (
     <DashboardLayout title="Beranda">
       <div className="space-y-5 md:space-y-6">
+        {/* ===== Banner Langganan Berakhir / Akan Berakhir (Task 103) ===== */}
+        {/* PERMINTAAN OWNER: tanda yang jelas expired langganan di beranda —
+            tampil PALING ATAS, penuh, tidak bisa diabaikan. Merah = sudah
+            berakhir, amber = berakhir ≤ 7 hari. Sesi masih hidup (10 tahun)
+            sehingga akun expired yang belum logout tetap melihat banner ini. */}
+        {(langgananExpired || langgananSoon) && (
+          <div
+            role="alert"
+            data-testid="banner-langganan"
+            className={`flex flex-col gap-3 rounded-xl border-2 p-4 sm:flex-row sm:items-center sm:gap-4 ${
+              langgananExpired
+                ? 'border-red-300 bg-red-50 dark:border-red-900 dark:bg-red-950/40'
+                : 'border-amber-300 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/40'
+            }`}
+          >
+            <div className="flex min-w-0 flex-1 items-start gap-3">
+              {langgananExpired ? (
+                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-red-600 dark:text-red-400" aria-hidden="true" />
+              ) : (
+                <AlarmClock className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+              )}
+              <div className="min-w-0">
+                <p
+                  className={`text-sm font-bold ${
+                    langgananExpired ? 'text-red-700 dark:text-red-300' : 'text-amber-800 dark:text-amber-300'
+                  }`}
+                >
+                  {langgananExpired ? 'Langganan Telah Berakhir' : 'Langganan Akan Berakhir'}
+                  {langganan?.planName ? ` — Paket ${langganan.planName}` : ''}
+                </p>
+                <p
+                  className={`mt-0.5 text-xs sm:text-[13px] ${
+                    langgananExpired ? 'text-red-700/90 dark:text-red-300/90' : 'text-amber-800/90 dark:text-amber-300/90'
+                  }`}
+                >
+                  {langgananExpired ? (
+                    <>
+                      Masa aktif akun Anda berakhir pada{' '}
+                      <span className="font-semibold">{langgananTgl}</span>. Perpanjang sekarang agar aplikasi tetap
+                      dapat digunakan tanpa gangguan.
+                    </>
+                  ) : (
+                    <>
+                      Masa aktif akun Anda berakhir {langgananDaysText} —{' '}
+                      <span className="font-semibold">{langgananTgl}</span>. Perpanjang sekarang agar tidak terputus.
+                    </>
+                  )}
+                </p>
+              </div>
+            </div>
+            <Button
+              onClick={() => navigate('/langganan-saya')}
+              className={`min-h-[44px] shrink-0 font-semibold text-white ${
+                langgananExpired ? 'bg-red-600 hover:bg-red-700' : 'bg-amber-600 hover:bg-amber-700'
+              }`}
+            >
+              Perpanjang Sekarang
+            </Button>
+          </div>
+        )}
+
         {/* ===== Header ===== */}
         <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
           <div className="min-w-0">

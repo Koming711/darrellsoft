@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getServerUser, getDataFilter , requireGroupMenu } from '@/lib/server-auth'
+import { accountExpiryStatus } from '@/lib/subscription'
 
 /**
  * GET /api/beranda — agregat data untuk halaman Beranda (/pembukaan).
@@ -55,14 +56,42 @@ export async function GET(request: NextRequest) {
       }),
       db.customer.count({ where: dataFilter }),
       user?.id
-        ? db.pengguna.findUnique({ where: { id: user.id }, select: { namaLengkap: true, role: true } })
+        ? db.pengguna.findUnique({ where: { id: user.id }, select: { namaLengkap: true, role: true, validUntil: true } })
         : Promise.resolve(null),
       // Akun demo (CalonPembeli dari checkout) tidak ada di tabel Pengguna —
       // ambil nama asli dari CalonPembeli agar sapaan beranda tetap personal
       user?.id
-        ? db.calonPembeli.findUnique({ where: { id: user.id }, select: { nama: true, role: true } })
+        ? db.calonPembeli.findUnique({ where: { id: user.id }, select: { nama: true, role: true, expiredDate: true } })
         : Promise.resolve(null),
     ])
+
+    // ===== Indikator langganan akun sendiri (Task 103) =====
+    // PERMINTAAN OWNER: beranda harus menampilkan tanda yang JELAS saat
+    // langganan (masa aktif akun) berakhir / hampir berakhir. Sumber tanggal =
+    // batas login yang sama dgn Panel Admin (Pengguna.validUntil /
+    // CalonPembeli.expiredDate — Task 101/102). Status turunan dihitung oleh
+    // accountExpiryStatus() (src/lib/subscription.ts): kedaluwarsa → banner
+    // merah; ≤ 7 hari → akan_berakhir (banner amber); aktif/tanpa_batas → tanpa banner.
+    const validUntilRaw = userInfo?.validUntil ?? calonInfo?.expiredDate ?? null
+    const expiry = accountExpiryStatus(validUntilRaw)
+    // Nama paket akun sendiri (bila ada langganan) untuk konteks banner
+    const subSaya = user?.id
+      ? await db.customerSubscription.findUnique({
+          where: { userId: user.id },
+          select: { endDate: true, plan: { select: { name: true } } },
+        })
+      : null
+    const langgananSaya = user?.id
+      ? {
+          status: expiry.status,
+          accountValidUntil:
+            validUntilRaw && !Number.isNaN(new Date(validUntilRaw).getTime())
+              ? new Date(validUntilRaw).toISOString()
+              : null,
+          daysLeft: expiry.daysLeft,
+          planName: subSaya?.plan?.name ?? null,
+        }
+      : null
 
     // ===== Parse invoice =====
     type ParsedInvoice = {
@@ -486,6 +515,7 @@ export async function GET(request: NextRequest) {
         dueSoon,
         piutang,
         grupRingkas,
+        langgananSaya,
       },
       { headers: { 'Cache-Control': 'no-store' } }
     )
