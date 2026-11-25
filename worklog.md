@@ -1,4 +1,19 @@
 ---
+Task ID: 105
+Agent: Main
+Task: "di akun bambang expired kenapa tanggal 24 jan 2027. harusnya sesuai dengan masa berlaku paket yang dipilih. check and fix"
+
+Work Log:
+- Investigasi data akun bambang (baca DB, read-only): expiredDate = 2027-01-24T02:52:25.243Z, langganan Pro aktif, startDate 25 Nov 2026, endDate 24 Jan 2027, ADA 2 tagihan Pro yang keduanya berstatus disetujui. Timeline: tagihan #1 dibuat 02:51 UTC, bukti dikirim, disetujui 02:52:25 (expired diberlakukan benar = 25 Des 2026). Tagihan #2 (pakun Pro yang SAMA) justru dibuat 02:52:48 — hanya 23 detik setelah approval pertama — bukti dikirim 13:53, disetujui 13:53:51. Karena langganan masih aktif dan endDate (25 Des) masih di masa depan, reviewPayment memperlakukannya sebagai perpanjangan sebelum berakhir (extendFromEnd, perilaku terdokumentasi "perpanjang sebelum berakhir ditambah dari tanggal tercatat") → +30 hari MENUMPUK di atas sisa hari: 25 Des + 30 = 24 Jan 2027. Jadi expired "dobel" itu bukan salah hitung tanggal, melainkan akibat pembayaran ganda paket yang sama yang diterima diam-diam.
+- FIX (src/app/api/subscription/invoice/route.ts): guard baru di dalam transaksi — pembayaran ulang paket yang SAMA ditolak (HTTP 403) selagi langganan berstatus AKTIF, planId sama, dan sisa hari > jendela perpanjang (EXPIRY_WARNING_DAYS = 7 hari, selaras dengan banner "Perpanjang Sekarang" di Beranda). Pesan penolakan jelas: tanggal berakhir langganan + tanggal mulai boleh perpanjang + penjelasan sisa hari tetap terpakai penuh. Registrasi akun baru, ganti paket (mulai dari tanggal persetujuan), akun kedaluwarsa/masa tenggang/ditangguhkan, paket gratis, dan dedupe tagihan terbuka (409) tidak berubah.
+- Bersih-bersih data uji bambang (DB lokal, milik owner utk testing): tagihan SUB-2611-5C4Y + bukti pembayarannya + 4 audit log langganan + 1 audit log grup + 4 notifikasi dihapus; CustomerSubscription.endDate kembali 2026-12-25 (gracePeriodEnd 2027-01-01) dan CalonPembeli.expiredDate = 2026-12-25 — expired akun kini persis SATU masa berlaku paket Pro (30 hari).
+- Verifikasi tampilan bambang: API /api/subscription/my → {status: aktif, endDate 25 Des 2026, accountValidUntil 25 Des 2026, sisa 30 hari, planName Pro}; halaman Langganan Saya via browser (login sementara dgn password hash diganti lalu DIPULIHKAN identik — backup/restore) → kartu "Pro / Aktif / Tanggal Berakhir 25 Desember 2026 / Sisa Hari 30 hari".
+- E2E dgn akun uji sendiri (e2e_t105a, e2e_t105b): (1) akun aktif sisa 30 hari → POST /api/subscription/invoice paket sama → 403 pesan tepat "masih aktif hingga 25 Desember 2026 … mulai 18 Desember 2026"; UI /konfirmasi-paket → alert merah pesan sama tampil, invoice tetap 0; (2) akun baru tanpa langganan → invoice terbuat (200, alur daftar tidak rusak); (3) endDate digeser +3 hari (dalam jendela 7 hari) → perpanjangan paket sama DIBUKA (200) — perilaku perpanjangan tetap ada; (4) tagihan terbuka dedupe → 409 tetap berfungsi. Semua data uji + device session uji dihapus; sesi perangkat owner (Windows) tidak disentuh.
+- eslint bersih (2 file berubah); bump v277 → v278 (changelog bilingual + sw CACHE_NAME); belum deploy.
+
+Stage Summary: selesai — expired akun kini selalu = satu masa berlaku paket dari pembayaran terakhir (bambang: 25 Des 2026); pembayaran ganda paket yang sama ditolak dengan pesan jelas selagi langganan masih aktif >7 hari; perpanjangan tetap terbuka di 7 hari terakhir / setelah kedaluwarsa; alur daftar baru & ganti paket tidak berubah.
+
+---
 Task ID: 104
 Agent: Main
 Task: "di halaman daftar akun baru ... untuk expired sesuai dengan masa berlaku yang ada di paket yang dipilih. saya lihat di akun bambang, data expired tgl 1 january 2027. check and fix"

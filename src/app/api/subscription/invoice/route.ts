@@ -11,6 +11,11 @@
 // - Paket gratis (harga 0): langsung diaktifkan tanpa pembayaran, status aktif
 //   dengan tanggal kedaluwarsa jelas — tetap tercatat sebagai TRIAL (role demo
 //   tidak dipromosikan seperti pembayaran berbayar).
+// - PERMINTAAN OWNER (Task 105): pembayaran ulang paket yang SAMA ditolak selagi
+//   langganan masih jauh dari masa berakhir — tanpa ini sisa hari menumpuk dan
+//   expired akun terlihat dobel (kasus akun bambang: 2× paket Pro 30 hari →
+//   expired tampil 24 Jan 2027). Perpanjangan dibuka 7 hari sebelum berakhir,
+//   selaras dengan banner "Perpanjang Sekarang" di Beranda.
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getServerUser } from '@/lib/server-auth'
@@ -21,7 +26,9 @@ import {
   allocateUniqueCode,
   addAuditLog,
   addNotification,
+  formatDate,
   setAccessValidUntil,
+  EXPIRY_WARNING_DAYS,
   INVOICE_STATUS,
   SUB_STATUS,
 } from '@/lib/subscription'
@@ -29,6 +36,7 @@ import {
 export const dynamic = 'force-dynamic'
 
 const OPEN_STATUSES = [INVOICE_STATUS.MENUNGGU_PEMBAYARAN, INVOICE_STATUS.MENUNGGU_VERIFIKASI]
+const DAY_MS = 86_400_000
 
 export async function POST(request: NextRequest) {
   try {
@@ -82,7 +90,34 @@ export async function POST(request: NextRequest) {
         return { conflict: openInvoice }
       }
 
-      // 3. Kelayakan Trial — satu akun hanya sekali memakai paket Trial
+      // 3. PERMINTAAN OWNER (Task 105): blokir pembayaran ulang paket yang SAMA
+      //    selagi langganan masih AKTIF dan masa berlakunya masih jauh (sisa hari
+      //    > jendela perpanjang). Tanpa ini pembayaran ganda menumpuk +durationDays
+      //    di atas sisa hari yang belum terpakai sehingga tanggal expired akun
+      //    terlihat dobel (akun bambang: paket Pro 30 hari dibayar 2× → expired
+      //    tampil 24 Jan 2027 padahal yang diharapkan 25 Des 2026). Jendela
+      //    perpanjang = EXPIRY_WARNING_DAYS (7 hari) terakhir — persis ketika
+      //    Beranda mulai menampilkan banner "Perpanjang Sekarang".
+      if (
+        plan.monthlyPrice > 0 &&
+        sub.status === SUB_STATUS.AKTIF &&
+        sub.planId === plan.id &&
+        !!sub.endDate
+      ) {
+        const endMs = new Date(sub.endDate).getTime()
+        const daysLeft = Math.ceil((endMs - now.getTime()) / DAY_MS)
+        if (Number.isFinite(endMs) && daysLeft > EXPIRY_WARNING_DAYS) {
+          return {
+            renewalBlocked: {
+              planName: plan.name,
+              endDate: new Date(endMs),
+              renewFrom: new Date(endMs - EXPIRY_WARNING_DAYS * DAY_MS),
+            },
+          }
+        }
+      }
+
+      // 4. Kelayakan Trial — satu akun hanya sekali memakai paket Trial
       if (plan.slug === 'trial') {
         const [trialSub, trialPaidInvoice] = await Promise.all([
           tx.customerSubscription.findFirst({
@@ -196,6 +231,17 @@ export async function POST(request: NextRequest) {
     if ('trialUsed' in result && result.trialUsed) {
       return NextResponse.json(
         { error: 'Paket Trial hanya dapat dipilih satu kali untuk setiap akun. Silakan pilih paket berbayar untuk melanjutkan.' },
+        { status: 403 },
+      )
+    }
+
+    // ===== Perpanjangan ditolak — langganan sama masih aktif di tengah masa berlaku =====
+    if ('renewalBlocked' in result && result.renewalBlocked) {
+      const blocked = result.renewalBlocked
+      return NextResponse.json(
+        {
+          error: `Langganan ${blocked.planName} masih aktif hingga ${formatDate(blocked.endDate)}. Pembayaran ulang untuk paket yang sama dapat dilakukan mulai ${formatDate(blocked.renewFrom)} (7 hari sebelum masa berlaku berakhir) — sisa hari langganan Anda tetap terpakai penuh dan tidak hangus.`,
+        },
         { status: 403 },
       )
     }

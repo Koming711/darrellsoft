@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-11-25-v277'
+export const CURRENT_VERSION = '2026-11-25-v278'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,28 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-11-25-v278',
+    date: { id: '25 November 2026', en: '25 November 2026' },
+    title: {
+      id: 'Pembayaran Ulang Paket yang Sama Ditolak Selagi Langganan Masih Aktif — Expired Akun Tidak Lagi Terlihat Dobel',
+      en: 'Repeat Payment for the Same Package Is Rejected While the Subscription Is Still Active — Account Expiry No Longer Looks Doubled',
+    },
+    items: [
+      {
+        id: 'Perbaikan: pembayaran ulang untuk paket yang SAMA kini ditolak dengan pesan yang jelas selagi langganan masih aktif dan masa berlakunya masih jauh — sebelumnya pembayaran ganda diam-diam menumpuk sisa hari (kasus nyata: paket Pro 30 hari tercatat dibayar 2× → expired akun tampil 24 Januari 2027 padahal yang diharapkan 25 Desember 2026)',
+        en: 'Fix: paying again for the SAME package is now rejected with a clear message while the subscription is still active and far from its end — previously duplicate payments silently stacked remaining days (real case: a 30-day Pro package recorded as paid twice showed the account expiring 24 January 2027 instead of the expected 25 December 2026)',
+      },
+      {
+        id: 'Perpanjangan tetap tersedia saat memasuki 7 hari terakhir masa berlaku (selaras dengan banner "Perpanjang Sekarang" di Beranda) serta untuk akun yang sudah kedaluwarsa — pesan penolakan menampilkan tanggal berakhir langganan dan tanggal kapan perpanjangan bisa dilakukan',
+        en: 'Renewal remains available once the subscription enters its last 7 days (aligned with the "Perpanjang Sekarang" banner on the Home page) and for already-expired accounts — the rejection message shows the current end date and the date renewal opens',
+      },
+      {
+        id: 'Registrasi akun baru, ganti paket, dan akun kedaluwarsa/masa tenggang tidak berubah: akun baru tetap bisa memilih dan membayar paket apa pun, penggantian paket tetap dimulai dari tanggal persetujuan',
+        en: 'New account registration, plan changes, and expired/grace-period accounts are unchanged: new accounts can still choose and pay for any package, and switching packages still starts from the approval date',
+      },
+    ],
+  },
   {
     version: '2026-11-25-v277',
     date: { id: '25 November 2026', en: '25 November 2026' },
