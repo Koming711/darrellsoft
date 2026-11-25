@@ -549,82 +549,6 @@ export default function PembukaanPage() {
           </div>
         )}
 
-        {/* ===== Kotak Paket Dipilih (Task 107) ===== */}
-        {/* PERMINTAAN OWNER: nama paket yang dipilih tampil di beranda seperti
-            kotak tombol — klik menuju halaman Langganan Saya. Amber = pembayaran
-            menunggu verifikasi admin (pendaftar baru), emerald = aktif,
-            merah = kedaluwarsa (banner besar di atas sudah menjelaskan detail). */}
-        {langganan?.planName && (
-          <button
-            type="button"
-            onClick={() => navigate('/langganan-saya')}
-            data-testid="kotak-paket"
-            aria-label={`Paket ${langganan.planName} — buka Langganan Saya`}
-            className={`flex w-full items-center gap-3 rounded-xl border-2 p-4 text-left transition-colors ${
-              paketMenungguVerifikasi
-                ? 'border-amber-300 bg-amber-50 hover:bg-amber-100 dark:border-amber-900 dark:bg-amber-950/40 dark:hover:bg-amber-950/60'
-                : langgananExpired
-                  ? 'border-red-300 bg-red-50 hover:bg-red-100 dark:border-red-900 dark:bg-red-950/40 dark:hover:bg-red-950/60'
-                  : langgananSoon
-                    ? 'border-amber-300 bg-amber-50 hover:bg-amber-100 dark:border-amber-900 dark:bg-amber-950/40 dark:hover:bg-amber-950/60'
-                    : 'border-emerald-300 bg-emerald-50 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/40 dark:hover:bg-emerald-950/60'
-            }`}
-          >
-            <span
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${
-                paketMenungguVerifikasi
-                  ? 'bg-amber-100 dark:bg-amber-900/40'
-                  : langgananExpired
-                    ? 'bg-red-100 dark:bg-red-900/40'
-                    : langgananSoon
-                      ? 'bg-amber-100 dark:bg-amber-900/40'
-                      : 'bg-emerald-100 dark:bg-emerald-900/40'
-              }`}
-              aria-hidden="true"
-            >
-              <Package
-                className={`h-5 w-5 ${
-                  paketMenungguVerifikasi
-                    ? 'text-amber-600 dark:text-amber-400'
-                    : langgananExpired
-                      ? 'text-red-600 dark:text-red-400'
-                      : langgananSoon
-                        ? 'text-amber-600 dark:text-amber-400'
-                        : 'text-emerald-600 dark:text-emerald-400'
-                }`}
-              />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-bold text-stone-900 dark:text-zinc-100">
-                  Paket {langganan.planName}
-                </span>
-                {paketMenungguVerifikasi ? (
-                  <Badge className="bg-amber-500 text-white hover:bg-amber-500 text-[10px] px-2 py-0">
-                    Menunggu Verifikasi
-                  </Badge>
-                ) : langgananExpired ? (
-                  <Badge className="bg-red-600 text-white hover:bg-red-600 text-[10px] px-2 py-0">Kedaluwarsa</Badge>
-                ) : langgananSoon ? (
-                  <Badge className="bg-amber-500 text-white hover:bg-amber-500 text-[10px] px-2 py-0">
-                    Berakhir {langgananDaysText}
-                  </Badge>
-                ) : (
-                  <Badge className="bg-emerald-600 text-white hover:bg-emerald-600 text-[10px] px-2 py-0">
-                    {langganan?.accountValidUntil ? `Aktif s/d ${langgananTgl}` : 'Aktif'}
-                  </Badge>
-                )}
-              </span>
-              <span className="mt-0.5 block text-xs text-muted-foreground">
-                {paketMenungguVerifikasi
-                  ? 'Pembayaran sedang diperiksa admin — langganan aktif otomatis setelah disetujui.'
-                  : 'Ketuk untuk melihat detail langganan Anda.'}
-              </span>
-            </span>
-            <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-          </button>
-        )}
-
         {/* ===== Header ===== */}
         <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
           <div className="min-w-0">
@@ -676,6 +600,59 @@ export default function PembukaanPage() {
                 {motivasi.teks}
               </p>
             </div>
+            {/* ===== Kotak Paket Dipilih (Task 107) — KECIL, tepat di bawah kata-kata mutiara ===== */}
+            {/* PERMINTAAN OWNER (revisi): kotak nama paket dibuat lebih kecil dan
+                dipindah ke bawah kata-kata mutiara — satu baris ramping (ikon +
+                "Paket {nama}" + badge status), klik tetap menuju Langganan Saya.
+                Amber = pembayaran menunggu verifikasi admin (pendaftar baru),
+                emerald = aktif, merah = kedaluwarsa. */}
+            {langganan?.planName && (
+              <button
+                type="button"
+                onClick={() => navigate('/langganan-saya')}
+                data-testid="kotak-paket"
+                aria-label={`Paket ${langganan.planName} — buka Langganan Saya`}
+                className={`mt-2 flex w-fit max-w-full flex-wrap items-center gap-x-1.5 gap-y-1 rounded-lg border px-2.5 py-1 text-left transition-colors ${
+                  paketMenungguVerifikasi
+                    ? 'border-amber-300 bg-amber-50 hover:bg-amber-100 dark:border-amber-900 dark:bg-amber-950/40 dark:hover:bg-amber-950/60'
+                    : langgananExpired
+                      ? 'border-red-300 bg-red-50 hover:bg-red-100 dark:border-red-900 dark:bg-red-950/40 dark:hover:bg-red-950/60'
+                      : langgananSoon
+                        ? 'border-amber-300 bg-amber-50 hover:bg-amber-100 dark:border-amber-900 dark:bg-amber-950/40 dark:hover:bg-amber-950/60'
+                        : 'border-emerald-300 bg-emerald-50 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/40 dark:hover:bg-emerald-950/60'
+                }`}
+              >
+                <Package
+                  className={`h-3.5 w-3.5 shrink-0 ${
+                    paketMenungguVerifikasi || langgananSoon
+                      ? 'text-amber-600 dark:text-amber-400'
+                      : langgananExpired
+                        ? 'text-red-600 dark:text-red-400'
+                        : 'text-emerald-600 dark:text-emerald-400'
+                  }`}
+                  aria-hidden="true"
+                />
+                <span className="whitespace-nowrap text-xs font-bold text-stone-900 dark:text-zinc-100">
+                  Paket {langganan.planName}
+                </span>
+                {paketMenungguVerifikasi ? (
+                  <Badge className="bg-amber-500 text-white hover:bg-amber-500 text-[10px] px-1.5 py-0">
+                    Menunggu Verifikasi
+                  </Badge>
+                ) : langgananExpired ? (
+                  <Badge className="bg-red-600 text-white hover:bg-red-600 text-[10px] px-1.5 py-0">Kedaluwarsa</Badge>
+                ) : langgananSoon ? (
+                  <Badge className="bg-amber-500 text-white hover:bg-amber-500 text-[10px] px-1.5 py-0">
+                    Berakhir {langgananDaysText}
+                  </Badge>
+                ) : (
+                  <Badge className="bg-emerald-600 text-white hover:bg-emerald-600 text-[10px] px-1.5 py-0">
+                    {langganan?.accountValidUntil ? `Aktif s/d ${langgananTgl}` : 'Aktif'}
+                  </Badge>
+                )}
+                <ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden="true" />
+              </button>
+            )}
           </div>
           <div className="flex items-center gap-2 w-full sm:w-auto">
             <Button

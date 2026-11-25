@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-11-25-v280'
+export const CURRENT_VERSION = '2026-11-25-v281'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,24 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-11-25-v281',
+    date: { id: '25 November 2026', en: '25 November 2026' },
+    title: {
+      id: 'Kotak Nama Paket di Beranda Diperkecil & Dipindah ke Bawah Kata-Kata Mutiara',
+      en: 'Package Name Box on Home Made Smaller & Moved Below the Daily Quote',
+    },
+    items: [
+      {
+        id: 'Kotak nama paket yang dipilih di Beranda kini tampil KECIL (satu baris ramping) tepat di bawah kotak kata-kata mutiara harian — sebelumnya berupa kotak besar di atas sapaan; klik tetap membuka halaman Langganan Saya',
+        en: 'The selected package name box on the Home page now appears SMALL (a single slim row) right below the daily quote pill — previously a large box above the greeting; tapping it still opens the My Subscription page',
+      },
+      {
+        id: 'Status warna tetap dipertahankan: amber "Menunggu Verifikasi" selagi pembayaran diperiksa admin, emerald "Aktif s/d …" saat berjalan, amber "Berakhir …" saat hampir berakhir, merah "Kedaluwarsa" saat berakhir',
+        en: 'Status colors are preserved: amber "Menunggu Verifikasi" while the payment is being reviewed, emerald "Aktif s/d …" while active, amber "Berakhir …" when almost expiring, red "Kedaluwarsa" when expired',
+      },
+    ],
+  },
   {
     version: '2026-11-25-v280',
     date: { id: '25 November 2026', en: '25 November 2026' },

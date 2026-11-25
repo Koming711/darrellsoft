@@ -1,4 +1,19 @@
 ---
+Task ID: 108
+Agent: Main
+Task: "nama paket yang dipilih di halaman beranda dibuat lebih kecil dibawah kata2 mutiara. fix"
+
+Work Log:
+- Konteks: lanjutan Task 107 — kotak nama paket yang dipilih di Beranda semula berupa kotak BESAR (p-4, border-2, ikon 10x10, judul + badge + teks keterangan + chevron) yang tampil di ATAS sapaan. Permintaan owner: dibuat LEBIH KECIL dan dipindah ke BAWAH kata-kata mutiara (kotak motivasi harian amber di header Beranda).
+- FIX (src/app/pembukaan/page.tsx): (1) blok kotak paket besar dihapus dari posisi lama (sebelum Header); (2) kotak baru versi KECIL disisipkan di kolom kiri header TEPAT setelah kotak motivasi harian (data-testid motivasi-harian) — satu baris ramping: ikon Package h-3.5 + "Paket {nama}" (text-xs bold) + badge status (amber Menunggu Verifikasi / emerald Aktif s-d tgl / amber Berakhir N hari / merah Kedaluwarsa) + chevron kecil; padding px-2.5 py-1, border tipis, rounded-lg, mt-2, w-fit (lebar mengikuti isi — tidak full-width lagi). Klik tetap menuju /langganan-saya. Catatan implementasi: versi awal memakai inline-flex yang membuat kotak mengalir BERSEBELAHAN dgn kotak mutiara pada baris yang sama (keduanya inline-flex dalam parent block yang sama) — diperbaiki jadi display flex + w-fit agar selalu turun ke baris baru di bawah mutiara.
+- E2E browser (akun uji sendiri e2e_t108 role demo, registrasi NYATA via UI: OTP demo diambil dari alert "Mode demo" di halaman /daftar; pilih paket Pro → tagihan SUB-2611-ET5K → bukti diinject DataTransfer → Kirim Konfirmasi Pembayaran → otomatis masuk /pembukaan + popup "Lengkapi Data Perusahaan" terbuka (alur Task 107 tetap bekerja) → diisi & disimpan → popup "Menunggu Verifikasi Admin" (SUB-2611-ET5K, Paket Pro, Rp 199.550) muncul → ditutup): DOM diukur — kotak paket berada DI BAWAH kotak mutiara (kotak.top >= mutiara.bottom, true) dgn ukuran 232x27 px di 1280px; klik kotak → /langganan-saya; viewport 375px: posisi & ukuran sama (below=true, 232x27), screenshot desktop & mobile diperiksa visual.
+- Pembersihan data uji: script bun sementara (dihapus setelah pakai) — invoice SUB-2611-ET5K + payment + CustomerSubscription + RegisterOtp + DeviceSession (2) + CalonPembeli dihapus; diulang sampai idempotent (semua count 0); tidak menyentuh data user lain.
+- eslint bersih (pembukaan/page.tsx + changelog.ts); bump v280 → v281 (changelog bilingual + sw CACHE_NAME); belum deploy.
+
+Stage Summary:
+- Kotak nama paket di Beranda kini KECIL (satu baris ramping, w-fit) dan tepat di bawah kata-kata mutiara harian; semua badge status & navigasi ke Langganan Saya tetap berfungsi; alur popup Task 107 tidak berubah; data uji dibersihkan penuh.
+
+---
 Task ID: 107
 Agent: Main
 Task: "dihalaman daftar akun baru, di pembayaran, apabila bukti bayar sudah di kirim. lalu diklik kirim konfirmasi pembayaran, maka otomatis langsung masuk ke halaman beranda dan lalu mengisi popup lengkapi data perusahaan. dan menunggu verifikasi. tambahkan nama paket yang dipilih di halaman beranda. buat seperti kotak tombol. check and fix"
