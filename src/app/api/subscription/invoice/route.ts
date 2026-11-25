@@ -169,6 +169,14 @@ export async function POST(request: NextRequest) {
           where: { id: sub.id },
           data: { status: SUB_STATUS.BELUM_AKTIF },
         })
+        // PERMINTAAN OWNER (Task 104): masa aktif AKUN mengikuti masa berlaku
+        // paket yang dipilih — bukan lagi trial demo_days (kasus bambang: expired
+        // tampil 1 Jan 2027 padahal paket 30 hari). Hanya untuk langganan yang
+        // BELUM pernah aktif (pendaftar baru); akun aktif/kedaluwarsa tidak
+        // disentuh di sini — perpanjangan tetap melalui approval admin agar
+        // akses tidak bisa diperpanjang tanpa pembayaran terverifikasi.
+        const accessEnd = new Date(now.getTime() + plan.durationDays * 24 * 3600_000)
+        await setAccessValidUntil(tx, user.id, accessEnd)
       }
 
       return { invoice }

@@ -5,7 +5,7 @@ import {
   buildDefaultSubPermissions,
 } from '@/lib/permission-defaults'
 import { getServerUser } from '@/lib/server-auth'
-import { evaluateSubscriptionAccess, type SubscriptionAccessInfo } from '@/lib/subscription'
+import { evaluateSubscriptionAccess, accountInGracePeriod, type SubscriptionAccessInfo } from '@/lib/subscription'
 import {
   validateDeviceSession,
   getSingleDeviceMessage,
@@ -67,8 +67,24 @@ export async function POST(request: NextRequest) {
       : null
 
     if (!isAdminRole) {
+      // ===== Toleransi masa tenggang (Task 104) =====
+      // Tanggal expired AKUN kini = masa berlaku paket (bukan +tenggang). Akun
+      // yang sudah lewat tetap valid SELAMA masa tenggang langganan masih
+      // berjalan. Cek tolerance hanya dijalankan saat ADA tanggal yang benar-
+      // benar lewat (bukan tiap heartbeat) — hemat query.
+      const checkUserId = pu?.id || serverUser?.id || ''
+      const graceState = { done: false, v: false } // dihitung sekali, dipakai ulang cek 2 & 3
+
+      const inGraceOnce = async (): Promise<boolean> => {
+        if (!graceState.done) {
+          graceState.v = checkUserId ? await accountInGracePeriod(checkUserId) : false
+          graceState.done = true
+        }
+        return graceState.v
+      }
+
       // 1. Check Pengguna.validUntil
-      if (pu?.validUntil && new Date(pu.validUntil) < new Date()) {
+      if (pu?.validUntil && new Date(pu.validUntil) < new Date() && !(await inGraceOnce())) {
         return NextResponse.json({
           valid: false,
           expired: true,
@@ -83,7 +99,7 @@ export async function POST(request: NextRequest) {
         where: { username },
         select: { expiredDate: true }
       })
-      if (calon?.expiredDate && new Date(calon.expiredDate) < new Date()) {
+      if (calon?.expiredDate && new Date(calon.expiredDate) < new Date() && !(await inGraceOnce())) {
         return NextResponse.json({
           valid: false,
           expired: true,
@@ -99,7 +115,7 @@ export async function POST(request: NextRequest) {
           where: { penggunaId: pu.id },
           select: { expiredDate: true }
         })
-        if (pembeli?.expiredDate && new Date(pembeli.expiredDate) < new Date()) {
+        if (pembeli?.expiredDate && new Date(pembeli.expiredDate) < new Date() && !(await inGraceOnce())) {
           return NextResponse.json({
             valid: false,
             expired: true,

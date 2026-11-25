@@ -10,6 +10,7 @@ import {
   isSingleDeviceEnabled,
   getSingleDeviceMessage,
 } from '@/lib/device-session'
+import { accountInGracePeriod } from '@/lib/subscription'
 
 export async function POST(request: NextRequest) {
   try {
@@ -48,7 +49,13 @@ export async function POST(request: NextRequest) {
     if (pengguna) {
       if (pengguna.validUntil) {
         if (new Date(pengguna.validUntil) < new Date()) {
-          return NextResponse.json({ error: 'Akun sudah expired. Silahkan diperpanjang lagi akunnya.', expired: true }, { status: 403 })
+          // TOLERANSI MASA TENGGANG (Task 104): tanggal expired akun kini = masa
+          // berlaku paket; akun yang sudah lewat tetap boleh login SELAMA masa
+          // tenggang langganan (sendiri / owner grup) masih berjalan.
+          const inGrace = await accountInGracePeriod(pengguna.id)
+          if (!inGrace) {
+            return NextResponse.json({ error: 'Akun sudah expired. Silahkan diperpanjang lagi akunnya.', expired: true }, { status: 403 })
+          }
         }
       }
 
@@ -115,7 +122,11 @@ export async function POST(request: NextRequest) {
 
       // Check expiry date for CalonPembeli
       if (calon.expiredDate && new Date(calon.expiredDate) < new Date()) {
-        return NextResponse.json({ error: 'Akun sudah expired. Silahkan diperpanjang lagi akunnya.', expired: true }, { status: 403 })
+        // TOLERANSI MASA TENGGANG (Task 104) — lihat catatan di cek Pengguna di atas
+        const inGrace = await accountInGracePeriod(calon.id)
+        if (!inGrace) {
+          return NextResponse.json({ error: 'Akun sudah expired. Silahkan diperpanjang lagi akunnya.', expired: true }, { status: 403 })
+        }
       }
 
       // === GRUP PERUSAHAAN: blokir bila grup dinonaktifkan (owner CalonPembeli) ===

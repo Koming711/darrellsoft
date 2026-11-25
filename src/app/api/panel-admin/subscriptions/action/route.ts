@@ -136,10 +136,10 @@ export async function POST(request: NextRequest) {
     const restoredStatus = sub.endDate
       ? derivedSubscriptionStatus({ status: SUB_STATUS.AKTIF, endDate: sub.endDate })
       : SUB_STATUS.BELUM_AKTIF
-    const validUntil =
-      sub.endDate && restoredStatus === SUB_STATUS.AKTIF
-        ? new Date(new Date(sub.endDate).getTime() + graceDays * DAY_MS)
-        : sub.endDate
+    // PERMINTAAN OWNER (Task 104): masa aktif akun = masa berlaku paket (endDate),
+    // BUKAN endDate + masa tenggang. Masa tenggang tetap membuka akses via
+    // accountInGracePeriod() di login & verify-session.
+    const validUntil = sub.endDate
 
     await db.customerSubscription.update({
       where: { id: sub.id },

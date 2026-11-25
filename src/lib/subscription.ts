@@ -146,6 +146,46 @@ export function accountExpiryStatus(validUntil: Date | string | null | undefined
   return { status: 'aktif', daysLeft }
 }
 
+/**
+ * MASA TENGGANG masih berjalan utk akun ini? (Task 104)
+ * Dipakai login & verify-session sbg tolerance: tanggal expired AKUN kini =
+ * masa berlaku paket (endDate, bukan +tenggang — permintaan owner), tapi akun
+ * yg sudah lewat masa berlaku tetap boleh mengakses aplikasi SELAMA masa
+ * tenggang langganan masih berjalan (gracePeriodEnd > sekarang) — perilaku
+ * lama "masa tenggang masih bisa akses" tetap terjaga tanpa mencemari data
+ * tanggal expired.
+ * Cek: (1) langganan sendiri, (2) anggota grup → langganan OWNER grup.
+ * Gagal query → false (fail-closed: expired = diblokir).
+ */
+export async function accountInGracePeriod(userId: string): Promise<boolean> {
+  if (!userId) return false
+  const now = new Date()
+  try {
+    const sub = await db.customerSubscription.findUnique({
+      where: { userId },
+      select: { gracePeriodEnd: true },
+    })
+    if (sub?.gracePeriodEnd && new Date(sub.gracePeriodEnd) > now) return true
+    // Anggota grup perusahaan → ikuti masa tenggang langganan Owner grup
+    const member = await db.grupAnggota.findFirst({
+      where: { memberId: userId, status: { not: 'keluar' } },
+      select: { grup: { select: { ownerUserId: true } } },
+    })
+    const ownerUserId = member?.grup?.ownerUserId
+    if (ownerUserId && ownerUserId !== userId) {
+      const ownerSub = await db.customerSubscription.findUnique({
+        where: { userId: ownerUserId },
+        select: { gracePeriodEnd: true },
+      })
+      if (ownerSub?.gracePeriodEnd && new Date(ownerSub.gracePeriodEnd) > now) return true
+    }
+  } catch (e) {
+    console.error('accountInGracePeriod error:', e)
+    return false
+  }
+  return false
+}
+
 /** Status tagihan turunan — tagihan menunggu_pembayaran yang lewat dueDate → kedaluwarsa. */
 export function derivedInvoiceStatus(inv: { status: string; dueDate: Date | string }): string {
   if (inv.status !== INVOICE_STATUS.MENUNGGU_PEMBAYARAN) return inv.status
@@ -449,7 +489,11 @@ export interface ReviewResult {
  * - Aktivasi/Perpanjangan otomatis:
  *   • Pelanggan baru / sudah kedaluwarsa / ganti paket → periode baru mulai SEKARANG.
  *   • Perpanjangan sebelum berakhir (paket sama) → ditambahkan dari tanggal berakhir tercatat.
- * - Pengguna.validUntil di-set = endDate + masa tenggang (mengunci akses via mekanisme existing).
+ * - Pengguna.validUntil / CalonPembeli.expiredDate di-set = endDate (MASA BERLAKU PAKET) —
+ *   PERMINTAAN OWNER (Task 104): tanggal expired akun harus persis masa berlaku paket
+ *   yang dipilih, BUKAN +masa tenggang (sebelumnya +tenggang membuat akun tampil expired
+ *   1 Jan 2027 utk paket 30 hari yg berakhir 25 Des). Masa tenggang tetap memberi akses
+ *   via tolerance accountInGracePeriod() di login & verify-session.
  * - Semua dalam satu transaksi DB + audit log + notifikasi pelanggan.
  */
 export async function reviewPayment(
@@ -605,9 +649,10 @@ export async function reviewPayment(
       },
     })
 
-    // Akses akun diperpanjang = endDate + masa tenggang → mekanisme penguncian existing tetap bekerja
-    // (Pengguna.validUntil ATAU CalonPembeli.expiredDate — tergantung asal akun)
-    await setAccessValidUntil(tx, payment.userId, graceEnd)
+    // Akses akun (batas login) = MASA BERLAKU PAKET (endDate) — bukan +masa tenggang.
+    // PERMINTAAN OWNER (Task 104): expired akun harus sesuai masa berlaku paket yg dipilih.
+    // Masa tenggang tetap membuka akses via accountInGracePeriod() (login & verify-session).
+    await setAccessValidUntil(tx, payment.userId, newEnd)
 
     // Akun pendaftaran mandiri (CalonPembeli): setelah pembayaran disetujui,
     // aktifkan status & lepas batasan demo (role demo → user) sesuai langganan yang dibayar.
@@ -696,7 +741,8 @@ export async function reviewPayment(
           })
           for (const m of anggotaRows) {
             if (m.memberId !== payment.userId) {
-              await setAccessValidUntil(tx, m.memberId, graceEnd)
+              // Anggota grup ikut MASA BERLAKU PAKET (bukan +tenggang) — Task 104
+              await setAccessValidUntil(tx, m.memberId, newEnd)
             }
           }
           await tx.auditLog.create({

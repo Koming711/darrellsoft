@@ -1,4 +1,21 @@
 ---
+Task ID: 104
+Agent: Main
+Task: "di halaman daftar akun baru ... untuk expired sesuai dengan masa berlaku yang ada di paket yang dipilih. saya lihat di akun bambang, data expired tgl 1 january 2027. check and fix"
+
+Work Log:
+- DIAGNOSIS: akun expired 1 Jan 2027 = masa berlaku paket 30 hari (25 Des) + masa tenggang 7 hari — reviewPayment (lib/subscription.ts) sebelumnya set akses akun (Pengguna.validUntil / CalonPembeli.expiredDate) = graceEnd (endDate + tenggang), bukan masa berlaku paket; selain itu sebelum approval, akun pendaftar baru masih menunjukkan expired trial demo_days (bukan paket yang dipilih). Masa tenggang memang mekanisme akses lama (login/verify-session hanya cek validUntil/expiredDate), tapi nilai itu "mencemari" data tanggal expired akun yang kini diedit/ditampilkan langsung di Panel Admin (Task 101/102).
+- FIX (1) reviewPayment: setAccessValidUntil = newEnd (MASA BERLAKU PAKET) — bukan graceEnd; berlaku utk akun owner & seluruh anggota grup (sync member ikut newEnd); gracePeriodEnd tetap tercatat di CustomerSubscription. (2) Toleransi masa tenggang: helper baru accountInGracePeriod(userId) — cek gracePeriodEnd langganan sendiri / langganan OWNER grup (utk anggota); dipakai di login (2 titik: Pengguna.validUntil & CalonPembeli.expiredDate) dan verify-session (3 titik: Pengguna/CalonPembeli/Pembeli) — expired + tenggang jalan → boleh; tenggang lewat → blokir; helper lazy+cache sekali per request (heartbeat 10 dtk tak menambah query di jalur normal). (3) POST /api/subscription/invoice (paket berbayar, langganan belum_aktif): set akses akun = now + plan.durationDays sejak tagihan dibuat — expired langsung mengikuti paket pilihan (aman: akun demo/belum aktif tetap diblokir subscription gate sampai approval). (4) unsuspend (panel-admin/subscriptions/action): validUntil = endDate (bukan +tenggang).
+- E2E (17 asseri, akun uji e2e_bambang104, dihapus semua): seed calon demo expired +37h (simulasi bambang) → POST /api/subscription/invoice (Basic 30h) → expired akun langsung = +30h (bukan +37h) ✓; POST /api/subscription/payment (bukti PNG) → menunggu_verifikasi ✓; admin approve via /api/panel-admin/payments/review → langganan aktif, endDate +30h, gracePeriodEnd +37h (tercatat di langganan), expired AKUN = +30h (selisih 7h dari grace — bukan 1 Jan 2027), role demo→user ✓; expired akun -2h + tenggang +5h → login 200 & verify-session valid:true ✓; tenggang -1h → login 403 expired & verify-session valid:false ✓.
+- eslint (5 file + changelog) bersih; bump v276 → v277 (changelog bilingual + sw CACHE_NAME); belum deploy
+
+Stage Summary:
+- Tanggal expired akun kini PERSIS masa berlaku paket yang dipilih: 30 hari → expired 30 hari (bukan +7 tenggang = kasus 1 Jan 2027 akun bambang).
+- Masa tenggang tetap memberi akses (login + verify-session tolerance via gracePeriodEnd langganan sendiri/owner grup) tanpa mencemari data tanggal expired.
+- Saat pilih paket berbayar (langganan belum aktif), expired akun langsung = masa berlaku paket sejak tagihan dibuat.
+- Version: v277 (2026-11-25-v277); belum deploy.
+
+---
 Task ID: 103
 Agent: Main
 Task: "di halaman beranda akun, buat tanda yang jelas expired langganan" — banner mencolok di Beranda (/pembukaan) saat langganan berakhir / hampir berakhir

@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-11-25-v276'
+export const CURRENT_VERSION = '2026-11-25-v277'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,28 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-11-25-v277',
+    date: { id: '25 November 2026', en: '25 November 2026' },
+    title: {
+      id: 'Tanggal Expired Akun Kini Selalu Sesuai Masa Berlaku Paket yang Dipilih',
+      en: 'Account Expiry Date Now Always Matches the Selected Package Validity Period',
+    },
+    items: [
+      {
+        id: 'Perbaikan: setelah pembayaran paket disetujui admin, tanggal expired akun kini = masa berlaku paket yang dipilih (mis. paket 30 hari → expired 30 hari dari aktivasi) — sebelumnya tanggal expired ditambah masa tenggang 7 hari (paket 30 hari tampil expired 37 hari, mis. 1 Januari 2027 padahal masa berlaku 25 Desember 2026)',
+        en: 'Fix: after the admin approves a package payment, the account expiry date now equals the selected package validity period (e.g. a 30-day package expires 30 days from activation) — previously the grace period (7 days) was added on top (a 30-day package showed a 37-day expiry, e.g. 1 January 2027 even though the actual period ended 25 December 2026)',
+      },
+      {
+        id: 'Saat memilih paket berbayar di alur pendaftaran akun baru, tanggal expired akun langsung mengikuti masa berlaku paket yang dipilih (bukan lagi masa trial) sejak tagihan dibuat — tetap menunggu verifikasi admin sebelum aplikasi bisa digunakan',
+        en: 'When choosing a paid package during new account registration, the account expiry date immediately follows the selected package validity period (no longer the trial period) from the moment the invoice is created — admin verification is still required before the app can be used',
+      },
+      {
+        id: 'Masa tenggang tetap berlaku: akun yang melewati masa berlaku masih bisa login & menggunakan aplikasi selama masa tenggang langganan berjalan — kini dikelola otomatis tanpa mengubah data tanggal expired akun',
+        en: 'Grace period still applies: accounts past their validity can still log in and use the app while the subscription grace period lasts — now handled automatically without altering the account expiry date data',
+      },
+    ],
+  },
   {
     version: '2026-11-25-v276',
     date: { id: '25 November 2026', en: '25 November 2026' },
