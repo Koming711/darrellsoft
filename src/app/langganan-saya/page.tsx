@@ -316,10 +316,14 @@ export default function LanggananSayaPage() {
             )}
 
             <Tabs defaultValue="ringkasan">
-              <TabsList className="grid w-full max-w-md grid-cols-3">
-                <TabsTrigger value="ringkasan">Ringkasan</TabsTrigger>
-                <TabsTrigger value="tagihan">Tagihan{openInvoice ? ' •' : ''}</TabsTrigger>
-                <TabsTrigger value="pembayaran">Riwayat Pembayaran</TabsTrigger>
+              {/* Mobile: label pendek + text-xs agar 3 tab muat rapi tanpa terpotong (Task 110); sm+: label penuh */}
+              <TabsList className="grid h-10 w-full max-w-md grid-cols-3 sm:h-9">
+                <TabsTrigger value="ringkasan" className="px-1.5 text-xs sm:px-2 sm:text-sm">Ringkasan</TabsTrigger>
+                <TabsTrigger value="tagihan" className="px-1.5 text-xs sm:px-2 sm:text-sm">Tagihan{openInvoice ? ' •' : ''}</TabsTrigger>
+                <TabsTrigger value="pembayaran" className="px-1.5 text-xs sm:px-2 sm:text-sm">
+                  <span className="sm:hidden">Pembayaran</span>
+                  <span className="hidden sm:inline">Riwayat Pembayaran</span>
+                </TabsTrigger>
               </TabsList>
 
               {/* ===== RINGKASAN ===== */}

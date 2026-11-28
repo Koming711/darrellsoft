@@ -18,14 +18,12 @@ import {
   TrendingUp,
   Plus,
   ChevronRight,
-  Users,
+  AlarmClock,
   Package,
   ClipboardList,
-  AlarmClock,
   RefreshCw,
   CheckCircle2,
   Inbox,
-  HandCoins,
   Coins,
   Building2,
   Sparkles,
@@ -871,9 +869,9 @@ export default function PembukaanPage() {
           </Card>
         )}
 
-        {/* ===== Grafik + Status ===== */}
-        <div className="grid grid-cols-1 gap-4 md:gap-6 lg:grid-cols-5">
-          <Card className="lg:col-span-3 p-0 gap-0 dark:border-zinc-800">
+        {/* ===== Dashboard utama 3 kolom (Task 111, revisi: 3 kolom mulai md/768px — sebelumnya xl/1280px sehingga layar <1280 masih 2 kolom): Grafik(2 kolom) + Status | Pelanggan + Produk + Pengingat | Invoice penuh ===== */}
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-6">
+          <Card className="md:col-span-2 p-0 gap-0 dark:border-zinc-800">
             <CardHeader className="py-4 px-4 md:px-5">
               <div className="flex flex-row items-center justify-between gap-2">
                 <div>
@@ -932,7 +930,7 @@ export default function PembukaanPage() {
             </CardContent>
           </Card>
 
-          <Card className="lg:col-span-2 p-0 gap-0 dark:border-zinc-800">
+          <Card className="p-0 gap-0 dark:border-zinc-800">
             <CardHeader className="py-4 px-4 md:px-5">
               <CardTitle className="text-sm">Status Invoice Bulan Ini</CardTitle>
             </CardHeader>
@@ -986,10 +984,8 @@ export default function PembukaanPage() {
               )}
             </CardContent>
           </Card>
-        </div>
 
-        {/* ===== Peringkat: Top pelanggan & produk terlaris ===== */}
-        <div className="grid grid-cols-1 gap-4 md:gap-6 md:grid-cols-2">
+          {/* ===== Peringkat: Top pelanggan & produk terlaris ===== */}
           <Card className="p-0 gap-0 dark:border-zinc-800">
             <CardHeader className="py-4 px-4 md:px-5">
               <CardTitle className="text-sm">Pelanggan Teratas Bulan Ini</CardTitle>
@@ -1085,11 +1081,61 @@ export default function PembukaanPage() {
               )}
             </CardContent>
           </Card>
-        </div>
 
-        {/* ===== Invoice terbaru + Pengingat jatuh tempo ===== */}
-        <div className="grid grid-cols-1 gap-4 md:gap-6 lg:grid-cols-5">
-          <Card className="lg:col-span-3 p-0 gap-0 dark:border-zinc-800">
+          {/* ===== Pengingat jatuh tempo (pindah ke atas Invoice agar grid 3 kolom rapi — Task 111) ===== */}
+          <Card className="p-0 gap-0 dark:border-zinc-800">
+            <CardHeader className="py-4 px-4 md:px-5">
+              <CardTitle className="text-sm flex items-center gap-2">
+                <AlarmClock className="h-4 w-4 text-amber-600" /> Pengingat Jatuh Tempo
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="px-2 md:px-3 pb-3">
+              {loading ? (
+                <div className="space-y-2 px-2">
+                  {[1, 2, 3].map((i) => (
+                    <Skeleton key={i} className="h-12 w-full" />
+                  ))}
+                </div>
+              ) : !s?.dueSoon?.length ? (
+                <div className="text-center py-8 px-4">
+                  <CheckCircle2 className="h-10 w-10 text-emerald-200 mx-auto mb-2 dark:text-emerald-900" />
+                  <p className="text-sm text-muted-foreground">Tidak ada tagihan jatuh tempo dalam 7 hari.</p>
+                </div>
+              ) : (
+                <ul className="divide-y divide-stone-100 dark:divide-zinc-800">
+                  {s.dueSoon.map((d) => (
+                    <li key={d.id}>
+                      <button
+                        onClick={() => navigate(`/invoice?detail=${d.id}`)}
+                        aria-label={`Buka detail invoice ${d.number}`}
+                        className="w-full flex items-center gap-3 px-2 md:px-3 py-3 rounded-lg hover:bg-stone-50 dark:hover:bg-zinc-800 transition-colors text-left min-h-[52px]"
+                      >
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium truncate text-stone-900 dark:text-zinc-100">{d.number}</p>
+                          <p className="text-xs text-muted-foreground truncate">
+                            {d.customerName} · tempo {formatTanggalID(d.dueDate)}
+                          </p>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <p className="text-sm font-semibold text-stone-900 dark:text-zinc-100">{formatRupiah(d.sisa)}</p>
+                          {d.overdue ? (
+                            <p className="text-[11px] font-medium text-red-600">Terlambat {d.overdueDays} hari</p>
+                          ) : (
+                            <p className="text-[11px] font-medium text-amber-600">
+                              H-{Math.ceil((new Date(`${d.dueDate}T00:00:00`).getTime() - startOfToday()) / 86400000)}
+                            </p>
+                          )}
+                        </div>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* ===== Invoice terbaru (penuh 1 baris agar tabel tetap lega) ===== */}
+          <Card className="md:col-span-3 p-0 gap-0 dark:border-zinc-800">
             <CardHeader className="py-4 px-4 md:px-5">
               <div className="flex flex-row items-center justify-between gap-2">
                 <CardTitle className="text-sm">Invoice Terbaru</CardTitle>
@@ -1204,57 +1250,6 @@ export default function PembukaanPage() {
                     ))}
                   </ul>
                 </>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card className="lg:col-span-2 p-0 gap-0 dark:border-zinc-800">
-            <CardHeader className="py-4 px-4 md:px-5">
-              <CardTitle className="text-sm flex items-center gap-2">
-                <AlarmClock className="h-4 w-4 text-amber-600" /> Pengingat Jatuh Tempo
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="px-2 md:px-3 pb-3">
-              {loading ? (
-                <div className="space-y-2 px-2">
-                  {[1, 2, 3].map((i) => (
-                    <Skeleton key={i} className="h-12 w-full" />
-                  ))}
-                </div>
-              ) : !s?.dueSoon?.length ? (
-                <div className="text-center py-8 px-4">
-                  <CheckCircle2 className="h-10 w-10 text-emerald-200 mx-auto mb-2 dark:text-emerald-900" />
-                  <p className="text-sm text-muted-foreground">Tidak ada tagihan jatuh tempo dalam 7 hari.</p>
-                </div>
-              ) : (
-                <ul className="divide-y divide-stone-100 dark:divide-zinc-800">
-                  {s.dueSoon.map((d) => (
-                    <li key={d.id}>
-                      <button
-                        onClick={() => navigate(`/invoice?detail=${d.id}`)}
-                        aria-label={`Buka detail invoice ${d.number}`}
-                        className="w-full flex items-center gap-3 px-2 md:px-3 py-3 rounded-lg hover:bg-stone-50 dark:hover:bg-zinc-800 transition-colors text-left min-h-[52px]"
-                      >
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium truncate text-stone-900 dark:text-zinc-100">{d.number}</p>
-                          <p className="text-xs text-muted-foreground truncate">
-                            {d.customerName} · tempo {formatTanggalID(d.dueDate)}
-                          </p>
-                        </div>
-                        <div className="text-right shrink-0">
-                          <p className="text-sm font-semibold text-stone-900 dark:text-zinc-100">{formatRupiah(d.sisa)}</p>
-                          {d.overdue ? (
-                            <p className="text-[11px] font-medium text-red-600">Terlambat {d.overdueDays} hari</p>
-                          ) : (
-                            <p className="text-[11px] font-medium text-amber-600">
-                              H-{Math.ceil((new Date(`${d.dueDate}T00:00:00`).getTime() - startOfToday()) / 86400000)}
-                            </p>
-                          )}
-                        </div>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
               )}
             </CardContent>
           </Card>
@@ -1393,30 +1388,6 @@ export default function PembukaanPage() {
           </CardContent>
         </Card>
 
-        {/* ===== Menu pintas ===== */}
-        <section aria-label="Menu Pintas">
-          <p className="text-[10px] uppercase tracking-wider text-stone-400 dark:text-zinc-500 font-semibold mb-2">Menu Pintas</p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {canSeeFinance && (
-              <>
-                <QuickLink icon={Users} title="Master Customer" desc="Data & kontak pelanggan" onClick={() => navigate('/master-customer')} />
-                <QuickLink icon={Package} title="Barang" desc="Harga standar & HPP" onClick={() => navigate('/barang')} />
-              </>
-            )}
-            <QuickLink icon={ReceiptText} title="Riwayat Invoice" desc="Cari, export Excel/PDF, kirim WA" onClick={() => navigate('/invoice')} />
-            {canSeeFinance && (
-              <>
-                {bisaLihatProfit && (
-                  <QuickLink icon={TrendingUp} title="Laba Kotor" desc="Laporan laba rugi" onClick={() => navigate('/laporan/rugi-laba')} />
-                )}
-                <QuickLink icon={HandCoins} title="Hutang Dagang" desc="Tagihan PO ke pemasok" onClick={() => navigate('/hutang-dagang')} />
-                <QuickLink icon={Coins} title="Piutang Dagang" desc="Sisa pembayaran pelanggan" onClick={() => navigate('/piutang-dagang')} />
-                <QuickLink icon={ClipboardList} title="Purchase Order" desc="Pesan barang ke supplier" onClick={() => navigate('/purchase-order')} />
-              </>
-            )}
-          </div>
-        </section>
-
         {/* ===== Popup "Selamat! Akun Anda telah aktif" (Task 100) ===== */}
         <Dialog
           open={!!welcomeAktif}
@@ -1512,34 +1483,6 @@ function OpsCard({
           )}
         </CardContent>
       </Card>
-    </button>
-  )
-}
-
-function QuickLink({
-  icon: Icon,
-  title,
-  desc,
-  onClick,
-}: {
-  icon: typeof Users
-  title: string
-  desc: string
-  onClick: () => void
-}) {
-  return (
-    <button
-      onClick={onClick}
-      className="flex items-center gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 text-left transition-colors hover:border-emerald-300 hover:bg-emerald-50/50 min-h-[60px] dark:border-zinc-700 dark:bg-zinc-900 dark:hover:border-emerald-800 dark:hover:bg-emerald-950/30"
-    >
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
-        <Icon className="h-4.5 w-4.5" />
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium text-stone-900 dark:text-zinc-100">{title}</p>
-        <p className="text-xs text-muted-foreground truncate">{desc}</p>
-      </div>
-      <ChevronRight className="h-4 w-4 text-stone-400 dark:text-zinc-500" />
     </button>
   )
 }

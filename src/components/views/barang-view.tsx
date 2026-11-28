@@ -271,7 +271,9 @@ export default function BarangView({ canAdd = true, canEdit = true, canDelete = 
     toast.success('Mencetak daftar barang...')
   }
 
-  // Hint margin live di footer dialog (margin = jual - modal, % = margin/jual * 100)
+  // Hint margin live di footer dialog (margin = jual - modal, % = margin/MODAL * 100 —
+  // untung dibagi modal, konvensi pemilik usaha: modal 10rb jual 15rb = 50%;
+  // sebelumnya dibagi jual → 33,3% dan dianggap salah owner — Task 113)
   const marginInfo = useMemo(() => {
     const cost = Number(form.costPrice)
     const sell = Number(form.sellPrice)
@@ -279,7 +281,7 @@ export default function BarangView({ canAdd = true, canEdit = true, canDelete = 
     const sellOk = form.sellPrice.trim() !== '' && Number.isFinite(sell) && sell >= 0
     if (!costOk || !sellOk) return null
     const margin = sell - cost
-    const pct = sell > 0 ? (margin / sell) * 100 : null
+    const pct = cost > 0 ? (margin / cost) * 100 : null
     return { margin, pct }
   }, [form.costPrice, form.sellPrice])
 

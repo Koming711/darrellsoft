@@ -2005,7 +2005,8 @@ function InvoiceRiwayatView({ onOpenDetail, onCreate }: { onOpenDetail: (id: str
                       <ReceiptText className="h-4 w-4 text-emerald-600" />
                       <p className="text-xs font-medium">Total Invoice</p>
                     </div>
-                    <p className="text-base md:text-2xl font-bold mt-2 text-stone-900 dark:text-zinc-100">
+                    {/* Angka panjang (8-9+ digit) mengecil di mobile agar tidak keluar kartu & menumpuk kartu sebelah */}
+                    <p className={cn('font-bold mt-2 break-all text-stone-900 dark:text-zinc-100', formatRupiah(riwayatTotals.totalInvoice).length > 11 ? 'text-xs sm:text-base md:text-2xl' : 'text-base md:text-2xl')}>
                       {formatRupiah(riwayatTotals.totalInvoice)}
                     </p>
                     <p className="text-[11px] text-muted-foreground mt-1">{riwayatTotals.jumlahInvoice} invoice terfilter</p>
@@ -2018,7 +2019,7 @@ function InvoiceRiwayatView({ onOpenDetail, onCreate }: { onOpenDetail: (id: str
                       <TrendingUp className="h-4 w-4 text-emerald-600" />
                       <p className="text-xs font-medium">Total Profit</p>
                     </div>
-                    <p className="text-base md:text-2xl font-bold mt-2 text-emerald-700 dark:text-emerald-400">
+                    <p className={cn('font-bold mt-2 break-all text-emerald-700 dark:text-emerald-400', formatRupiah(riwayatTotals.totalProfit).length > 11 ? 'text-xs sm:text-base md:text-2xl' : 'text-base md:text-2xl')}>
                       {formatRupiah(riwayatTotals.totalProfit)}
                     </p>
                     <p className="text-[11px] text-muted-foreground mt-1">profit dari invoice terfilter</p>
@@ -2193,7 +2194,7 @@ function InvoiceRiwayatView({ onOpenDetail, onCreate }: { onOpenDetail: (id: str
                               <span className="text-muted-foreground">
                                 {entry.tanggal ? formatTanggalShort(entry.tanggal) : '-'} · {info.itemCount || 0} item
                               </span>
-                              <span className="font-semibold whitespace-nowrap">{formatRupiah(info.totalHarga)}</span>
+                              <span className="font-semibold text-right break-all">{formatRupiah(info.totalHarga)}</span>
                             </div>
                           </div>
                         </button>
@@ -2228,7 +2229,7 @@ function InvoiceRiwayatView({ onOpenDetail, onCreate }: { onOpenDetail: (id: str
                                   <span className="text-muted-foreground">
                                     {child.tanggal ? formatTanggalShort(child.tanggal) : '-'}
                                   </span>
-                                  <span className="font-semibold whitespace-nowrap text-emerald-700">{formatRupiah(cInfo.totalHarga)}</span>
+                                  <span className="font-semibold text-right break-all text-emerald-700">{formatRupiah(cInfo.totalHarga)}</span>
                                 </div>
                               </div>
                             </button>
@@ -2365,15 +2366,15 @@ function InvoiceRiwayatView({ onOpenDetail, onCreate }: { onOpenDetail: (id: str
                           <div className="grid grid-cols-3 gap-2 text-sm">
                             <div>
                               <p className="text-[11px] text-muted-foreground">Total</p>
-                              <p className="font-medium whitespace-nowrap">{formatRupiah(inv.total)}</p>
+                              <p className="font-medium break-all">{formatRupiah(inv.total)}</p>
                             </div>
                             <div>
                               <p className="text-[11px] text-muted-foreground">DP</p>
-                              <p className="font-medium whitespace-nowrap">{formatRupiah(inv.dpAmount)}</p>
+                              <p className="font-medium break-all">{formatRupiah(inv.dpAmount)}</p>
                             </div>
                             <div>
                               <p className="text-[11px] text-muted-foreground">Sisa</p>
-                              <p className={`font-semibold whitespace-nowrap ${inv.sisa > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
+                              <p className={`font-semibold break-all ${inv.sisa > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
                                 {formatRupiah(inv.sisa)}
                               </p>
                             </div>

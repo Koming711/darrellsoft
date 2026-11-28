@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-11-25-v282'
+export const CURRENT_VERSION = '2026-11-29-v287'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,96 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-11-29-v287',
+    date: { id: '29 November 2026', en: '29 November 2026' },
+    title: {
+      id: 'Tampilan Mobile Riwayat Invoice Dirapikan',
+      en: 'Invoice History Mobile Layout Tidied Up',
+    },
+    items: [
+      {
+        id: 'Kotak “Total Invoice” & “Total Profit” di tab Riwayat Invoice tidak lagi meluber/menumpuk kartu sebelah di layar mobile — angka besar (9 digit ke atas, mis. Rp123.456.789) otomatis menyesuaikan ukuran agar tetap muat rapi di dalam kotaknya di semua lebar layar (320–375px)',
+        en: 'The “Total Invoice” & “Total Profit” boxes in the Invoice History tab no longer overflow/overlap the neighboring card on mobile — large numbers (9 digits and up, e.g. Rp123,456,789) automatically adjust their size to fit neatly inside their box at all screen widths (320–375px)',
+      },
+      {
+        id: 'Nilai total pada kartu invoice mobile (tab Riwayat, kartu pelunasan, kartu invoice DP di tab Pembayaran) dan kartu “Nilai Penjualan” di halaman Riwayat Penjualan kini juga aman dari angka panjang — teks melipat di dalam kartu, tidak pernah keluar border atau menutupi elemen lain; tampilan desktop tidak berubah',
+        en: 'Totals on mobile invoice cards (History tab, settlement sub-cards, DP invoice cards in the Payments tab) and the “Sales Value” card on the Sales History page are also safe from long numbers — text wraps inside the card, never crossing borders or covering other elements; desktop display is unchanged',
+      },
+    ],
+  },
+  {
+    version: '2026-11-28-v286',
+    date: { id: '28 November 2026', en: '28 November 2026' },
+    title: {
+      id: 'Perhitungan Persentase Margin Diperbaiki',
+      en: 'Margin Percentage Calculation Fixed',
+    },
+    items: [
+      {
+        id: 'Persentase margin di popup Tambah Harga Customer (juga popup Tambah Barang & Buat Invoice, serta popup di halaman Barang) kini dihitung dari Harga MODAL: profit ÷ harga modal × 100 — modal Rp10.000, harga jual Rp15.000 → Margin 50%. Sebelumnya dihitung dari harga jual (33,3%) sehingga dianggap salah',
+        en: 'The margin percentage in the Add Customer Price popup (also the Add Item & Create Invoice popups, plus the Items page popup) is now calculated from the MODAL price: profit ÷ cost price × 100 — cost Rp10,000, selling price Rp15,000 → 50% margin. Previously it was divided by the selling price (33.3%), which was considered wrong',
+      },
+      {
+        id: 'Kasus khusus: margin bisa lebih dari 100% bila untung melebihi modal, tetap muncul peringatan merah “rugi!” bila harga jual < modal, dan bila modal 0 (Rp) persentase tidak ditampilkan (hanya profit rupiah)',
+        en: 'Special cases: the margin can exceed 100% when profit exceeds cost, the red “loss!” warning still appears when the selling price < cost, and when the cost is 0 (Rp) the percentage is hidden (only the rupiah profit shows)',
+      },
+    ],
+  },
+  {
+    version: '2026-11-28-v285',
+    date: { id: '28 November 2026', en: '28 November 2026' },
+    title: {
+      id: 'Menu Pintas Dihapus dari Beranda',
+      en: 'Quick Menu Removed from Home',
+    },
+    items: [
+      {
+        id: 'Seksi "Menu Pintas" di bagian bawah Beranda dihapus sesuai permintaan — halaman kini ditutup langsung oleh seksi Plutang Dagang tanpa deretan tautan cepat di bawahnya',
+        en: 'The "Quick Menu" section at the bottom of Home has been removed as requested — the page now ends directly with the Trade Receivables section without a row of quick links below it',
+      },
+      {
+        id: 'Semua fitur tidak hilang — Master Customer, Barang, Riwayat Invoice, Laba Kotor, Hutang & Piutang Dagang, dan Purchase Order tetap bisa dibuka lewat menu sidebar / navigasi seperti biasa',
+        en: 'No features are lost — Master Customer, Items, Invoice History, Gross Profit, Payables & Receivables, and Purchase Orders remain accessible via the sidebar menu / navigation as usual',
+      },
+    ],
+  },
+  {
+    version: '2026-11-25-v284',
+    date: { id: '28 November 2026', en: '28 November 2026' },
+    title: {
+      id: 'Beranda Kini 3 Kolom di Layar Desktop',
+      en: 'Home Now Uses a 3-Column Layout on Desktop Screens',
+    },
+    items: [
+      {
+        id: 'Tampilan baru: kartu utama Beranda disusun 3 kolom mulai layar desktop (768px ke atas, mencakup laptop & tablet landscape) — Grafik Penjualan (lebar 2 kolom) berdampingan dengan Status Invoice, lalu Pelanggan Teratas, Produk Terlaris, dan Pengingat Jatuh Tempo berjajar rapi 3 kolom; Invoice Terbaru tampil penuh 1 baris agar tabelnya tetap lega',
+        en: 'New layout: the main Home cards are arranged in 3 columns starting from desktop screens (768px and up, covering laptops & landscape tablets) — Sales Chart (2 columns wide) beside Invoice Status, then Top Customers, Best-Selling Products, and Due-Date Reminders neatly in a 3-column row; Latest Invoices spans the full row so its table stays roomy',
+      },
+      {
+        id: 'Responsif: layar mobile (< 768px) tetap 1 kolom bertumpuk tanpa overflow — semua kartu, grafik, dan tombol tetap berfungsi seperti biasa',
+        en: 'Responsive: mobile screens (< 768px) stay a single stacked column without overflow — all cards, charts, and buttons keep working as before',
+      },
+    ],
+  },
+  {
+    version: '2026-11-25-v283',
+    date: { id: '28 November 2026', en: '28 November 2026' },
+    title: {
+      id: 'Tab Halaman Langganan Saya Rapi di Layar Mobile',
+      en: 'My Subscription Page Tabs Are Now Tidy on Mobile Screens',
+    },
+    items: [
+      {
+        id: 'Perbaikan tampilan mobile: tombol tab di halaman Langganan Saya (Ringkasan / Tagihan / Riwayat Pembayaran) tidak lagi terpotong atau menumpuk di layar kecil — tab ketiga memakai label pendek "Pembayaran" di mobile dan teks sedikit diperkecil agar ketiganya muat rapi satu baris penuh',
+        en: 'Mobile layout fix: the tabs on the My Subscription page (Ringkasan / Tagihan / Riwayat Pembayaran) are no longer cut off or overlapping on small screens — the third tab uses a shorter "Pembayaran" label on mobile with slightly smaller text so all three fit neatly in one full-width row',
+      },
+      {
+        id: 'Tampilan desktop tidak berubah: label lengkap "Riwayat Pembayaran" tetap ditampilkan pada layar besar, tinggi tab sedikit ditambah di mobile agar lebih mudah disentuh',
+        en: 'Desktop view is unchanged: the full "Riwayat Pembayaran" label still shows on larger screens, while tab height is slightly increased on mobile for easier tapping',
+      },
+    ],
+  },
   {
     version: '2026-11-25-v282',
     date: { id: '25 November 2026', en: '25 November 2026' },

@@ -291,7 +291,10 @@ export function BarangFormDialog({
     })
   }
 
-  // Profit = harga jual − harga modal; Margin = profit / harga jual × 100
+  // Profit = harga jual − harga modal; Margin (%) = profit / harga MODAL × 100
+  // (untung dibagi MODAL — konvensi umum pemilik usaha: modal 10rb, jual 15rb →
+  // margin 50%. Sebelumnya dibagi harga jual → 33,3% dan dianggap SALAH owner — Task 113.
+  // Bila modal 0 → persentase tak berarti (tak terhingga) dan tidak ditampilkan.)
   const marginInfo = (() => {
     const std = Number(form.standardPrice)
     const hpp = Number(form.hpp)
@@ -299,8 +302,8 @@ export function BarangFormDialog({
       return null
     }
     const profit = std - hpp
-    const margin = (profit / std) * 100
-    return { profit, margin, negative: margin < 0 }
+    const margin = hpp > 0 ? (profit / hpp) * 100 : null
+    return { profit, margin, negative: profit < 0 }
   })()
 
   /* Sinkronisasi dua arah: Jual ↔ Profit dengan Modal sebagai dasar.
@@ -698,7 +701,11 @@ export function BarangFormDialog({
             {marginInfo && (
               <div className={`text-xs rounded-md px-2 py-1.5 ${marginInfo.negative ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-700'}`}>
                 Profit: <span className="font-semibold">{formatIDR(marginInfo.profit)}</span>
-                {' '}(Margin: {formatNum(marginInfo.margin, 1)}%)
+                {marginInfo.margin !== null && (
+                  <>
+                    {' '}(Margin: {formatNum(marginInfo.margin, 1)}%)
+                  </>
+                )}
                 {marginInfo.negative ? ' — rugi! Harga Jual lebih kecil dari Modal.' : ''}
               </div>
             )}
