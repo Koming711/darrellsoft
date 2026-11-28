@@ -132,11 +132,15 @@ interface BerandaData {
     /** PERMINTAAN OWNER (Task 78): daftar anggota aktif — tampil langsung di beranda */
     anggota?: { namaLengkap: string; username: string | null; peran: string }[]
   } | null
-  /** Indikator langganan akun sendiri (Task 103): batas masa aktif akun
-   *  (Pengguna.validUntil / CalonPembeli.expiredDate = batas login) */
+  /** Indikator langganan akun sendiri (Task 103) — acuan expired kini (Task
+   *  109) = endDate LANGGANAN (sumber benar, sama dgn halaman Langganan Saya);
+   *  accountValidUntil tetap dikirim sbg data batas login akun */
   langgananSaya?: {
     status: 'aktif' | 'akan_berakhir' | 'kedaluwarsa' | 'tanpa_batas'
     accountValidUntil: string | null
+    /** Tanggal berakhir langganan (Task 109) — sama dgn "Tanggal Berakhir" di
+     *  halaman Langganan Saya; dipakai sbg tanggal expired utama di Beranda */
+    subscriptionEndDate?: string | null
     daysLeft: number | null
     planName: string | null
     /** Status langganan mentah (Task 107): belum_aktif = menunggu verifikasi pembayaran */
@@ -450,11 +454,15 @@ export default function PembukaanPage() {
   // ===== Indikator langganan (Task 103) =====
   // PERMINTAAN OWNER: tanda yang JELAS di beranda saat langganan berakhir /
   // hampir berakhir — banner merah (kedaluwarsa) atau amber (≤ 7 hari).
-  // Sumber tanggal = batas login akun (validUntil/expiredDate), sama dgn Panel Admin.
+  // PERMINTAAN OWNER (Task 109): tanggal expired yang tampil di Beranda harus
+  // SAMA dgn halaman "Langganan Saya" — pakai endDate langganan (sumber benar),
+  // fallback ke batas login akun hanya bila endDate kosong.
   const langganan = langgananFresh ?? s?.langgananSaya ?? null
   const langgananExpired = langganan?.status === 'kedaluwarsa'
   const langgananSoon = langganan?.status === 'akan_berakhir'
-  const langgananTgl = langganan?.accountValidUntil ? formatTanggalID(langganan.accountValidUntil) : '-'
+  const langgananTgl = formatTanggalID(
+    langganan?.subscriptionEndDate ?? langganan?.accountValidUntil ?? '',
+  )
   const langgananDaysText =
     langganan?.daysLeft != null && langganan.daysLeft > 0
       ? `dalam ${langganan.daysLeft} hari lagi`

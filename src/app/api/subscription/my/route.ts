@@ -86,13 +86,24 @@ export async function GET(request: NextRequest) {
       // (tidak pernah di-cache) sehingga banner selalu segar: begitu admin
       // memperpanjang / owner mengubah tanggal expired, banner berubah
       // begitu tab kembali aktif — tanpa menunggu cache beranda kadaluarsa.
+      // PERMINTAAN OWNER (Task 109): tanggal expired di Beranda harus SAMA dgn
+      // halaman "Langganan Saya" — acuan = endDate langganan (sumber benar);
+      // fallback ke batas login akun (validUntil) hanya bila endDate kosong.
+      // Akun pra-fix Task 104 punya validUntil = endDate + 7 hari tenggang,
+      // yang dulu membuat Beranda tampil +7 hari dari Langganan Saya.
       langgananSaya: {
-        status: accountExpiryStatus(customer.validUntil).status,
+        status: accountExpiryStatus(sub.endDate ?? customer.validUntil).status,
         accountValidUntil:
           customer.validUntil && !Number.isNaN(new Date(customer.validUntil).getTime())
             ? new Date(customer.validUntil).toISOString()
             : null,
-        daysLeft: accountExpiryStatus(customer.validUntil).daysLeft,
+        // Tanggal berakhir LANGGANAN (Task 109) — sama dgn "Tanggal Berakhir"
+        // di halaman Langganan Saya; dipakai Beranda sbg tanggal expired utama
+        subscriptionEndDate:
+          sub.endDate && !Number.isNaN(new Date(sub.endDate).getTime())
+            ? new Date(sub.endDate).toISOString()
+            : null,
+        daysLeft: accountExpiryStatus(sub.endDate ?? customer.validUntil).daysLeft,
         planName: displayPlanName,
         // Status langganan mentah (belum_aktif = menunggu verifikasi pembayaran) —
         // dipakai kotak paket beranda (Task 107)

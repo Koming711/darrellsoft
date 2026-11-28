@@ -1,4 +1,19 @@
 ---
+Task ID: 109
+Agent: Main
+Task: "nama paket yang dipilih di halaman beranda expirednya tidak sama dengan expired yang ada di halaman langganan saya. harusnya yang bener di halaman langganan saya. tgl 14 desember 2026. fix"
+
+Work Log:
+- ROOT CAUSE: Beranda (kotak paket + banner langganan) memakai accountExpiryStatus(batas login akun = Pengguna.validUntil / CalonPembeli.expiredDate), sedangkan halaman Langganan Saya memakai CustomerSubscription.endDate. Pada akun yang aktif SEBELUM fix Task 104 (dan aktivasi manual lama), validUntil akun = endDate + 7 hari masa tenggang — sehingga Beranda tampil +7 hari dari "Tanggal Berakhir" di Langganan Saya (kasus owner: Langganan Saya benar tgl 14 Desember 2026, Beranda menampilkan tanggal lain).
+- FIX (3 file): (1) /api/beranda — langgananSaya: acuan status/daysLeft diganti subSaya.endDate ?? validUntil akun + field BARU subscriptionEndDate (ISO CustomerSubscription.endDate); (2) /api/subscription/my — sama (acuan sub.endDate ?? customer.validUntil + field subscriptionEndDate); (3) src/app/pembukaan/page.tsx — langgananTgl kini = formatTanggalID(subscriptionEndDate ?? accountValidUntil) sehingga kotak paket ("Aktif s/d {tgl}") DAN banner amber/merah menampilkan tanggal langganan yang sama dgn Langganan Saya; fallback ke batas login akun hanya bila endDate kosong; type BerandaData.langgananSaya ditambah subscriptionEndDate. TIDAK mengubah gating login/verify-session (masa tenggang akun tetap berlaku utk akses).
+- E2E (akun uji sendiri e2e_t109 role demo dibuat via API nyata: OTP demo → register → cookie sesi; DIHAPUS total setelahnya): disimulasikan keadaan akun legacy pra-fix-104 via script sementara — CustomerSubscription.endDate = 14 Des 2026, gracePeriodEnd + expiredDate akun = 21 Des 2026 (+7). HASIL: /api/subscription/my & /api/beranda sama-sama mengirim subscriptionEndDate=2026-12-14, daysLeft 16 (sama persis dgn subscription.daysLeft — sebelumnya dari validUntil = 23); browser /pembukaan: kotak "Paket Semi Basic — Aktif s/d 14 Des 2026" (emerald, tanpa banner krn sisa 16 hari > 7); /langganan-saya: "Tanggal Berakhir 14 Desember 2026" — SAMA (fix terverifikasi). Screenshot diperiksa.
+- Pembersihan data uji: papers(7)/printingCosts(3)/finishings(5)/customers(5) seed demo + CustomerSubscription + notification pendaftaran (2, milik admin) + deliveries + RegisterOtp + CalonPembeli dihapus, dijalankan 2x sampai idempotent (semua 0); script sementara dihapus; tidak menyentuh data user lain.
+- eslint bersih (5 file: pembukaan, api/beranda, api/subscription/my, changelog); bump v281 → v282 (changelog bilingual 2 item + sw CACHE_NAME); belum deploy.
+
+Stage Summary:
+- Tanggal expired di Beranda (kotak paket + banner) kini SAMA dgn "Tanggal Berakhir" di halaman Langganan Saya (sumber = CustomerSubscription.endDate); sisa hari & status ikut dihitung dari sana; gating masa tenggang login tidak berubah; data uji dibersihkan penuh.
+
+---
 Task ID: 108
 Agent: Main
 Task: "nama paket yang dipilih di halaman beranda dibuat lebih kecil dibawah kata2 mutiara. fix"

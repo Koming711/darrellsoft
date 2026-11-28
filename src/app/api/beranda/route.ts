@@ -67,13 +67,15 @@ export async function GET(request: NextRequest) {
 
     // ===== Indikator langganan akun sendiri (Task 103) =====
     // PERMINTAAN OWNER: beranda harus menampilkan tanda yang JELAS saat
-    // langganan (masa aktif akun) berakhir / hampir berakhir. Sumber tanggal =
-    // batas login yang sama dgn Panel Admin (Pengguna.validUntil /
-    // CalonPembeli.expiredDate — Task 101/102). Status turunan dihitung oleh
-    // accountExpiryStatus() (src/lib/subscription.ts): kedaluwarsa → banner
-    // merah; ≤ 7 hari → akan_berakhir (banner amber); aktif/tanpa_batas → tanpa banner.
+    // langganan berakhir / hampir berakhir.
+    // PERMINTAAN OWNER (Task 109): tanggal expired yang tampil di Beranda HARUS
+    // SAMA dgn halaman "Langganan Saya" — sumber benar = endDate langganan
+    // (CustomerSubscription.endDate). Akun yg aktif sebelum fix Task 104 punya
+    // validUntil akun = endDate + 7 hari masa tenggang, sehingga Beranda pernah
+    // tampil +7 hari dari tgl di Langganan Saya. Kini: endDate langganan jadi
+    // acuan (status + sisa hari + tanggal tampil); fallback ke batas login akun
+    // (Pengguna.validUntil / CalonPembeli.expiredDate) hanya bila endDate kosong.
     const validUntilRaw = userInfo?.validUntil ?? calonInfo?.expiredDate ?? null
-    const expiry = accountExpiryStatus(validUntilRaw)
     // Nama paket akun sendiri (bila ada langganan) untuk konteks banner
     const subSaya = user?.id
       ? await db.customerSubscription.findUnique({
@@ -81,6 +83,8 @@ export async function GET(request: NextRequest) {
           select: { status: true, endDate: true, plan: { select: { name: true } } },
         })
       : null
+    const expiryRef = subSaya?.endDate ?? validUntilRaw
+    const expiry = accountExpiryStatus(expiryRef)
     // PERMINTAAN OWNER (Task 107): nama paket yang dipilih harus tampil di beranda
     // juga selagi MENUNGGU VERIFIKASI — utk pendaftar baru sub.planId masih null
     // (baru diset saat approval), jadi fallback ke nama paket di tagihan terbuka.
@@ -102,6 +106,12 @@ export async function GET(request: NextRequest) {
           accountValidUntil:
             validUntilRaw && !Number.isNaN(new Date(validUntilRaw).getTime())
               ? new Date(validUntilRaw).toISOString()
+              : null,
+          // Tanggal berakhir LANGGANAN (Task 109) — sama dgn "Tanggal Berakhir"
+          // di halaman Langganan Saya; dipakai Beranda sbg tanggal expired utama
+          subscriptionEndDate:
+            subSaya?.endDate && !Number.isNaN(new Date(subSaya.endDate).getTime())
+              ? new Date(subSaya.endDate).toISOString()
               : null,
           daysLeft: expiry.daysLeft,
           planName: displayPlanName,

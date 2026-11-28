@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-11-25-v281'
+export const CURRENT_VERSION = '2026-11-25-v282'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,24 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-11-25-v282',
+    date: { id: '25 November 2026', en: '25 November 2026' },
+    title: {
+      id: 'Tanggal Expired di Beranda Kini Sama dengan Halaman Langganan Saya',
+      en: 'Expiry Date on Home Now Matches the My Subscription Page',
+    },
+    items: [
+      {
+        id: 'Perbaikan: tanggal expired di Beranda (kotak paket & banner) kini diambil dari tanggal berakhir LANGGANAN — sama persis dengan "Tanggal Berakhir" di halaman Langganan Saya. Sebelumnya Beranda memakai batas login akun yang pada akun lama bernilai +7 hari masa tenggang, sehingga tampil beda dari Langganan Saya',
+        en: 'Fix: the expiry date shown on the Home page (package box & banner) now comes from the subscription end date — exactly the same as "Tanggal Berakhir" on the My Subscription page. Previously Home used the account login limit, which on older accounts is +7 days of grace period, causing it to differ from My Subscription',
+      },
+      {
+        id: 'Sisa hari & status (Aktif / Akan Berakhir / Kedaluwarsa) di Beranda ikut dihitung dari tanggal berakhir langganan; fallback ke batas login akun hanya bila langganan belum memiliki tanggal berakhir',
+        en: 'Days remaining & status (Aktif / Akan Berakhir / Kedaluwarsa) on Home are now computed from the subscription end date as well; the account login limit is only used as a fallback when the subscription has no end date yet',
+      },
+    ],
+  },
   {
     version: '2026-11-25-v281',
     date: { id: '25 November 2026', en: '25 November 2026' },
