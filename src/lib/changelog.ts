@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-11-29-v288'
+export const CURRENT_VERSION = '2026-11-29-v289'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,24 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-11-29-v289',
+    date: { id: '29 November 2026', en: '29 November 2026' },
+    title: {
+      id: 'Daftar Invoice DP Mobile Kini Satu Baris',
+      en: 'DP Invoice List Now Single Row on Mobile',
+    },
+    items: [
+      {
+        id: 'Permintaan owner: kartu invoice DP di tab Pembayaran (mobile) kini menampilkan Total, DP, dan Sisa berdampingan dalam SATU baris (3 kolom sejajar) — tidak lagi menumpuk tiga baris — sehingga kartu lebih ringkas; angka 9 digit otomatis mengecil ke 11px dan 10 digit ke atas ke 10px agar tetap muat per kolom di layar 320–375px tanpa terpotong',
+        en: 'Owner request: DP invoice cards in the Payments tab (mobile) now show Total, DP, and Remaining side by side in ONE row (3 aligned columns) instead of three stacked lines, making cards more compact; 9-digit numbers automatically shrink to 11px and 10+ digits to 10px so each value fits its column on 320–375px screens without wrapping',
+      },
+      {
+        id: 'Pengaman tetap aktif: bila font sistem diperbesar atau angka lebih panjang lagi, teks dipecah di dalam kolomnya sendiri (break-all) tanpa keluar kartu atau menumpuk kolom sebelah; tampilan desktop (tabel Daftar Invoice DP) tidak berubah sama sekali',
+        en: 'Safety nets remain active: with enlarged system fonts or longer numbers, text wraps within its own column (break-all) without escaping the card or overlapping neighbouring columns; the desktop table view (DP invoice list) is completely unchanged',
+      },
+    ],
+  },
   {
     version: '2026-11-29-v288',
     date: { id: '29 November 2026', en: '29 November 2026' },

@@ -1,4 +1,18 @@
 ---
+Task ID: 116
+Agent: Main
+Task: "di tampilan mobile halaman riwayat invoice, tab pembayaran, daftar invoice dp dirubah tampilannya total, dp dan sisa dibuat 1 baris saja"
+
+Work Log:
+- PREFLIGHT: sesi paralel (cron) sudah mengeksekusi Task 115 lama (commit b1f9ed7, bump v287->v288: strip Total Piutang flex-col + kartu DP grid-cols-1 tiga baris menumpuk + pelunasan shrink-0); CURRENT_VERSION = v288 -> tugas ini = Task 116, bump target v289. Working tree bersih (hanya db/custom.db-shm/-wal).
+- PERUBAHAN (src/app/invoice/page.tsx, CSS-only, kartu mobile Daftar Invoice DP tab Pembayaran): grid kartu DP grid-cols-1 gap-2.5 (3 baris menumpuk hasil Task 115) -> grid-cols-3 gap-1.5 sm:gap-2 — Total/DP/Sisa kini selalu SATU BARIS (3 kolom sejajar) di semua breakpoint mobile; tiap sel + min-w-0 dan nilai break-all sebagai pengaman. Ukuran nilai sadar-panjang: max(len(formatRupiah(total/dpAmount/sisa))) > 13 chars -> text-[10px] sm:text-sm, selain itu text-[11px] sm:text-sm (kartu 640-767px tetap text-sm). Label Total/DP/Sisa tetap text-[11px]. Callback map diubah ke block body untuk menghitung dpMaxLen/dpValCls. Desktop (tabel hidden md:block) TIDAK disentuh.
+- E2E (akun uji e2e_t116 role demo via API OTP demo + simulasi CustomerSubscription aktif + expiredDate +1 th; seed: INV-20261129-0101 total Rp123.456.789 DP 61.728.394 sisa 61.728.395, INV-20261129-0102 total Rp98.765.432 DP 29.629.630 sisa 69.135.802, PEL-20261129-0101 nominal 69.135.802 belum lunas; DIHAPUS total idempotent — pass 2 = ALREADY CLEAN, verify calon/inv/pel = 0): BEFORE 320px gridCols=1 tiga nilai di 3 baris terpisah (top 600/645/691); AFTER 320px gridCols=3 kolom 80.66px oneRow=true, semua nilai single-line (textW 69-76 <= 81), contained + cardContained + pageOverflow 0; 360px & 375px oneRow/single/contained semua true; stress 10-digit (INV-0103 total Rp1.234.567.890 DP/Sisa Rp617.283.945): 320px font 10px textW 77 <= 81 muat satu baris penuh; uji zoom 2x (simulasi font-scale ekstrem) membuktikan break-all menahan teks di dalam kolomnya sendiri; desktop 1280px tabel 9 kolom utuh semua sel 40px single-line, kartu mobile hidden — desktop TIDAK berubah; regresi tab Riwayat 320px kotak Total Invoice text-xs 89px inside (fix Task 114 utuh); tanpa page error (error overlay tercatat hanyalah cache parse error sesaat saat edit pertama, clear + reload bersih). Screenshot before/after/stress/desktop diperiksa lalu dihapus.
+- eslint bersih (invoice/page.tsx + changelog.ts); bump v288 -> v289 (changelog bilingual 2 item 'Daftar Invoice DP Mobile Kini Satu Baris' + sw CACHE_NAME darrell-soft-v289); belum deploy.
+
+Stage Summary:
+- Kartu invoice DP di tab Pembayaran halaman /invoice versi mobile kini menampilkan Total, DP, dan Sisa dalam SATU baris (3 kolom sejajar) sesuai permintaan owner — lebih ringkas dari tiga baris menumpuk sebelumnya; angka 9 digit otomatis mengecil ke 11px dan 10 digit ke atas ke 10px agar tetap muat per kolom 320-375px tanpa terpotong/menumpuk; pengaman break-all + min-w-0 aktif untuk font-scale ekstrem; desktop tidak berubah sama sekali; data uji dibersihkan penuh; v289 belum deploy.
+
+---
 Task ID: 115
 Agent: Main
 Task: "ditampilan mobile riwayat halaman invoice, di tab pembayaran, perbaiki tampilannya. kalau total 9 digit maka ketumpuk. fix"

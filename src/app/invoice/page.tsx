@@ -2345,7 +2345,12 @@ function InvoiceRiwayatView({ onOpenDetail, onCreate }: { onOpenDetail: (id: str
                   {paymentData.dpRows.length === 0 ? (
                     <div className="rounded-xl border border-stone-200 bg-white"><DpEmptyState /></div>
                   ) : (
-                    paymentData.dpRows.slice(0, 100).map((inv) => (
+                    paymentData.dpRows.slice(0, 100).map((inv) => {
+                      // Permintaan owner: Total/DP/Sisa selalu 1 BARIS (3 kolom sejajar) di mobile.
+                      // Angka 9+ digit mengecil (text-[10px]/[11px]) agar muat per kolom; >=sm kembali text-sm.
+                      const dpMaxLen = Math.max(formatRupiah(inv.total).length, formatRupiah(inv.dpAmount).length, formatRupiah(inv.sisa).length)
+                      const dpValCls = dpMaxLen > 13 ? 'text-[10px] sm:text-sm' : 'text-[11px] sm:text-sm'
+                      return (
                       <button
                         key={inv.id}
                         onClick={() => onOpenDetail(inv.id)}
@@ -2363,25 +2368,26 @@ function InvoiceRiwayatView({ onOpenDetail, onCreate }: { onOpenDetail: (id: str
                           <p className="text-xs text-muted-foreground truncate">
                             {inv.customerName} · {inv.tanggal ? formatTanggalShort(inv.tanggal) : '-'}
                           </p>
-                          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 sm:gap-2 text-sm">
-                            <div>
+                          <div className="grid grid-cols-3 gap-1.5 sm:gap-2 text-sm">
+                            <div className="min-w-0">
                               <p className="text-[11px] text-muted-foreground">Total</p>
-                              <p className="font-medium break-all">{formatRupiah(inv.total)}</p>
+                              <p className={cn('font-medium break-all', dpValCls)}>{formatRupiah(inv.total)}</p>
                             </div>
-                            <div>
+                            <div className="min-w-0">
                               <p className="text-[11px] text-muted-foreground">DP</p>
-                              <p className="font-medium break-all">{formatRupiah(inv.dpAmount)}</p>
+                              <p className={cn('font-medium break-all', dpValCls)}>{formatRupiah(inv.dpAmount)}</p>
                             </div>
-                            <div>
+                            <div className="min-w-0">
                               <p className="text-[11px] text-muted-foreground">Sisa</p>
-                              <p className={`font-semibold break-all ${inv.sisa > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
+                              <p className={cn('font-semibold break-all', dpValCls, inv.sisa > 0 ? 'text-amber-700' : 'text-emerald-700')}>
                                 {formatRupiah(inv.sisa)}
                               </p>
                             </div>
                           </div>
                         </div>
                       </button>
-                    ))
+                      )
+                    })
                   )}
                 </div>
               </section>
