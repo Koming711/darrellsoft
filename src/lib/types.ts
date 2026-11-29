@@ -102,6 +102,9 @@ export interface PurchaseOrderData {
   catatan: string;
   tanggalJatuhTempo: string; // due date (empty = no due date / not yet set)
   riwayatPotongKertasId?: string;
+  /** Sumber data riwayat Hitung Harga Kertas (tombol "Buat PO" halaman
+   *  hitung-harga-kertas) — dipakai utk jejak asal-usul dokumen PO. */
+  riwayatHargaKertasId?: string;
 }
 
 export interface SPKData {
@@ -221,6 +224,7 @@ export function createDefaultPurchaseOrder(): PurchaseOrderData {
     catatan: '',
     tanggalJatuhTempo: '',
     riwayatPotongKertasId: '',
+    riwayatHargaKertasId: '',
   };
 }
 

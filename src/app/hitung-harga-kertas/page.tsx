@@ -1,7 +1,8 @@
 'use client'
 
-import { FileText, Printer, RotateCcw, Calculator, Info, MessageCircle, Save, RefreshCw, Trash2, History, UserSearch } from 'lucide-react'
+import { FileText, ShoppingCart, RotateCcw, Calculator, Info, MessageCircle, Save, RefreshCw, Trash2, History, UserSearch } from 'lucide-react'
 import { useState, useEffect, useMemo, useRef } from 'react'
+import { useRouter } from 'next/navigation'
 import { DashboardLayout } from '@/components/dashboard-layout'
 import { getAuthHeaders } from '@/lib/auth'
 import { fetcher } from '@/lib/fetcher'
@@ -9,7 +10,6 @@ import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
 import { useLanguage } from '@/contexts/language-context'
 import { openWhatsApp } from '@/lib/whatsapp-business'
-import { printHtmlDocument } from '@/lib/print-hi-res'
 import { useDataChange } from '@/hooks/use-data-change'
 
 interface Paper {
@@ -115,6 +115,7 @@ function RiwayatCards({ items, restoredId, onRestore, onDelete }: {
 
 export default function HitungHargaKertasPage() {
   const { t } = useLanguage()
+  const router = useRouter()
   const STORAGE_KEY = 'darrellpos-hitung-harga-kertas'
   const waLinkRef = useRef<HTMLAnchorElement>(null)
   const [papers, setPapers] = useState<Paper[]>([])
@@ -288,10 +289,13 @@ export default function HitungHargaKertasPage() {
   }, [pricePerRim, paperWidth, paperHeight, grammage, qty])
 
   // === Riwayat ===
+  // Suplier fallback: kertas milik suplier tertentu tapi dropdown Suplier belum
+  // dipilih → pakai suplier milik kertas (konsisten dgn handler WhatsApp & info
+  // box "Suplier: ..."). Penting utk Buat PO: pemasok PO = suplier kertas.
   const buildPayload = () => ({
     namaCustomer: namaCustomer || '-',
     namaCetakan: namaCetakan || '-',
-    namaSuplier: namaSuplier || '',
+    namaSuplier: namaSuplier || selectedPaper?.suplier || '',
     paperName: selectedPaper ? selectedPaper.name : 'Custom',
     paperId: selectedPaper?.id || '',
     grammage: grammage.toString(),
@@ -433,61 +437,54 @@ Total Berat: ${Math.round(calculations.totalWeightKg)} kg` : '')
     toast.success('Membuka WhatsApp...')
   }
 
-  const handlePrint = () => {
+  // Buat PO — pola sama dgn tombol "PO" di Potong Kertas: simpan/temukan
+  // riwayat dulu (sumber data PO), lalu menuju halaman Buat Purchase Order
+  // Baru (/purchase-order?hargaKertasId=<id>) untuk melengkapi & mencetak PO.
+  const handleBuatPO = async () => {
     if (!calculations) { toast.error('Masukkan data kertas terlebih dahulu'); return }
-    const now = new Date().toLocaleString('id-ID')
-    const paperName = selectedPaper ? selectedPaper.name : 'Custom'
-    const suplierText = namaSuplier || selectedPaper?.suplier || '-'
-    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Hitung Harga Kertas</title>
-      <style>body{font-family:Arial,sans-serif;padding:20px;font-size:12px;color:#1e293b}
-      h1{text-align:center;font-size:18px;margin-bottom:4px}
-      .subtitle{text-align:center;color:#64748b;font-size:11px;margin-bottom:16px}
-      .info{background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:8px 12px;margin-bottom:16px;font-size:11px}
-      .info span{color:#64748b}
-      table{width:100%;border-collapse:collapse;font-size:11px;margin-bottom:16px}
-      th{background:#f8fafc;border:1px solid #ddd;padding:6px;font-weight:600;text-align:left}
-      td{border:1px solid #ddd;padding:6px}
-      .right{text-align:right}
-      .total{background:linear-gradient(135deg,#059669,#0d9488);color:white;border-radius:8px;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;margin-top:12px}
-      .total .label{font-size:13px;font-weight:600}
-      .total .value{font-size:20px;font-weight:800}
-      .footer{text-align:center;color:#94a3b8;font-size:10px;margin-top:16px}
-      </style></head><body>
-      <h1>Hitung Harga Kertas</h1>
-      <p class="subtitle">${namaCetakan || '-'} · Dicetak: ${now}</p>
-      <div class="info">
-        <span>Kertas:</span> <strong>${paperName}</strong> &nbsp;|&nbsp;
-        <span>Suplier:</span> <strong>${suplierText}</strong> &nbsp;|&nbsp;
-        <span>Gramatur:</span> <strong>${grammage} gsm</strong> &nbsp;|&nbsp;
-        <span>Ukuran:</span> <strong>${paperWidth} × ${paperHeight} cm</strong> &nbsp;|&nbsp;
-        <span>Harga/Rim:</span> <strong>${fmtRp(pricePerRim)}</strong>
-      </div>
-      <table>
-        <thead><tr><th>Keterangan</th><th class="right">Nilai</th></tr></thead>
-        <tbody>
-          <tr><td>Harga per Lembar (1 rim = 500 lbr)</td><td class="right">${fmtRp(calculations.pricePerSheet)}</td></tr>
-          <tr><td>Harga per m²</td><td class="right">${fmtRp(calculations.pricePerM2)}</td></tr>
-          <tr><td>Berat per Lembar</td><td class="right">${Math.round(calculations.weightPerSheetGram)} gram</td></tr>
-          <tr><td>Berat per Rim</td><td class="right">${Math.round(calculations.weightPerRimKg)} kg</td></tr>
-          ${qty > 0 ? `
-          <tr><td><strong>Jumlah</strong></td><td class="right"><strong>${fmtNum(qty)} lembar</strong></td></tr>
-          <tr><td><strong>Total Harga</strong></td><td class="right"><strong>${fmtRp(calculations.totalPrice)}</strong></td></tr>
-          <tr><td>Harga per Lembar (Cost/Piece)</td><td class="right">${fmtRp(calculations.costPerPiece)}</td></tr>
-          <tr><td>Total Berat</td><td class="right">${Math.round(calculations.totalWeightKg)} kg</td></tr>
-          ` : ''}
-        </tbody>
-      </table>
-      <div class="footer">www.darrellsoft.com · Kalkulator Hitung Cetakan</div>
-      <script>window.addEventListener('load',function(){setTimeout(function(){window.focus();window.print()},250)})</script>
-      </body></html>`
-    // Pola cetak = sama dgn hitung-cetakan (printBlobHiRes): popup window.open('', '_blank')
-    // TANPA string features + fallback iframe tersembunyi bila popup diblokir.
-    // String features ('height=700,width=600') di browser mobile / PWA standalone
-    // berperilaku liar (lihat Task 117). print() dipanggil DARI DALAM dokumen
-    // yang dicetak (script onload), bukan dari opener.
-    const ok = printHtmlDocument(html)
-    if (!ok) { toast.error('Popup diblokir. Izinkan popup untuk mencetak.'); return }
-    toast.success('Mencetak...')
+    // Riwayat yang sedang di-restore & belum diubah → langsung pakai ID-nya
+    if (restoredRiwayatId) {
+      router.push(`/purchase-order?hargaKertasId=${restoredRiwayatId}`)
+      return
+    }
+    const payload = buildPayload()
+    // Data identik dgn riwayat yang sudah ada → jangan simpan ulang (hindari duplikat)
+    const same = riwayatList.find((r) =>
+      (r.paperName || '') === payload.paperName &&
+      String(r.grammage ?? '') === payload.grammage &&
+      String(r.paperWidth ?? '') === payload.paperWidth &&
+      String(r.paperHeight ?? '') === payload.paperHeight &&
+      String(r.pricePerRim ?? '') === payload.pricePerRim &&
+      String(parseInt(r.quantity) || 0) === String(parseInt(payload.quantity) || 0) &&
+      String(r.totalPrice ?? 0) === String(payload.totalPrice) &&
+      (r.namaCetakan || '') === payload.namaCetakan &&
+      (r.namaSuplier || '') === payload.namaSuplier
+    )
+    if (same) {
+      toast('Data sudah ada di riwayat, langsung ke Purchase Order.', { description: 'Data yang sama tidak disimpan ulang.' })
+      router.push(`/purchase-order?hargaKertasId=${same.id}`)
+      return
+    }
+    setSavingRiwayat(true)
+    try {
+      const res = await fetcher('/api/riwayat-harga-kertas', {
+        method: 'POST',
+        headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      })
+      if (res.ok) {
+        const saved = await res.json()
+        fetchRiwayat()
+        toast.success('Riwayat tersimpan — membuka Purchase Order...')
+        router.push(`/purchase-order?hargaKertasId=${saved.id}`)
+      } else {
+        const errData = await res.json().catch(() => null)
+        toast.error(errData?.error || 'Gagal menyimpan data riwayat')
+      }
+    } catch {
+      toast.error('Gagal menyimpan data riwayat')
+    }
+    setSavingRiwayat(false)
   }
 
   const SectionHeader = ({ icon, label }: { icon: React.ReactNode; label: string }) => (
@@ -783,12 +780,12 @@ Total Berat: ${Math.round(calculations.totalWeightKg)} kg` : '')
                     <MessageCircle className="w-4 h-4" /> Kirim ke WhatsApp
                   </Button>
                   <Button
-                    onClick={handlePrint}
-                    disabled={!calculations}
-                    className="w-full gap-2 bg-emerald-600 hover:bg-emerald-700 text-white"
+                    onClick={handleBuatPO}
+                    disabled={!calculations || savingRiwayat}
+                    className="w-full gap-2 bg-orange-600 hover:bg-orange-700 text-white"
                     size="sm"
                   >
-                    <Printer className="w-4 h-4" /> Cetak
+                    <ShoppingCart className="w-4 h-4" /> {savingRiwayat ? 'Menyimpan...' : 'Buat PO'}
                   </Button>
                   <Button
                     onClick={handleReset}

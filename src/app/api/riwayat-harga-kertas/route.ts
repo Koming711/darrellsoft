@@ -1,11 +1,31 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getServerUser, getDataFilter, requireAuth, requireGroupMenu } from '@/lib/server-auth'
+import { getServerUser, getDataFilter, requireAuth, requireGroupMenu, canAccessRecord } from '@/lib/server-auth'
 import { emitDataChange } from '@/lib/realtime-data'
 
 export async function GET(request: NextRequest) {
   try {
     const user = getServerUser(request)
+    // GET ?id=<id> → ambil SATU riwayat harga kertas (deep-link Buat PO dari
+    // halaman Hitung Harga Kertas: /purchase-order?hargaKertasId=<id> — editor
+    // PO mem-fetch record ini utk prefill item PO). Pola sama dgn
+    // /api/riwayat-potong-kertas?id= yang dipakai referensi PO.
+    const { searchParams } = new URL(request.url)
+    const id = searchParams.get('id')
+    if (id) {
+      const item = await db.riwayatHargaKertas.findUnique({
+        where: { id },
+      })
+      if (!item) {
+        return NextResponse.json({ error: 'Riwayat tidak ditemukan' }, { status: 404 })
+      }
+      // Grup-aware: record milik sendiri ATAU sesama anggota grup (data
+      // perusahaan sama) — konsisten dgn PUT/DELETE handler [id] route.
+      if (!(await canAccessRecord(user, item.userId))) {
+        return NextResponse.json({ error: 'Riwayat tidak ditemukan' }, { status: 404 })
+      }
+      return NextResponse.json(item)
+    }
     const riwayat = await db.riwayatHargaKertas.findMany({
       where: await getDataFilter(user),
       orderBy: { createdAt: 'desc' }

@@ -48,6 +48,25 @@ interface RiwayatPotongKertasItem {
   createdAt: string;
 }
 
+// Riwayat Hitung Harga Kertas — sumber prefill PO dari tombol "Buat PO"
+// di halaman hitung-harga-kertas (deep-link ?hargaKertasId=<id>).
+interface RiwayatHargaKertasItem {
+  id: string;
+  namaCustomer: string;
+  namaCetakan: string;
+  namaSuplier: string;
+  paperName: string;
+  paperId: string;
+  grammage: string;
+  paperWidth: string;
+  paperHeight: string;
+  pricePerRim: string;
+  quantity: string;
+  totalPrice: number;
+  costPerPiece: number;
+  createdAt: string;
+}
+
 export function PurchaseOrderEditor({ onSaved, editingId }: { onSaved?: (id: string) => void; editingId?: string | null } = {}) {
   const po = useDokuproStore((s) => s.purchaseOrder);
   const setPurchaseOrder = useDokuproStore((s) => s.setPurchaseOrder);
@@ -56,7 +75,9 @@ export function PurchaseOrderEditor({ onSaved, editingId }: { onSaved?: (id: str
 
   const searchParams = useSearchParams();
   const riwayatIdFromUrl = searchParams.get('riwayatId');
+  const hargaKertasIdFromUrl = searchParams.get('hargaKertasId');
   const autoSelectDoneRef = useRef<string | null>(null); // track which riwayatId was auto-selected
+  const autoSelectHkDoneRef = useRef<string | null>(null); // track which hargaKertasId was auto-selected
 
   // Riwayat potong kertas dropdown state
   const [riwayatList, setRiwayatList] = useState<RiwayatPotongKertasItem[]>([]);
@@ -254,6 +275,97 @@ export function PurchaseOrderEditor({ onSaved, editingId }: { onSaved?: (id: str
 
     return () => { cancelled = true; };
   }, [riwayatIdFromUrl]);
+
+  // ============================================================
+  // Prefill PO dari riwayat HITUNG HARGA KERTS (deep-link ?hargaKertasId=).
+  // Dipakai tombol "Buat PO" di halaman Hitung Harga Kertas: riwayat
+  // harga kertas disimpan/dipakai ulang, lalu editor PO diisi otomatis
+  // dgn item kertas (nama, gramatur, ukuran), jumlah lembar, harga/lembar
+  // dan nama suplier — siap dilengkapi & dicetak.
+  // ============================================================
+  const applyHargaKertas = (item: RiwayatHargaKertasItem) => {
+    // Referensi: nama cetakan konteks perhitungan (fallback: nama kertas)
+    const ref = (item.namaCetakan && item.namaCetakan !== '-' ? item.namaCetakan : '') || item.paperName || '';
+
+    // Deskripsi item: kertas + gramatur + ukuran lembar
+    const bahanParts: string[] = [];
+    if (item.paperName) bahanParts.push(item.paperName);
+    if (item.grammage && item.grammage !== '0') bahanParts.push(item.grammage + 'g');
+    if (item.paperWidth && item.paperHeight && item.paperWidth !== '0' && item.paperHeight !== '0') {
+      bahanParts.push(`Uk. ${item.paperWidth} x ${item.paperHeight} cm`);
+    }
+    const deskripsi = bahanParts.join(' ') || ref;
+
+    const qty = parseInt(item.quantity) || 0;
+    const hargaPerLembar = item.costPerPiece || (qty > 0 ? Math.round(item.totalPrice / qty) : 0);
+
+    const newItems: PurchaseOrderData['items'] = [{
+      id: 'riwayat-hk-0',
+      deskripsi: deskripsi || ref,
+      qty,
+      satuan: 'lembar',
+      harga: hargaPerLembar,
+    }];
+
+    // Functional form — hindari stale closure dgn loadCompanyFromAPI (pola applyReferensi)
+    setPurchaseOrder((prev) => ({
+      ...prev,
+      referensi: ref,
+      pemasok: {
+        ...prev.pemasok,
+        nama: item.namaSuplier || prev.pemasok.nama,
+      },
+      items: newItems,
+      catatan: '',
+      riwayatHargaKertasId: item.id,
+    }));
+  };
+
+  // Auto-apply saat masuk dgn ?hargaKertasId=<id> — fetch langsung by ID
+  // (reliabel, tidak tergantung list loading) + retry sekali bila gagal.
+  useEffect(() => {
+    if (!hargaKertasIdFromUrl) return;
+    // Skip bila sudah pernah di-apply utk id yang sama
+    if (autoSelectHkDoneRef.current === hargaKertasIdFromUrl) return;
+
+    let cancelled = false;
+
+    const fetchAndApply = async () => {
+      try {
+        const res = await fetch(`/api/riwayat-harga-kertas?id=${hargaKertasIdFromUrl}`, { headers: getAuthHeaders() });
+        if (res.ok && !cancelled) {
+          const data = await res.json();
+          if (data && !data.error) {
+            autoSelectHkDoneRef.current = hargaKertasIdFromUrl;
+            applyHargaKertas(data as RiwayatHargaKertasItem);
+          }
+          return;
+        }
+      } catch {
+        // fallback: retry di bawah
+      }
+      // Retry sekali setelah delay singkat (dev compile / koneksi lambat)
+      if (cancelled) return;
+      await new Promise((r) => setTimeout(r, 800));
+      if (cancelled) return;
+      try {
+        const res = await fetch(`/api/riwayat-harga-kertas?id=${hargaKertasIdFromUrl}`, { headers: getAuthHeaders() });
+        if (res.ok && !cancelled) {
+          const data = await res.json();
+          if (data && !data.error) {
+            autoSelectHkDoneRef.current = hargaKertasIdFromUrl;
+            applyHargaKertas(data as RiwayatHargaKertasItem);
+          }
+        }
+      } catch {
+        // Give up silently
+      }
+    };
+
+    fetchAndApply();
+
+    return () => { cancelled = true; };
+  }, [hargaKertasIdFromUrl]);
 
   // Filter riwayat list by input
   const filteredRiwayatList = riwayatList.filter((r) => {

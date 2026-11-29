@@ -1041,6 +1041,10 @@ export default function PurchaseOrderPage() {
     <DashboardLayout title="Purchase Order" subtitle="Buat purchase order dengan pratinjau langsung dan cetak A5">
       <Suspense fallback={null}>
         <AutoOpenEditor param="riwayatId" onOpen={() => setShowCreate(true)} />
+        {/* Deep-link dari Hitung Harga Kertas → tombol "Buat PO":
+            /purchase-order?hargaKertasId=<id> membuka layar Buat Purchase
+            Order Baru dengan item PO terisi dari riwayat harga kertas. */}
+        <AutoOpenEditor param="hargaKertasId" onOpen={() => setShowCreate(true)} />
       </Suspense>
       {detailId ? (
         <DetailPurchaseOrderView
