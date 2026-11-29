@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
 import { useLanguage } from '@/contexts/language-context'
 import { openWhatsApp } from '@/lib/whatsapp-business'
+import { printHtmlDocument } from '@/lib/print-hi-res'
 import { useDataChange } from '@/hooks/use-data-change'
 
 interface Paper {
@@ -434,8 +435,6 @@ Total Berat: ${Math.round(calculations.totalWeightKg)} kg` : '')
 
   const handlePrint = () => {
     if (!calculations) { toast.error('Masukkan data kertas terlebih dahulu'); return }
-    const printWindow = window.open('', '', 'height=700,width=600')
-    if (!printWindow) { toast.error('Gagal membuka jendela print'); return }
     const now = new Date().toLocaleString('id-ID')
     const paperName = selectedPaper ? selectedPaper.name : 'Custom'
     const suplierText = namaSuplier || selectedPaper?.suplier || '-'
@@ -479,10 +478,15 @@ Total Berat: ${Math.round(calculations.totalWeightKg)} kg` : '')
         </tbody>
       </table>
       <div class="footer">www.darrellsoft.com · Kalkulator Hitung Cetakan</div>
+      <script>window.addEventListener('load',function(){setTimeout(function(){window.focus();window.print()},250)})</script>
       </body></html>`
-    printWindow.document.write(html)
-    printWindow.document.close()
-    setTimeout(() => { printWindow.print() }, 250)
+    // Pola cetak = sama dgn hitung-cetakan (printBlobHiRes): popup window.open('', '_blank')
+    // TANPA string features + fallback iframe tersembunyi bila popup diblokir.
+    // String features ('height=700,width=600') di browser mobile / PWA standalone
+    // berperilaku liar (lihat Task 117). print() dipanggil DARI DALAM dokumen
+    // yang dicetak (script onload), bukan dari opener.
+    const ok = printHtmlDocument(html)
+    if (!ok) { toast.error('Popup diblokir. Izinkan popup untuk mencetak.'); return }
     toast.success('Mencetak...')
   }
 

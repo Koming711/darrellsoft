@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
 import { useLanguage } from '@/contexts/language-context'
 import { openWhatsApp } from '@/lib/whatsapp-business'
+import { printHtmlDocument } from '@/lib/print-hi-res'
 import { useDataChange } from '@/hooks/use-data-change'
 
 // === Interfaces ===
@@ -426,8 +427,6 @@ Harga/Lembar: ${fmt(qty > 0 ? Math.round(calculations.grandTotal / qty) : 0)}`
 
   const handlePrint = () => {
     if (qty <= 0) { toast.error('Masukkan jumlah lembar terlebih dahulu'); return }
-    const printWindow = window.open('', '', 'height=900,width=700')
-    if (!printWindow) { toast.error('Gagal membuka jendela print'); return }
     const now = new Date().toLocaleString('id-ID')
     const machineName = selectedMachine?.machineName || '-'
     const machineName2 = selectedMachine2?.machineName || '-'
@@ -510,10 +509,15 @@ Harga/Lembar: ${fmt(qty > 0 ? Math.round(calculations.grandTotal / qty) : 0)}`
 
         <div class="footer"><p>www.darrellsoft.com · Kalkulator Hitung Cetakan</p></div>
       </div>
+      <script>window.addEventListener('load',function(){setTimeout(function(){window.focus();window.print()},250)})</script>
       </body></html>`
-    printWindow.document.write(html)
-    printWindow.document.close()
-    setTimeout(() => { printWindow.print() }, 400)
+    // Pola cetak = sama dgn hitung-cetakan (printBlobHiRes): popup window.open('', '_blank')
+    // TANPA string features + fallback iframe tersembunyi bila popup diblokir.
+    // String features ('height=900,width=700') di browser mobile / PWA standalone
+    // berperilaku liar (lihat Task 117). print() dipanggil DARI DALAM dokumen
+    // yang dicetak (script onload), bukan dari opener.
+    const ok = printHtmlDocument(html)
+    if (!ok) { toast.error('Popup diblokir. Izinkan popup untuk mencetak.'); return }
     toast.success('Mencetak...')
   }
 

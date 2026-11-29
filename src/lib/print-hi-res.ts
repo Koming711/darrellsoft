@@ -57,6 +57,31 @@ export async function printBlobHiRes(blob: Blob, opts?: PrintHiResOptions): Prom
 </style></head>
 <body><img src="${dataUrl}" alt="${title}" onload="setTimeout(function(){ window.focus(); window.print(); }, 250)" /></body></html>`
 
+  // Popup/iframe + pemicu cetak ditangani printHtmlDocument (lihat bawah).
+  return printHtmlDocument(html)
+}
+
+/**
+ * Tulis dokumen HTML siap-cetak ke jendela cetak: popup window (jalur utama —
+ * dipanggil saat gesture user masih aktif), fallback iframe tersembunyi bila
+ * popup diblokir.
+ *
+ * CATATAN MOBILE (root cause Task 117): JANGAN memakai string features pada
+ * window.open('', '', 'height=800,width=700') — di browser mobile / PWA
+ * standalone string features itu berperilaku liar: jendela cetak tidak
+ * terbuka dan jendela lain/jendela lama justru ikut terbuka (owner melapor
+ * klik "Cetak" di Hitung Finishing malah membuka halaman Buat Invoice).
+ * Selalu pakai window.open('', '_blank') seperti di sini (pola yang sudah
+ * terbukti dipakai hitung-cetakan).
+ *
+ * Dokumen yang ditulis HARUS memuat pemicu cetaknya sendiri (script/handler
+ * onload -> window.print() dari DALAM dokumen yang dicetak), karena memanggil
+ * print() dari opener tidak andal di mobile.
+ *
+ * @returns true bila salah satu jalur berhasil disiapkan, false bila
+ *          keduanya gagal (caller menampilkan pesan "Popup diblokir").
+ */
+export function printHtmlDocument(html: string): boolean {
   // Jalur 1 — popup window (jalur utama, gesture user masih aktif)
   try {
     const pw = window.open('', '_blank')

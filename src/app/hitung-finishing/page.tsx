@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
 import { useLanguage } from '@/contexts/language-context'
 import { openWhatsApp } from '@/lib/whatsapp-business'
+import { printHtmlDocument } from '@/lib/print-hi-res'
 import { useDataChange } from '@/hooks/use-data-change'
 
 interface Finishing {
@@ -434,8 +435,6 @@ export default function HitungFinishingPage() {
       toast.error('Tambahkan finishing terlebih dahulu')
       return
     }
-    const printWindow = window.open('', '', 'height=800,width=700')
-    if (!printWindow) { toast.error('Gagal membuka jendela print'); return }
 
     const now = new Date().toLocaleString('id-ID')
     const rows = selectedFinishings.map((sf, i) => `
@@ -475,11 +474,17 @@ export default function HitungFinishingPage() {
       <div class="total"><span class="label">Total Finishing</span><span class="value">Rp ${totalCost.toLocaleString('id-ID')}</span></div>
       ${hargaPerLembar > 0 ? `<div style="text-align:right;margin-top:8px;font-size:11px;color:#64748b">Harga per lembar: <strong>Rp ${hargaPerLembar.toLocaleString('id-ID')}</strong></div>` : ''}
       <div class="footer">www.darrellsoft.com · Kalkulator Hitung Cetakan</div>
+      <script>window.addEventListener('load',function(){setTimeout(function(){window.focus();window.print()},250)})</script>
       </body></html>`
 
-    printWindow.document.write(html)
-    printWindow.document.close()
-    setTimeout(() => { printWindow.print() }, 250)
+    // Pola cetak = sama dgn hitung-cetakan (printBlobHiRes): popup window.open('', '_blank')
+    // TANPA string features + fallback iframe tersembunyi bila popup diblokir.
+    // String features ('height=800,width=700') di browser mobile / PWA standalone
+    // berperilaku liar — owner melapor klik "Cetak" malah membuka halaman lain
+    // (Buat Invoice). print() kini dipanggil DARI DALAM dokumen yang dicetak
+    // (script onload), bukan dari opener — tidak andal di mobile.
+    const ok = printHtmlDocument(html)
+    if (!ok) { toast.error('Popup diblokir. Izinkan popup untuk mencetak.'); return }
     toast.success('Mencetak...')
   }
 

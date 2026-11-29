@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-11-29-v289'
+export const CURRENT_VERSION = '2026-11-29-v290'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,24 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-11-29-v290',
+    date: { id: '29 November 2026', en: '29 November 2026' },
+    title: {
+      id: 'Tombol Cetak Halaman Hitung Diperbaiki',
+      en: 'Print Buttons on Calculation Pages Fixed',
+    },
+    items: [
+      {
+        id: 'Perbaikan: tombol “Cetak” di Hitung Finishing (juga Hitung Harga Kertas & Hitung Ongkos Cetak) tidak lagi membuka halaman lain — dilaporkan malah membuka halaman “Buat Invoice Baru” di browser mobile/PWA — karena jendela cetak kini dibuka dengan cara yang sama seperti Hitung Cetakan yang sudah terbukti stabil (popup tanpa parameter ukuran + fallback iframe bila popup diblokir, disertai pesan jelas agar izin popup diberikan)',
+        en: 'Fixed: the “Cetak” (Print) button on Hitung Finishing (also Hitung Harga Kertas & Hitung Ongkos Cetak) no longer opens other pages — reported to unexpectedly open the “Buat Invoice Baru” (Create Invoice) page on mobile browsers/PWA — because the print window now opens the same proven way as Hitung Cetakan (sized-features-free popup + iframe fallback when popups are blocked, with a clear message to allow popups)',
+      },
+      {
+        id: 'Dialog cetak kini dipicu dari dalam dokumen yang dicetak (bukan dari halaman asal) sehingga lebih andal di perangkat mobile; isi/hasil cetak tidak berubah sama sekali',
+        en: 'The print dialog is now triggered from within the printed document itself (not from the originating page), making it more reliable on mobile devices; the printed content/output is completely unchanged',
+      },
+    ],
+  },
   {
     version: '2026-11-29-v289',
     date: { id: '29 November 2026', en: '29 November 2026' },
