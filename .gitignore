@@ -96,3 +96,14 @@ server.log
 # Task 34: monitor key & state (RAHASIA — repo public, jangan commit)
 .monitor-key
 .monitor-state.json
+
+# ==== Jaga ukuran download workspace kecil (ops: 29 Nov 2026) ====
+# Database runtime JANGAN di-commit: custom.db-wal/-shm berubah tiap detik
+# (ratusan versi 4MB di history = +336MB). custom.db tetap ada di disk &
+# di-backup via fitur Backup, bukan lewat git.
+/db/
+# Arsip split upload hasil restore workspace (sudah diekstrak, tidak dipakai)
+*.tar.*
+/upload/
+# Cache build produk-app (regenerable)
+mini-services/*/.next/
