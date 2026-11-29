@@ -20,7 +20,7 @@
 
 import { useMemo, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Package, Pencil, Plus, Printer, Search, Trash2 } from 'lucide-react'
+import { ArrowUpDown, Package, Pencil, Plus, Printer, Search, Trash2 } from 'lucide-react'
 import BackupRestoreButtons from '@/components/views/backup-restore-buttons'
 import { toast } from 'sonner'
 import { apiFetch } from '@/lib/client'
@@ -59,6 +59,13 @@ import {
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 
 // ===== Helper API — kontrak sama dengan file sumber (api.get/post/put/del),
 // namun lewat apiFetch aplikasi ini (header sesi x-user-id otomatis). =====
@@ -74,6 +81,8 @@ const api = {
 // ===== Bentuk Product (dr file sumber) + pemetaan dr Item (/api/items) =====
 interface Product {
   id: string
+  /** Tanggal dibuat (ISO) — dipakai urutan Terbaru/Terlama & kolom Tanggal */
+  createdAt: string
   /** Kode barang (ITM-xxx, otomatis dr server) — ditampilkan di kolom Kode */
   kode: string
   name: string
@@ -90,6 +99,7 @@ interface Product {
 interface ItemResponse {
   id: string
   code?: string
+  createdAt?: string
   name: string
   unit: string
   qty: number
@@ -102,6 +112,7 @@ interface ItemResponse {
 function toProduct(it: ItemResponse): Product {
   return {
     id: it.id,
+    createdAt: it.createdAt ?? '',
     kode: it.code ?? '',
     name: it.name,
     unit: it.unit || 'pcs',
@@ -152,6 +163,24 @@ const STOCK_CLS: Record<string, string> = {
   AMAN: 'text-emerald-700',
 }
 
+/** Mode urutan daftar barang: tanggal (terbaru/terlama) & abjad (A→Z / Z→A). */
+type SortMode = 'terbaru' | 'terlama' | 'az' | 'za'
+
+const SORT_LABELS: Record<SortMode, string> = {
+  terbaru: 'Terbaru (tanggal)',
+  terlama: 'Terlama (tanggal)',
+  az: 'Abjad A → Z',
+  za: 'Abjad Z → A',
+}
+
+/** ISO datetime → "29 Nov 2026" (id-ID, ringkas utk kolom Tanggal). */
+const fmtDate = (iso: string) => {
+  if (!iso) return '-'
+  const d = new Date(iso)
+  if (isNaN(d.getTime())) return '-'
+  return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })
+}
+
 interface BarangViewProps {
   /** Izin granular Matriks Hak Akses (fitur 'barang'); undefined = akses penuh */
   canAdd?: boolean
@@ -162,6 +191,8 @@ interface BarangViewProps {
 export default function BarangView({ canAdd = true, canEdit = true, canDelete = true }: BarangViewProps) {
   const queryClient = useQueryClient()
   const [search, setSearch] = useState('')
+  /** Urutan daftar: default abjad A→Z (sama sblmnya); bisa ganti tanggal/abjad. */
+  const [sortMode, setSortMode] = useState<SortMode>('az')
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState<Product | null>(null)
   const [form, setForm] = useState<ProductFormState>(EMPTY_FORM)
@@ -177,15 +208,26 @@ export default function BarangView({ canAdd = true, canEdit = true, canDelete = 
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
-    if (!q) return products
-    return products.filter(
-      (p) =>
-        p.name.toLowerCase().includes(q) ||
-        p.kode.toLowerCase().includes(q) ||
-        p.unit.toLowerCase().includes(q) ||
-        p.keterangan.toLowerCase().includes(q)
-    )
-  }, [products, search])
+    const base = q
+      ? products.filter(
+          (p) =>
+            p.name.toLowerCase().includes(q) ||
+            p.kode.toLowerCase().includes(q) ||
+            p.unit.toLowerCase().includes(q) ||
+            p.keterangan.toLowerCase().includes(q)
+        )
+      : products
+    // Urutan tanggal & abjad: createdAt ISO (UTC) selalu urut kronologis benar
+    // bila dibandingkan sebagai string; abjad pakai locale 'id'.
+    const sorted = [...base]
+    sorted.sort((a, b) => {
+      if (sortMode === 'terbaru') return (b.createdAt || '').localeCompare(a.createdAt || '')
+      if (sortMode === 'terlama') return (a.createdAt || '').localeCompare(b.createdAt || '')
+      if (sortMode === 'za') return b.name.localeCompare(a.name, 'id')
+      return a.name.localeCompare(b.name, 'id')
+    })
+    return sorted
+  }, [products, search, sortMode])
 
   /** Cetak daftar barang (ikut kata kunci pencarian aktif) via jendela print —
    *  pola sama dgn halaman master lain (master-toko-pemasok, dll). */
@@ -231,6 +273,7 @@ export default function BarangView({ canAdd = true, canEdit = true, canDelete = 
     printWindow.document.write('<th>Kode</th>')
     printWindow.document.write('<th>Nama Barang</th>')
     printWindow.document.write('<th>Satuan</th>')
+    printWindow.document.write('<th>Tanggal</th>')
     printWindow.document.write('<th class="right">Qty</th>')
     printWindow.document.write('<th class="right">Harga Modal</th>')
     printWindow.document.write('<th class="right">Harga Jual</th>')
@@ -249,6 +292,7 @@ export default function BarangView({ canAdd = true, canEdit = true, canDelete = 
           <td>${esc(p.kode || '-')}</td>
           <td>${esc(p.name)}</td>
           <td>${esc(p.unit || '-')}</td>
+          <td>${esc(fmtDate(p.createdAt))}</td>
           <td class="right">${formatNum(p.stock ?? 0)}</td>
           <td class="right">${formatIDR(p.costPrice)}</td>
           <td class="right">${formatIDR(p.sellPrice)}</td>
@@ -399,17 +443,34 @@ export default function BarangView({ canAdd = true, canEdit = true, canDelete = 
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Header: pencarian + tombol tambah */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative w-full sm:max-w-xs">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari barang..."
-            aria-label="Cari barang"
-            className="pl-9"
-          />
+      {/* Header: pencarian + urutan (tanggal/abjad) + tombol tambah */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="relative w-full sm:max-w-xs">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Cari barang..."
+              aria-label="Cari barang"
+              className="pl-9"
+            />
+          </div>
+          <Select value={sortMode} onValueChange={(v) => setSortMode(v as SortMode)}>
+            <SelectTrigger
+              className="w-full sm:w-[190px]"
+              aria-label="Urutkan daftar barang"
+              title="Urutkan daftar barang"
+            >
+              <ArrowUpDown className="h-4 w-4 text-muted-foreground" aria-hidden />
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {(Object.keys(SORT_LABELS) as SortMode[]).map((m) => (
+                <SelectItem key={m} value={m}>{SORT_LABELS[m]}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -474,6 +535,7 @@ export default function BarangView({ canAdd = true, canEdit = true, canDelete = 
                   <TableHead>Kode</TableHead>
                   <TableHead>Nama Barang</TableHead>
                   <TableHead>Satuan</TableHead>
+                  <TableHead>Tanggal</TableHead>
                   <TableHead className="text-right">Qty</TableHead>
                   <TableHead className="text-right">Harga Modal</TableHead>
                   <TableHead className="text-right">Harga Jual</TableHead>
@@ -500,6 +562,9 @@ export default function BarangView({ canAdd = true, canEdit = true, canDelete = 
                       </TableCell>
                       <TableCell className="font-medium">{p.name}</TableCell>
                       <TableCell className="text-muted-foreground">{p.unit}</TableCell>
+                      <TableCell className="whitespace-nowrap text-muted-foreground">
+                        {fmtDate(p.createdAt)}
+                      </TableCell>
                       <TableCell
                         className={cn(
                           'text-right font-semibold tabular-nums',
@@ -585,6 +650,7 @@ export default function BarangView({ canAdd = true, canEdit = true, canDelete = 
                         <p className="font-medium leading-snug">{p.name}</p>
                         <p className="font-mono text-xs text-muted-foreground">{p.kode || '-'}</p>
                         <p className="text-sm text-muted-foreground">Satuan: {p.unit || '-'}</p>
+                        <p className="text-xs text-muted-foreground">Ditambahkan: {fmtDate(p.createdAt)}</p>
                       </div>
                       <div className="flex shrink-0 items-center gap-1">
                         {canEdit && (
