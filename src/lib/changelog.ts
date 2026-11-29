@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-11-29-v292'
+export const CURRENT_VERSION = '2026-11-29-v293'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,24 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-11-29-v293',
+    date: { id: '29 November 2026', en: '29 November 2026' },
+    title: {
+      id: 'Hitung Ongkos Cetak Desktop Kini 3 Kolom',
+      en: 'Hitung Ongkos Cetak Now 3 Columns on Desktop',
+    },
+    items: [
+      {
+        id: 'Baru: pada layar desktop, halaman Hitung Ongkos Cetak kini tersusun 3 kolom sejajar — Informasi | Ongkos Cetak (Mesin 1) | Ongkos Cetak 2 (Mesin 2) — sehingga kedua mesin bisa diisi dan dibandingkan berdampingan; hasil kalkulasi tampil sebagai panel penuh di bawahnya (rincian di kiri, tombol aksi di kanan)',
+        en: 'New: on desktop screens, the Hitung Ongkos Cetak page is now arranged in 3 side-by-side columns — Information | Printing Cost (Machine 1) | Printing Cost 2 (Machine 2) — so both machines can be filled and compared next to each other; the calculation results appear as a full-width panel below (details on the left, action buttons on the right)',
+      },
+      {
+        id: 'Tampilan mobile tidak berubah: kartu tetap tersusun ke bawah dengan urutan yang sama (Informasi → Ongkos Cetak → Ongkos Cetak 2 → Hasil Kalkulasi), kini dengan kartu terpisah yang lebih rapi',
+        en: 'The mobile view is unchanged: cards remain stacked in the same order (Information → Printing Cost → Printing Cost 2 → Calculation Results), now with tidier separate cards',
+      },
+    ],
+  },
   {
     version: '2026-11-29-v292',
     date: { id: '29 November 2026', en: '29 November 2026' },

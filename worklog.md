@@ -1,4 +1,19 @@
 ---
+Task ID: 120
+Agent: Main
+Task: "dihalaman hitung ongkos cetak, buat tampilan desktop menjadi 3 kolom. check and fix"
+
+Work Log:
+- Bump v292 -> v293. Layout desktop hitung-ongkos-cetak sebelumnya 2 kolom (lg:flex: 1 kartu form berisi 3 section bertumpuk + panel Ringkasan 380px sticky di kanan).
+- IMPLEMENTASI (src/app/hitung-ongkos-cetak/page.tsx saja): wrapper utama lg:flex diganti lg:grid lg:grid-cols-3 lg:gap-4 (mobile space-y-4); kartu form tunggal dipecah jadi 3 kartu grid: KOLOM 1 Informasi, KOLOM 2 Ongkos Cetak (Mesin 1), KOLOM 3 Ongkos Cetak 2 (Mesin 2); panel Ringkasan menjadi lg:col-span-3 (baris 2 full-width, sticky dihapus): konten lg:flex - hasil kalkulasi kiri (lg:flex-1) + tombol aksi kanan (lg:w-[300px]); empty-state lama di bawah kartu form dihapus (redundan dgn hint di kartu Hasil Kalkulasi); mobile: DOM order tetap Informasi -> Ongkos Cetak -> Ongkos Cetak 2 -> Ringkasan (kartu terpisah, space-y-4).
+- CATATAN E2E: opsi mesin sempat basi saat pengujian - akar: smart-fetch (fetcher GET -> smartGet memori/IndexedDB 'darrell-local-cache' dgn TTL) menyajikan cache lama, BUKAN bug layout; bersihkan dgn indexedDB.deleteDatabase + caches.delete lalu reload. Pola ini sudah dikenal sejak Task 117 (SW API cache lintas-user).
+- E2E (akun uji e2e_t120, dihapus idempotent 2x ALREADY CLEAN): desktop 1280x800 - grid terverifikasi via DOM: 3 kartu sejajar y=97 (Informasi x=68 w=389, Ongkos Cetak x=473 w=389, Ongkos Cetak 2 x=879 w=389), Hasil Kalkulasi full-width x=68 w=1200 di y=388; fungsional: form diisi (Pelanggan Uji 120 / Kartu Uji 120 / 2000 lembar / Mesin Uji 120 / 4 warna / plat 20000) -> Grand Total Rp121.000 (Rp61/lbr) benar, keempat tombol (Simpan Riwayat/WhatsApp/Invoice/Reset) aktif; REGRESI Task 119: klik Invoice -> navigasi /invoice?buat=1&riwayatOngkosCetak=<id> sukses; mobile 375x800 - 4 kartu stack urutan sama (y 82/301/592/883, w=343), pageOverflow 0; 0 page error, 0 console error. Cleanup: customerSubscription 1, riwayatOngkosCetak 1, printingCost 5, deviceSession 1, notification 1, calonPembeli 1 - pass 2 ALREADY CLEAN; script & screenshot temp dihapus.
+- ESLINT: 8 error legacy react-hooks/static-components SAMA dgn HEAD (terverifikasi di Task 119 via stash); 0 error/warning baru.
+
+Stage Summary:
+- Selesai: desktop Hitung Ongkos Cetak kini 3 kolom sejajar (Informasi | Ongkos Cetak | Ongkos Cetak 2) dgn panel Hasil Kalkulasi full-width di baris 2 (hasil kiri, tombol kanan); mobile tetap stack urutan sama dgn kartu terpisah lebih rapi; fungsional kalkulasi + alur Invoice (Task 119) terverifikasi tak berubah; versi v293 (belum deploy).
+
+---
 Task ID: 119
 Agent: Main
 Task: "dihalaman hitung ongkos cetak, tombol cetak dihalaman hitung ongkos cetak diganti jadi invoice. apabila diklik tombol invoice, maka menuju halaman buat invoice baru untuk cetak invoice. check and fix"

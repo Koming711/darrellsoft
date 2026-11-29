@@ -578,11 +578,10 @@ Harga/Lembar: ${fmt(qty > 0 ? Math.round(calculations.grandTotal / qty) : 0)}`
       {/* Hidden WA link untuk reuse tab */}
       <a ref={waLinkRef} target="wa" rel="noopener noreferrer" style={{ display: 'none' }} />
       <div className="max-w-[1200px] mx-auto">
-        <div className="lg:flex lg:gap-4">
+        <div className="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-3 lg:gap-4">
 
-          {/* ========== LEFT COLUMN: Form ========== */}
-          <div className="flex-1 lg:overflow-y-auto min-w-0 hide-scrollbar">
-            <div className="bg-card rounded-2xl shadow-sm border border-slate-200 overflow-hidden space-y-0">
+          {/* ========== KOLOM 1: Informasi ========== */}
+          <div className="bg-card rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
 
               {/* Section 1: Informasi */}
               <SectionHeader icon={<Info className="w-3.5 h-3.5 text-blue-600" />} label="Informasi" color="blue" />
@@ -618,6 +617,10 @@ Harga/Lembar: ${fmt(qty > 0 ? Math.round(calculations.grandTotal / qty) : 0)}`
                 </div>
               </div>
 
+          </div>
+
+          {/* ========== KOLOM 2: Ongkos Cetak (Mesin 1) ========== */}
+          <div className="bg-card rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
               {/* Section 2: Ongkos Cetak */}
               <SectionHeader icon={<Calculator className="w-3.5 h-3.5 text-purple-600" />} label="Ongkos Cetak" color="purple" />
               <div className="px-4 py-3 space-y-3">
@@ -661,6 +664,10 @@ Harga/Lembar: ${fmt(qty > 0 ? Math.round(calculations.grandTotal / qty) : 0)}`
 
               </div>
 
+          </div>
+
+          {/* ========== KOLOM 3: Ongkos Cetak 2 (Mesin 2) ========== */}
+          <div className="bg-card rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
               {/* Section 3: Ongkos Cetak 2 */}
               <SectionHeader icon={<Calculator className="w-3.5 h-3.5 text-indigo-600" />} label="Ongkos Cetak 2" color="indigo" />
               <div className="px-4 py-3 space-y-3">
@@ -704,20 +711,11 @@ Harga/Lembar: ${fmt(qty > 0 ? Math.round(calculations.grandTotal / qty) : 0)}`
 
               </div>
 
-              {/* Empty state when no data */}
-              {qty <= 0 && (
-                <div className="px-4 py-6 text-center">
-                  <Calculator className="w-10 h-10 mx-auto text-slate-300 mb-2" />
-                  <p className="text-sm text-slate-400">Masukkan jumlah lembar untuk melihat hasil kalkulasi</p>
-                </div>
-              )}
-
-            </div>
           </div>
 
-          {/* ========== RIGHT COLUMN: Results Panel ========== */}
-          <div className="w-full lg:w-[380px] flex-shrink-0 mt-4 lg:mt-0">
-            <div className="bg-card rounded-2xl shadow-sm border border-slate-200 overflow-hidden lg:sticky lg:top-4">
+          {/* ========== RINGKASAN: hasil kalkulasi full-width (baris 2 desktop) ========== */}
+          <div className="mt-4 lg:mt-0 lg:col-span-3">
+            <div className="bg-card rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
               <div className="flex items-center gap-2 px-4 py-2.5 border-b border-slate-100 bg-slate-50/60">
                 <div className="w-6 h-6 rounded-md bg-emerald-100 flex items-center justify-center">
                   <Calculator className="w-3.5 h-3.5 text-emerald-600" />
@@ -725,7 +723,8 @@ Harga/Lembar: ${fmt(qty > 0 ? Math.round(calculations.grandTotal / qty) : 0)}`
                 <h2 className="text-xs font-semibold text-slate-700 uppercase tracking-wide">Hasil Kalkulasi</h2>
               </div>
 
-              <div className="p-4 space-y-3">
+              <div className="p-4 space-y-3 lg:flex lg:gap-6 lg:space-y-0 lg:items-start">
+                <div className="min-w-0 space-y-3 lg:flex-1">
                 {qty > 0 ? (
                   <>
                     <div className="space-y-1.5">
@@ -769,9 +768,10 @@ Harga/Lembar: ${fmt(qty > 0 ? Math.round(calculations.grandTotal / qty) : 0)}`
                     <p className="text-xs text-slate-400">Masukkan jumlah lembar untuk melihat hasil</p>
                   </div>
                 )}
+                </div>
 
                 {/* Actions */}
-                <div className="space-y-2 pt-1">
+                <div className="space-y-2 pt-1 lg:pt-0 lg:w-[300px] lg:flex-shrink-0">
                   {restoredRiwayatId ? (
                     <Button
                       onClick={handleUpdateRiwayat}
