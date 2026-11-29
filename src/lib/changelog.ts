@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-11-29-v290'
+export const CURRENT_VERSION = '2026-11-29-v291'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,24 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-11-29-v291',
+    date: { id: '29 November 2026', en: '29 November 2026' },
+    title: {
+      id: 'Tombol Invoice Baru di Hitung Finishing',
+      en: 'New Invoice Button on Hitung Finishing',
+    },
+    items: [
+      {
+        id: 'Baru: tombol “Cetak” di Hitung Finishing diganti menjadi tombol “Invoice” — klik untuk langsung menuju layar “Buat Invoice Baru”; data hitungan (nama customer, nama cetakan, ukuran, daftar finishing, jumlah lembar, dan total biaya) otomatis tersimpan ke Riwayat Finishing dan terisi ke invoice, siap dicek dan dicetak',
+        en: 'New: the “Cetak” (Print) button on Hitung Finishing is replaced by an “Invoice” button — clicking it goes straight to the “Buat Invoice Baru” (Create New Invoice) screen; the calculation data (customer name, print name, size, finishing list, sheet count, and total cost) is automatically saved to Finishing History and filled into the invoice, ready to review and print',
+      },
+      {
+        id: 'Data hitungan yang sama tidak disimpan ganda — bila sudah ada di Riwayat Finishing, tombol Invoice langsung membuka invoice dari data yang sudah tersimpan (pola sama dengan tombol Invoice di Hitung Cetakan)',
+        en: 'Identical calculations are not duplicated — when the data already exists in Finishing History, the Invoice button opens the invoice from the saved data directly (same pattern as the Invoice button on Hitung Cetakan)',
+      },
+    ],
+  },
   {
     version: '2026-11-29-v290',
     date: { id: '29 November 2026', en: '29 November 2026' },

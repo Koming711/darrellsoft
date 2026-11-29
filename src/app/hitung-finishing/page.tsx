@@ -1,7 +1,8 @@
 'use client'
 
-import { Layers, Plus, Trash2, Printer, RotateCcw, Calculator, Ruler, Info, MessageCircle, History, Save, UserSearch, RefreshCw } from 'lucide-react'
+import { Layers, Plus, Trash2, FileText, RotateCcw, Calculator, Ruler, Info, MessageCircle, History, Save, UserSearch, RefreshCw } from 'lucide-react'
 import { useState, useEffect, useRef } from 'react'
+import { useRouter } from 'next/navigation'
 import { DashboardLayout } from '@/components/dashboard-layout'
 import { getAuthHeaders } from '@/lib/auth'
 import { fetcher } from '@/lib/fetcher'
@@ -9,7 +10,6 @@ import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
 import { useLanguage } from '@/contexts/language-context'
 import { openWhatsApp } from '@/lib/whatsapp-business'
-import { printHtmlDocument } from '@/lib/print-hi-res'
 import { useDataChange } from '@/hooks/use-data-change'
 
 interface Finishing {
@@ -102,6 +102,7 @@ function RiwayatCards({ items, restoredId, onRestore, onDelete }: {
 
 export default function HitungFinishingPage() {
   const { t } = useLanguage()
+  const router = useRouter()
   const waLinkRef = useRef<HTMLAnchorElement>(null)
   const [finishings, setFinishings] = useState<Finishing[]>([])
   const [selectedFinishings, setSelectedFinishings] = useState<SelectedFinishing[]>([])
@@ -430,62 +431,58 @@ export default function HitungFinishingPage() {
     toast.success('Membuka WhatsApp...')
   }
 
-  const handlePrint = () => {
+  // Tombol "Invoice" (pengganti "Cetak" — permintaan owner): simpan hitungan
+  // ke riwayat finishing dulu, lalu menuju halaman /invoice dan LANGSUNG
+  // membuka layar "Buat Invoice Baru" dgn data hitungan terisi otomatis
+  // (?buat=1&riwayatFinishing=<id>) — di sana invoice bisa dices/cetak.
+  const handleInvoice = async () => {
     if (selectedFinishings.length === 0) {
       toast.error('Tambahkan finishing terlebih dahulu')
       return
     }
 
-    const now = new Date().toLocaleString('id-ID')
-    const rows = selectedFinishings.map((sf, i) => `
-      <tr>
-        <td style="padding:6px;border:1px solid #ddd;text-align:center">${i + 1}</td>
-        <td style="padding:6px;border:1px solid #ddd">${sf.finishing.name}</td>
-        <td style="padding:6px;border:1px solid #ddd;text-align:right">Rp ${sf.cost.toLocaleString('id-ID')}</td>
-      </tr>
-    `).join('')
+    const payload = buildPayload()
 
-    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Hitung Finishing</title>
-      <style>
-        body{font-family:Arial,sans-serif;padding:20px;font-size:12px;color:#1e293b}
-        h1{text-align:center;font-size:18px;margin-bottom:4px}
-        .subtitle{text-align:center;color:#64748b;font-size:11px;margin-bottom:16px}
-        table{width:100%;border-collapse:collapse;font-size:11px;margin-bottom:16px}
-        th{background:#f8fafc;border:1px solid #ddd;padding:6px;font-weight:600;text-align:left}
-        td{border:1px solid #ddd;padding:6px}
-        .right{text-align:right}
-        .total{background:linear-gradient(135deg,#059669,#0d9488);color:white;border-radius:8px;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;margin-top:12px}
-        .total .label{font-size:13px;font-weight:600}
-        .total .value{font-size:20px;font-weight:800}
-        .info{background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:8px 12px;margin-bottom:16px;font-size:11px}
-        .info span{color:#64748b}
-        .footer{text-align:center;color:#94a3b8;font-size:10px;margin-top:16px}
-      </style></head><body>
-      <h1>Hitung Finishing</h1>
-      <p class="subtitle">${namaCetakan || '-'} · Dicetak: ${now}</p>
-      <div class="info">
-        <span>Jumlah:</span> <strong>${qty.toLocaleString('id-ID')} lembar</strong> &nbsp;|&nbsp;
-        <span>Ukuran:</span> <strong>${lebarCm || '0'} × ${tinggiCm || '0'} cm</strong>
-      </div>
-      <table>
-        <thead><tr><th>#</th><th>Nama Finishing</th><th class="right">Biaya</th></tr></thead>
-        <tbody>${rows}</tbody>
-      </table>
-      <div class="total"><span class="label">Total Finishing</span><span class="value">Rp ${totalCost.toLocaleString('id-ID')}</span></div>
-      ${hargaPerLembar > 0 ? `<div style="text-align:right;margin-top:8px;font-size:11px;color:#64748b">Harga per lembar: <strong>Rp ${hargaPerLembar.toLocaleString('id-ID')}</strong></div>` : ''}
-      <div class="footer">www.darrellsoft.com · Kalkulator Hitung Cetakan</div>
-      <script>window.addEventListener('load',function(){setTimeout(function(){window.focus();window.print()},250)})</script>
-      </body></html>`
+    // Data identik dengan riwayat yang sudah ada? Pakai id-nya langsung,
+    // jangan simpan ganda (pola sama dengan tombol Invoice di Hitung Cetakan).
+    const existing = riwayatList.find((r: any) =>
+      (r.namaCustomer || '') === (payload.namaCustomer || '') &&
+      (r.namaCetakan || '') === (payload.namaCetakan || '') &&
+      (r.jumlahLembar || '') === (payload.jumlahLembar || '') &&
+      (r.lebarCm || '') === (payload.lebarCm || '') &&
+      (r.tinggiCm || '') === (payload.tinggiCm || '') &&
+      (r.finishingNames || '') === (payload.finishingNames || '') &&
+      Math.round(r.totalCost) === Math.round(payload.totalCost)
+    )
+    if (existing) {
+      toast('Data sudah ada di riwayat, langsung ke Invoice.', { description: 'Data yang sama tidak disimpan ulang.' })
+      resetForm()
+      router.push(`/invoice?buat=1&riwayatFinishing=${existing.id}`)
+      return
+    }
 
-    // Pola cetak = sama dgn hitung-cetakan (printBlobHiRes): popup window.open('', '_blank')
-    // TANPA string features + fallback iframe tersembunyi bila popup diblokir.
-    // String features ('height=800,width=700') di browser mobile / PWA standalone
-    // berperilaku liar — owner melapor klik "Cetak" malah membuka halaman lain
-    // (Buat Invoice). print() kini dipanggil DARI DALAM dokumen yang dicetak
-    // (script onload), bukan dari opener — tidak andal di mobile.
-    const ok = printHtmlDocument(html)
-    if (!ok) { toast.error('Popup diblokir. Izinkan popup untuk mencetak.'); return }
-    toast.success('Mencetak...')
+    setSavingRiwayat(true)
+    try {
+      const res = await fetcher('/api/riwayat-finishing', {
+        method: 'POST',
+        headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      })
+      if (res.ok) {
+        const saved = await res.json()
+        fetchRiwayat()
+        toast.success('Data tersimpan di riwayat!')
+        resetForm()
+        // Navigasi ke halaman invoice — layar "Buat Invoice Baru" langsung
+        // terbuka dan terisi otomatis dari riwayat finishing ini.
+        router.push(`/invoice?buat=1&riwayatFinishing=${saved.id}`)
+      } else {
+        toast.error('Gagal menyimpan data riwayat')
+      }
+    } catch {
+      toast.error('Gagal menyimpan data riwayat')
+    }
+    setSavingRiwayat(false)
   }
 
   const handleRestore = (r: any) => {
@@ -823,12 +820,12 @@ export default function HitungFinishingPage() {
                     <MessageCircle className="w-4 h-4" /> Kirim ke WhatsApp
                   </Button>
                   <Button
-                    onClick={handlePrint}
-                    disabled={selectedFinishings.length === 0}
+                    onClick={handleInvoice}
+                    disabled={selectedFinishings.length === 0 || savingRiwayat}
                     className="w-full gap-2 bg-emerald-600 hover:bg-emerald-700 text-white"
                     size="sm"
                   >
-                    <Printer className="w-4 h-4" /> Cetak
+                    {savingRiwayat ? 'Menyimpan...' : (<><FileText className="w-4 h-4" /> Invoice</>)}
                   </Button>
                   <Button
                     onClick={handleReset}

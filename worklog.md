@@ -1,4 +1,18 @@
 ---
+Task ID: 118
+Agent: Main
+Task: "dihalaman hitung finishing, tombol cetak dihalaman hitung finishing diganti jadi invoice. apabila diklik tombol invoice, maka menuju halaman buat invoice baru untuk cetak invoice. check and fix"
+
+Work Log:
+- KONTEKS: nomor 117 & v290 sudah dikonsumsi session paralel (commit 2008802: perbaikan mekanik cetak). Task ini lanjut kebutuhan BARU owner: tombol Cetak Hitung Finishing DIGANTI jadi tombol "Invoice" yang menuju layar Buat Invoice Baru. Bump v290 -> v291.
+- IMPLEMENTASI (5 file): (1) src/app/hitung-finishing/page.tsx - hapus handlePrint (print HTML popup) + import printHtmlDocument/Printer; ganti handleInvoice: validasi finishing terpilih -> dedup vs riwayatList (namaCustomer/namaCetakan/jumlahLembar/lebarCm/tinggiCm/finishingNames/totalCost, pola isDataSameAsAnyRiwayat di Hitung Cetakan) -> POST /api/riwayat-finishing -> toast -> resetForm -> router.push('/invoice?buat=1&riwayatFinishing=<id>'); tombol diganti <FileText /> Invoice (disabled saat savingRiwayat, label "Menyimpan..."); (2) src/app/invoice/page.tsx - deep-link useEffect kini juga membaca ?riwayatFinishing= -> setShowCreate(true) (layar Buat Invoice Baru langsung terbuka); (3) src/components/dokupro/invoice-editor.tsx - interface RiwayatFinishingItem + param riwayatFinishingFromUrl + applyReferensiFinishing (referensi=namaCetakan, Kepada Yth=namaCustomer via autoFillNameRef agar tidak memicu repricing, 1 baris item: deskripsi multi-baris namaCetakan + ukuran cm + daftar finishing, qty=jumlahLembar, harga=hargaPerLembar dibulatkan dgn fallback totalCost/qty) + useEffect auto-fetch by ID dgn retry sekali (pola sama dgn auto-select riwayat cetakan); (4) src/app/api/riwayat-finishing/route.ts - GET kini mendukung ?id= (findFirst dgn getDataFilter, 404 bila tak ada) mengikuti pola GET ?id= riwayat-cetakan.
+- E2E (akun uji e2e_t118, dihapus idempotent 2x ALREADY CLEAN): desktop 1280x800 - tombol Invoice tampil, klik -> riwayat tersimpan (Brosur Uji 118, total 139740) -> URL /invoice?buat=1&riwayatFinishing=<id> -> layar "Buat Invoice Baru" terbuka dgn referensi "Brosur Uji 118", Kepada Yth "Pelanggan Uji 118", item multi-baris "Brosur Uji 118 / 21 x 29.7 cm / Finishing: / Laminating Uji 118", qty 100 x Rp1.397 = Rp139.700 (+PPN 11% total Rp155.067); simpan -> Detail Invoice INV/11/26/0001 (tersimpan di /api/history?docType=invoice); DEDUP: isi data sama -> klik Invoice lagi -> count riwayat tetap 1, ID yang SAMA dipakai, navigasi tetap ke Buat Invoice Baru; mobile 375x800 - alur penuh lulus, pageOverflow 0, prefill tampil; form hitung-finishing ter-reset otomatis setelah klik Invoice; 0 page error, 0 console error. Cleanup: documentHistory 1, customerSubscription 1, riwayatFinishing 1, finishing 6, deviceSession 1, notification 1, calonPembeli 1 - pass 2 ALREADY CLEAN; script & screenshot temp dihapus.
+- ESLINT: 4 file berubah + changelog - 0 error/warning baru (1 error legacy react-hooks/immutability di hitung-finishing terverifikasi sama dgn HEAD via git stash).
+
+Stage Summary:
+- Selesai: tombol "Cetak" Hitung Finishing diganti tombol "Invoice" yang menyimpan hitungan ke Riwayat Finishing (dengan dedup anti-duplikat) lalu menuju /invoice?buat=1&riwayatFinishing=<id> - layar "Buat Invoice Baru" langsung terbuka dengan data hitungan terisi otomatis, siap dicek dan dicetak A5; API riwayat-finishing mendukung GET ?id=; versi v291 (belum deploy).
+
+---
 Task ID: 117
 Agent: Main
 Task: "dihalaman hitung finishing, apabila diklik cetak, muncul di halaman buat invoice baru untuk cetak invoice. check and fix"

@@ -67,6 +67,22 @@ interface RiwayatCetakanItem {
   createdAt: string;
 }
 
+// Data riwayat Hitung Finishing — dipakai alur tombol "Invoice" di halaman
+// Hitung Finishing → /invoice?buat=1&riwayatFinishing=<id> → form "Buat
+// Invoice Baru" terisi otomatis dgn data hitungan finishing.
+interface RiwayatFinishingItem {
+  id: string;
+  namaCustomer: string;
+  namaCetakan: string;
+  jumlahLembar: string;
+  lebarCm: string;
+  tinggiCm: string;
+  finishingNames: string;
+  totalCost: number;
+  hargaPerLembar: number;
+  createdAt: string;
+}
+
 
 export function InvoiceEditor({ dpDisabled = false, onSaved }: { dpDisabled?: boolean; onSaved?: (id: string) => void }) {
   const invoice = useDokuproStore((s) => s.invoice);
@@ -78,6 +94,8 @@ export function InvoiceEditor({ dpDisabled = false, onSaved }: { dpDisabled?: bo
   const searchParams = useSearchParams();
   const riwayatIdFromUrl = searchParams.get('riwayatId');
   const autoSelectDoneRef = useRef<string | null>(null); // track which riwayatId was auto-selected
+  const riwayatFinishingFromUrl = searchParams.get('riwayatFinishing');
+  const autoSelectFinishingDoneRef = useRef<string | null>(null); // track which riwayatFinishing was auto-selected
 
   // Daftar barang milik customer terpilih (Master Barang per pelanggan)
   const [barangList, setBarangList] = useState<BarangOption[]>([]);
@@ -499,6 +517,100 @@ export function InvoiceEditor({ dpDisabled = false, onSaved }: { dpDisabled?: bo
 
     return () => { cancelled = true; };
   }, [riwayatIdFromUrl]);
+
+  // Terapkan data riwayat Hitung Finishing ke form (alur tombol "Invoice" di
+  // Hitung Finishing): referensi = nama cetakan, "Kepada Yth" = nama customer,
+  // 1 baris item berisi deskripsi cetakan + ukuran + daftar finishing, qty =
+  // jumlah lembar, harga = harga per lembar → total = total biaya finishing.
+  const applyReferensiFinishing = (item: RiwayatFinishingItem) => {
+    const ref = item.namaCetakan || '';
+    setReferensiInput(ref);
+
+    const qty = parseInt(item.jumlahLembar) || 1;
+    const harga = item.hargaPerLembar > 0
+      ? Math.round(item.hargaPerLembar)
+      : (qty > 0 ? Math.round(item.totalCost / qty) : Math.round(item.totalCost));
+
+    const descLines: string[] = [];
+    if (item.namaCetakan) descLines.push(item.namaCetakan);
+    if (item.lebarCm && item.tinggiCm && item.lebarCm !== '0' && item.tinggiCm !== '0') {
+      descLines.push(`${item.lebarCm} × ${item.tinggiCm} cm`);
+    }
+    if (item.finishingNames) {
+      const finishings = item.finishingNames.split(',').map(f => f.trim()).filter(Boolean);
+      if (finishings.length > 0) {
+        descLines.push('Finishing:');
+        finishings.forEach(f => descLines.push(f));
+      }
+    }
+
+    const newItems: InvoiceData['items'] = [{
+      id: 'riwayat-finishing-0',
+      deskripsi: descLines.join('\n') || ref,
+      qty,
+      satuan: 'pcs',
+      harga,
+    }];
+
+    // Tandai bahwa perubahan nama customer berikutnya berasal dari alur
+    // referensi — jangan repricing/mengosongkan item yang baru diisi.
+    if (item.namaCustomer) autoFillNameRef.current = item.namaCustomer;
+
+    // Use functional form to always get the LATEST state
+    setInvoice((prev) => ({
+      ...prev,
+      referensi: ref,
+      client: {
+        ...prev.client,
+        nama: item.namaCustomer || prev.client.nama,
+      },
+      items: newItems,
+      catatan: '',
+    }));
+  };
+
+  // Auto-prefill dari riwayat finishing saat datang dari Hitung Finishing
+  // (?riwayatFinishing=<id>) — fetch langsung by ID (andal, tanpa race dgn
+  // pemuatan list), pola sama dengan auto-select riwayat cetakan di atas.
+  useEffect(() => {
+    if (!riwayatFinishingFromUrl) return;
+    if (autoSelectFinishingDoneRef.current === riwayatFinishingFromUrl) return;
+    let cancelled = false;
+
+    const fetchAndApplyFinishing = async () => {
+      try {
+        const res = await fetch(`/api/riwayat-finishing?id=${riwayatFinishingFromUrl}`, { headers: getAuthHeaders() });
+        if (res.ok && !cancelled) {
+          const data = await res.json();
+          if (data && !data.error) {
+            autoSelectFinishingDoneRef.current = riwayatFinishingFromUrl;
+            applyReferensiFinishing(data as RiwayatFinishingItem);
+          }
+        }
+      } catch {
+        // Fallback: retry sekali setelah jeda singkat
+        if (cancelled) return;
+        await new Promise(r => setTimeout(r, 800));
+        if (cancelled) return;
+        try {
+          const res = await fetch(`/api/riwayat-finishing?id=${riwayatFinishingFromUrl}`, { headers: getAuthHeaders() });
+          if (res.ok && !cancelled) {
+            const data = await res.json();
+            if (data && !data.error) {
+              autoSelectFinishingDoneRef.current = riwayatFinishingFromUrl;
+              applyReferensiFinishing(data as RiwayatFinishingItem);
+            }
+          }
+        } catch {
+          // Give up silently
+        }
+      }
+    };
+
+    fetchAndApplyFinishing();
+
+    return () => { cancelled = true; };
+  }, [riwayatFinishingFromUrl]);
 
   // Filter customer list (only when user is actively typing)
   const filteredCustomerList = useMemo(() =>

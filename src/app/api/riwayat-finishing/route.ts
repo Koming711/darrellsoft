@@ -6,8 +6,25 @@ import { emitDataChange } from '@/lib/realtime-data'
 export async function GET(request: NextRequest) {
   try {
     const user = getServerUser(request)
+    const dataFilter = await getDataFilter(user)
+    const { searchParams } = new URL(request.url)
+    const id = searchParams.get('id')
+
+    // Jika ID disediakan, ambil satu record spesifik (dipakai alur Invoice
+    // editor: tombol "Invoice" di Hitung Finishing → /invoice?riwayatFinishing=
+    // <id> — pola sama dengan GET ?id= riwayat-cetakan).
+    if (id) {
+      const riwayat = await db.riwayatFinishing.findFirst({
+        where: { id, ...dataFilter }
+      })
+      if (!riwayat) {
+        return NextResponse.json({ error: 'Riwayat not found' }, { status: 404 })
+      }
+      return NextResponse.json(riwayat)
+    }
+
     const riwayat = await db.riwayatFinishing.findMany({
-      where: await getDataFilter(user),
+      where: dataFilter,
       orderBy: { createdAt: 'desc' }
     })
     return NextResponse.json(riwayat)

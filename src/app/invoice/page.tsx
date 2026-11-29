@@ -2646,6 +2646,9 @@ export default function InvoicePage() {
   // Deep-link dari Beranda: /invoice?detail=<id> → langsung buka Detail Invoice.
   // /invoice?buat=1 → langsung buka layar "Buat Invoice Baru".
   // /invoice?pelunasan=<id> → langsung buka editor Pelunasan dgn invoice DP terpilih.
+  // /invoice?riwayatFinishing=<id> → dari tombol "Invoice" di Hitung Finishing:
+  //   langsung buka layar "Buat Invoice Baru" dgn data riwayat finishing
+  //   terpilih (prefill ditangani InvoiceEditor).
   // Dibaca sekali saat mount (client-side) agar tidak butuh Suspense tambahan.
   useEffect(() => {
     try {
@@ -2654,6 +2657,8 @@ export default function InvoicePage() {
       if (d) setDetailId(d)
       const b = params.get('buat')
       if (b) setShowCreate(true)
+      const rf = params.get('riwayatFinishing')
+      if (rf) setShowCreate(true)
       const p = params.get('pelunasan')
       if (p) {
         setPelunasanInvoiceId(p)
