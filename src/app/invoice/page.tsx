@@ -2256,15 +2256,15 @@ function InvoiceRiwayatView({ onOpenDetail, onCreate }: { onOpenDetail: (id: str
             </>
           ) : (
             <div className="space-y-6">
-              {/* Strip ringkasan Total Piutang */}
-              <div className="rounded-xl border border-stone-200 bg-white p-4 md:p-5 flex items-center justify-between gap-3">
+              {/* Strip ringkasan Total Piutang — di mobile ditumpuk vertikal agar angka 9+ digit tidak menumpuk teks kanan */}
+              <div className="rounded-xl border border-stone-200 bg-white p-4 md:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-3">
                 <div className="min-w-0">
                   <p className="text-xs font-medium text-muted-foreground">Total Piutang</p>
-                  <p className="text-xl md:text-2xl font-bold text-amber-700 mt-1">
+                  <p className="text-xl md:text-2xl font-bold text-amber-700 mt-1 break-all">
                     {formatRupiah(paymentData.totalPiutang)}
                   </p>
                 </div>
-                <p className="text-xs text-muted-foreground text-right shrink-0">
+                <p className="text-xs text-muted-foreground text-left sm:text-right sm:shrink-0">
                   {paymentData.dpRows.length} invoice DP · {paymentData.settlementRows.length} pelunasan
                 </p>
               </div>
@@ -2363,7 +2363,7 @@ function InvoiceRiwayatView({ onOpenDetail, onCreate }: { onOpenDetail: (id: str
                           <p className="text-xs text-muted-foreground truncate">
                             {inv.customerName} · {inv.tanggal ? formatTanggalShort(inv.tanggal) : '-'}
                           </p>
-                          <div className="grid grid-cols-3 gap-2 text-sm">
+                          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 sm:gap-2 text-sm">
                             <div>
                               <p className="text-[11px] text-muted-foreground">Total</p>
                               <p className="font-medium break-all">{formatRupiah(inv.total)}</p>
@@ -2476,7 +2476,7 @@ function InvoiceRiwayatView({ onOpenDetail, onCreate }: { onOpenDetail: (id: str
                               {inv.tanggal ? formatTanggalShort(inv.tanggal) : '-'}
                               {inv.parentNumber ? ` · DP ${inv.parentNumber}` : ''}
                             </span>
-                            <span className="font-semibold text-emerald-700 whitespace-nowrap">
+                            <span className="font-semibold text-emerald-700 shrink-0">
                               {formatRupiah(inv.paidAmount)}
                             </span>
                           </div>

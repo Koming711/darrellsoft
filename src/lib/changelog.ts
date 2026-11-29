@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-11-29-v287'
+export const CURRENT_VERSION = '2026-11-29-v288'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,24 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-11-29-v288',
+    date: { id: '29 November 2026', en: '29 November 2026' },
+    title: {
+      id: 'Tampilan Mobile Tab Pembayaran Dirapikan',
+      en: 'Payments Tab Mobile Layout Tidied Up',
+    },
+    items: [
+      {
+        id: 'Kotak “Total Piutang” di tab Pembayaran (mobile) kini ditumpuk rapi: angka besar tampil penuh di baris sendiri dan keterangan “N invoice DP · N pelunasan” pindah ke bawahnya — sebelumnya angka 9 digit ke atas (mis. Rp130.864.197) bisa menumpuk teks keterangan di layar sempit (320–360px)',
+        en: 'The “Total Piutang” box in the Payments tab (mobile) is now stacked neatly: large numbers display in full on their own line with the “N DP invoices · N settlements” caption moved below — previously 9-digit numbers (e.g. Rp130,864,197) could overlap the caption on narrow screens (320–360px)',
+      },
+      {
+        id: 'Kartu invoice DP di mobile kini menampilkan Total/DP/Sisa menumpuk satu per satu (3 kolom kembali di layar ≥640px) sehingga angka tidak lagi terpotong dua baris di tengah (mis. “Rp98.765.4 / 32”), dan nominal pelunasan selalu satu baris penuh tanpa menumpuk tanggal; tampilan desktop tidak berubah',
+        en: 'DP invoice cards on mobile now show Total/DP/Remaining stacked one by one (3 columns return on screens ≥640px) so numbers are no longer cut mid-digit across two lines (e.g. “Rp98,765.4 / 32”), and settlement amounts always stay on a single full line without covering the date; desktop display is unchanged',
+      },
+    ],
+  },
   {
     version: '2026-11-29-v287',
     date: { id: '29 November 2026', en: '29 November 2026' },
