@@ -41,6 +41,7 @@ import {
 } from '@/components/ui/table'
 import { toast } from 'sonner'
 import {
+  ArrowUpDown,
   BadgePercent,
   Pencil,
   Plus,
@@ -100,6 +101,8 @@ interface HargaRow {
   validFrom: string | null
   validUntil: string | null
   isActive: boolean
+  /** Tanggal dibuat harga khusus (ISO) — dipakai urutan tanggal & kolom Tanggal */
+  createdAt?: string
 }
 
 interface CustomerOpt {
@@ -129,6 +132,25 @@ const selisihText = (n: number) => {
   return n > 0 ? `+Rp ${abs}` : `-Rp ${abs}`
 }
 
+/** Mode urutan daftar harga customer: tanggal (terbaru/terlama) & abjad (A→Z / Z→A).
+ *  Pola sama dgn halaman Barang (barang-view). */
+type SortMode = 'terbaru' | 'terlama' | 'az' | 'za'
+
+const SORT_LABELS: Record<SortMode, string> = {
+  terbaru: 'Terbaru (tanggal)',
+  terlama: 'Terlama (tanggal)',
+  az: 'Abjad A → Z',
+  za: 'Abjad Z → A',
+}
+
+/** ISO datetime → "29 Nov 2026" (id-ID, ringkas utk kolom Tanggal). */
+const fmtDate = (iso: string | null | undefined) => {
+  if (!iso) return '-'
+  const d = new Date(iso)
+  if (isNaN(d.getTime())) return '-'
+  return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })
+}
+
 export default function HargaCustomerPage() {
   const [ready, setReady] = useState(false)
   const [rows, setRows] = useState<HargaRow[]>([])
@@ -145,6 +167,9 @@ export default function HargaCustomerPage() {
   const [fCustomer, setFCustomer] = useState('all')
   const [fBarang, setFBarang] = useState('all')
   const [fStatus, setFStatus] = useState('all')
+
+  // Urutan tanggal & abjad (client-side) — default abjad A→Z (urutan sblmnya)
+  const [sortMode, setSortMode] = useState<SortMode>('az')
 
   // Popup "Tambah Barang" (BarangFormDialog — sama persis dgn Master Barang)
   const [addOpen, setAddOpen] = useState(false)
@@ -180,6 +205,26 @@ export default function HargaCustomerPage() {
       setLoading(false)
     }
   }, [q, fCustomer, fBarang, fStatus])
+
+  /** Daftar siap tampil: hasil filter server diurut sesuai pilihan user —
+   *  abjad (customer dulu, lalu barang) atau tanggal (createdAt terbaru/terlama).
+   *  createdAt ISO (UTC) selalu urut kronologis benar bila dibanding sbg string. */
+  const sortedRows = useMemo(() => {
+    const sorted = [...rows]
+    sorted.sort((a, b) => {
+      if (sortMode === 'terbaru')
+        return (b.createdAt || '').localeCompare(a.createdAt || '')
+      if (sortMode === 'terlama')
+        return (a.createdAt || '').localeCompare(b.createdAt || '')
+      // Abjad: urut customer dulu, lalu barang — sama dgn urutan bawaan API;
+      // mode 'za' membalik keduanya. Locale 'id' agar urutan sesuai bahasa.
+      const c = a.customerName.localeCompare(b.customerName, 'id')
+      if (c !== 0) return sortMode === 'za' ? -c : c
+      const n = a.namaBarang.localeCompare(b.namaBarang, 'id')
+      return sortMode === 'za' ? -n : n
+    })
+    return sorted
+  }, [rows, sortMode])
 
   useEffect(() => {
     if (!getAuthUser()) {
@@ -364,7 +409,7 @@ export default function HargaCustomerPage() {
   /** Cetak daftar harga customer (sesuai filter pencarian/customer/barang/status
    *  aktif) via jendela print — pola sama dgn halaman master lain. */
   const handlePrint = () => {
-    if (rows.length === 0) {
+    if (sortedRows.length === 0) {
       toast.error('Tidak ada data harga customer untuk dicetak')
       return
     }
@@ -413,11 +458,12 @@ export default function HargaCustomerPage() {
     printWindow.document.write('<th class="right">HPP</th>')
     printWindow.document.write('<th class="right">Margin</th>')
     printWindow.document.write('<th>Satuan</th>')
+    printWindow.document.write('<th>Tanggal</th>')
     printWindow.document.write('</tr>')
     printWindow.document.write('</thead>')
     printWindow.document.write('<tbody>')
 
-    rows.forEach((r, index) => {
+    sortedRows.forEach((r, index) => {
       const selisih = r.harga - r.standardPrice
       const margin = marginOf(r)
       printWindow.document.write(`
@@ -432,12 +478,13 @@ export default function HargaCustomerPage() {
           <td class="right">${rupiah(r.hargaPokok)}</td>
           <td class="right">${r.hargaPokok > 0 ? rupiah(margin) : '-'}</td>
           <td>${esc(r.satuan || '-')}</td>
+          <td>${esc(fmtDate(r.createdAt))}</td>
         </tr>
       `)
     })
 
     printWindow.document.write('</tbody></table>')
-    printWindow.document.write('<div class="footer">Total Data: ' + rows.length + '</div>')
+    printWindow.document.write('<div class="footer">Total Data: ' + sortedRows.length + '</div>')
     printWindow.document.write('</body></html>')
     printWindow.document.close()
 
@@ -503,6 +550,23 @@ export default function HargaCustomerPage() {
                 <SelectItem value="nonaktif">Nonaktif</SelectItem>
               </SelectContent>
             </Select>
+            {/* Urutan tanggal & abjad — pola sama dgn halaman Barang */}
+            <Select value={sortMode} onValueChange={(v) => setSortMode(v as SortMode)}>
+              <SelectTrigger
+                className="w-full sm:w-[190px] bg-white"
+                aria-label="Urutkan daftar harga customer"
+                title="Urutkan daftar harga customer"
+                data-testid="harga-customer-urutkan"
+              >
+                <ArrowUpDown className="h-4 w-4 text-slate-400" aria-hidden />
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {(Object.keys(SORT_LABELS) as SortMode[]).map((m) => (
+                  <SelectItem key={m} value={m}>{SORT_LABELS[m]}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 onClick={handlePrint}
@@ -543,19 +607,20 @@ export default function HargaCustomerPage() {
                     <TableHead className="text-right min-w-[100px]">HPP</TableHead>
                     <TableHead className="text-right min-w-[100px]">Margin</TableHead>
                     <TableHead className="min-w-[70px]">Satuan</TableHead>
+                    <TableHead className="whitespace-nowrap min-w-[100px]">Tanggal</TableHead>
                     <TableHead className="text-right min-w-[100px]">Aksi</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {loading ? (
                     <TableRow>
-                      <TableCell colSpan={10} className="!py-10 text-center text-sm text-muted-foreground">
+                      <TableCell colSpan={11} className="!py-10 text-center text-sm text-muted-foreground">
                         <Loader2 className="h-5 w-5 animate-spin inline mr-2" /> Memuat…
                       </TableCell>
                     </TableRow>
                   ) : rows.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={10} className="!py-12 text-center">
+                      <TableCell colSpan={11} className="!py-12 text-center">
                         <PackageOpen className="h-10 w-10 mx-auto text-slate-300 mb-2" />
                         <p className="text-sm text-muted-foreground">
                           Belum ada harga khusus. Klik &quot;Tambah&quot; untuk menambah barang — pilih pelanggan agar harga khususnya terdaftar di sini.
@@ -563,7 +628,7 @@ export default function HargaCustomerPage() {
                       </TableCell>
                     </TableRow>
                   ) : (
-                    rows.map((r, idx) => {
+                    sortedRows.map((r, idx) => {
                       const selisih = r.harga - r.standardPrice
                       const margin = marginOf(r)
                       return (
@@ -632,6 +697,9 @@ export default function HargaCustomerPage() {
                           {r.hargaPokok > 0 ? rupiah(margin) : '-'}
                         </TableCell>
                         <TableCell className="text-slate-500">{r.satuan}</TableCell>
+                        <TableCell className="whitespace-nowrap text-slate-500">
+                          {fmtDate(r.createdAt)}
+                        </TableCell>
                         <TableCell className="text-right">
                           <div className="inline-flex gap-1">
                             <Button
@@ -677,12 +745,13 @@ export default function HargaCustomerPage() {
                 </p>
               </div>
             ) : (
-              rows.map((r) => (
+              sortedRows.map((r) => (
                 <div key={r.id} className="rounded-lg border bg-card p-4 shadow-sm space-y-2">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="font-semibold text-sm text-slate-800 truncate">{r.customerName}</p>
                       <p className="text-xs text-slate-500 truncate">{r.namaBarang}</p>
+                      <p className="text-[10px] text-slate-400 mt-0.5">Dibuat: {fmtDate(r.createdAt)}</p>
                     </div>
                     <Badge
                       variant="outline"
@@ -762,10 +831,10 @@ export default function HargaCustomerPage() {
           </div>
 
           {/* Ringkasan kecil */}
-          {!loading && rows.length > 0 && (
+          {!loading && sortedRows.length > 0 && (
             <p className="text-xs text-muted-foreground flex items-center gap-1.5">
               <BadgePercent className="h-3.5 w-3.5" />
-              {rows.length} harga khusus · dipakai otomatis di invoice bila aktif &amp; berlaku; selain itu harga standar barang.
+              {sortedRows.length} harga khusus · dipakai otomatis di invoice bila aktif &amp; berlaku; selain itu harga standar barang.
             </p>
           )}
         </div>

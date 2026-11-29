@@ -31,6 +31,7 @@ function rowOf(reg: {
   validFrom: string | null
   validUntil: string | null
   isActive: boolean
+  createdAt: Date
   updatedAt: Date
   barang: { kode: string; nama: string; satuan: string; jual: number; modal: number; qty: number } | null
   customer: { name: string; companyName: string | null } | null
@@ -53,6 +54,8 @@ function rowOf(reg: {
     validFrom: reg.validFrom,
     validUntil: reg.validUntil,
     isActive: reg.isActive,
+    // Tanggal dibuat (ISO) — dipakai urutan Terbaru/Terlama & kolom Tanggal
+    createdAt: reg.createdAt,
     updatedAt: reg.updatedAt,
   }
 }
