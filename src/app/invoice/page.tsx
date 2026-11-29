@@ -2649,6 +2649,8 @@ export default function InvoicePage() {
   // /invoice?riwayatFinishing=<id> → dari tombol "Invoice" di Hitung Finishing:
   //   langsung buka layar "Buat Invoice Baru" dgn data riwayat finishing
   //   terpilih (prefill ditangani InvoiceEditor).
+  // /invoice?riwayatOngkosCetak=<id> → dari tombol "Invoice" di Hitung Ongkos
+  //   Cetak: sama, prefill dari riwayat ongkos cetak (ditangani InvoiceEditor).
   // Dibaca sekali saat mount (client-side) agar tidak butuh Suspense tambahan.
   useEffect(() => {
     try {
@@ -2659,6 +2661,8 @@ export default function InvoicePage() {
       if (b) setShowCreate(true)
       const rf = params.get('riwayatFinishing')
       if (rf) setShowCreate(true)
+      const roc = params.get('riwayatOngkosCetak')
+      if (roc) setShowCreate(true)
       const p = params.get('pelunasan')
       if (p) {
         setPelunasanInvoiceId(p)

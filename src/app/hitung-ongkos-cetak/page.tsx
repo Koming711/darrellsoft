@@ -1,7 +1,8 @@
 'use client'
 
-import { Printer, RotateCcw, Calculator, Info, Palette, MessageCircle, Save, RefreshCw, Trash2, History, UserSearch } from 'lucide-react'
+import { FileText, RotateCcw, Calculator, Info, Palette, MessageCircle, Save, RefreshCw, Trash2, History, UserSearch } from 'lucide-react'
 import { useState, useEffect, useMemo, useRef } from 'react'
+import { useRouter } from 'next/navigation'
 import { DashboardLayout } from '@/components/dashboard-layout'
 import { getAuthHeaders } from '@/lib/auth'
 import { fetcher } from '@/lib/fetcher'
@@ -9,7 +10,6 @@ import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
 import { useLanguage } from '@/contexts/language-context'
 import { openWhatsApp } from '@/lib/whatsapp-business'
-import { printHtmlDocument } from '@/lib/print-hi-res'
 import { useDataChange } from '@/hooks/use-data-change'
 
 // === Interfaces ===
@@ -97,6 +97,7 @@ function RiwayatCards({ items, restoredId, onRestore, onDelete }: {
 
 export default function HitungOngkosCetakPage() {
   const { t } = useLanguage()
+  const router = useRouter()
   const waLinkRef = useRef<HTMLAnchorElement>(null)
 
   // === Data states ===
@@ -425,100 +426,63 @@ Harga/Lembar: ${fmt(qty > 0 ? Math.round(calculations.grandTotal / qty) : 0)}`
     toast.success('Membuka WhatsApp...')
   }
 
-  const handlePrint = () => {
-    if (qty <= 0) { toast.error('Masukkan jumlah lembar terlebih dahulu'); return }
-    const now = new Date().toLocaleString('id-ID')
-    const machineName = selectedMachine?.machineName || '-'
-    const machineName2 = selectedMachine2?.machineName || '-'
-    const fmt = (n: number) => `Rp ${n.toLocaleString('id-ID')}`
-    const grandHargaPerLembar = qty > 0 ? Math.round(calculations.grandTotal / qty) : 0
-    const ongkosCetak2Row = calculations.totalOngkosCetak2 > 0
-      ? `<tr><td>Ongkos Cetak 2 (${machineName2}: ${warna2} warna${warnaKhususVal2 > 0 ? ` + ${warnaKhususVal2} khusus` : ''})</td><td class="text-right text-bold">${fmt(calculations.ongkosCetak2)}</td></tr>`
-      : ''
-    const ongkosCetak2Box = calculations.totalOngkosCetak2 > 0
-      ? `<div class="value-box" style="background:#e0e7ff;border-color:#c7d2fe;"><span class="lbl">Ongkos Cetak 2</span><span class="val">${fmt(calculations.ongkosCetak2)}</span></div>`
-      : ''
-    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Hitung Ongkos Cetak</title>
-      <style>
-        @page { size: A4; margin: 10mm; }
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #1e293b; width: 190mm; min-height: 277mm; }
-        .page { width: 100%; min-height: 100%; display: flex; flex-direction: column; }
-        .header { text-align: center; padding-bottom: 10px; border-bottom: 2px solid #e2e8f0; margin-bottom: 14px; }
-        .header h1 { font-size: 18px; font-weight: 800; color: #0f172a; margin-bottom: 2px; }
-        .header .subtitle { font-size: 11px; color: #64748b; }
-        .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
-        .info-item { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 10px; }
-        .info-item .label { font-size: 9px; color: #64748b; font-weight: 500; }
-        .info-item .value { font-size: 12px; font-weight: 700; color: #1e293b; margin-top: 1px; }
-        .section-title { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #475569; padding: 6px 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
-        .detail-table { width: 100%; border-collapse: collapse; font-size: 10px; margin-bottom: 10px; }
-        .detail-table th { background: #f1f5f9; padding: 5px 8px; text-align: left; font-weight: 600; border: 1px solid #e2e8f0; font-size: 9px; text-transform: uppercase; color: #475569; }
-        .detail-table td { padding: 5px 8px; border: 1px solid #e2e8f0; }
-        .detail-table tr:nth-child(even) td { background: #f8fafc; }
-        .text-right { text-align: right; }
-        .text-bold { font-weight: 700; }
-        .value-box { height: 28px; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; border-radius: 6px; border: 1px solid; margin-bottom: 6px; }
-        .value-box .lbl { font-size: 9px; font-weight: 500; color: #475569; }
-        .value-box .val { font-size: 10px; font-weight: 700; color: #1e293b; }
-        .total-card { background: linear-gradient(135deg, #f59e0b, #ea580c); border-radius: 10px; padding: 14px; color: white; margin-top: 10px; }
-        .total-card .row1 { display: flex; justify-content: space-between; align-items: center; }
-        .total-card .row1 .label { font-size: 12px; font-weight: 600; }
-        .total-card .row1 .value { font-size: 18px; font-weight: 800; }
-        .total-card .divider { height: 1px; background: rgba(255,255,255,0.25); margin: 8px 0; }
-        .total-card .row2 { display: flex; justify-content: space-between; align-items: center; }
-        .total-card .row2 .label { font-size: 9px; opacity: 0.8; }
-        .total-card .row2 .value { font-size: 11px; font-weight: 700; }
-        .footer { text-align: center; padding-top: 10px; border-top: 1px solid #e2e8f0; margin-top: auto; }
-        .footer p { font-size: 9px; color: #94a3b8; }
-        @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
-      </style></head><body>
-      <div class="page">
-        <div class="header">
-          <h1>Hitung Ongkos Cetak</h1>
-          <div class="subtitle">${namaCetakan || 'Tanpa Nama'} · Dicetak: ${now}</div>
-        </div>
+  // Tombol "Invoice" (pengganti "Cetak" — permintaan owner): simpan hitungan
+  // ke riwayat ongkos cetak dulu, lalu menuju halaman /invoice dan LANGSUNG
+  // membuka layar "Buat Invoice Baru" dgn data hitungan terisi otomatis
+  // (?buat=1&riwayatOngkosCetak=<id>) — di sana invoice bisa dices/cetak.
+  const handleInvoice = async () => {
+    if (calculations.grandTotal <= 0) {
+      toast.error('Masukkan jumlah lembar terlebih dahulu')
+      return
+    }
 
-        <div class="info-grid">
-          <div class="info-item"><div class="label">Nama Cetakan</div><div class="value">${namaCetakan || '-'}</div></div>
-          <div class="info-item"><div class="label">Jumlah Lembar</div><div class="value">${qty.toLocaleString('id-ID')} lbr</div></div>
-          <div class="info-item"><div class="label">Mesin Cetak</div><div class="value">${machineName}</div></div>
-          <div class="info-item"><div class="label">Jumlah Warna</div><div class="value">${warna} warna${warnaKhususVal > 0 ? ` + ${warnaKhususVal} khusus` : ''}</div></div>
-        </div>
+    const payload = buildPayload()
 
-        <div class="section-title">&#9432; Rincian Biaya</div>
-        <table class="detail-table">
-          <thead><tr><th>Keterangan</th><th class="text-right">Nilai</th></tr></thead>
-          <tbody>
-            <tr><td>Ongkos Cetak (${machineName}: ${warna} warna${warnaKhususVal > 0 ? ` + ${warnaKhususVal} khusus` : ''})</td><td class="text-right text-bold">${fmt(calculations.ongkosCetak)}</td></tr>
-            ${ongkosCetak2Row}
-          </tbody>
-        </table>
+    // Data identik dengan riwayat yang sudah ada? Pakai id-nya langsung,
+    // jangan simpan ganda (pola sama dengan tombol Invoice di Hitung Cetakan).
+    const existing = riwayatList.find((r: any) =>
+      (r.namaCustomer || '') === (payload.namaCustomer || '') &&
+      (r.namaCetakan || '') === (payload.namaCetakan || '') &&
+      (r.machineName || '') === (payload.machineName || '') &&
+      (r.jumlahWarna || '') === (payload.jumlahWarna || '') &&
+      (r.warnaKhusus || '') === (payload.warnaKhusus || '') &&
+      (r.hargaPlat || '') === (payload.hargaPlat || '') &&
+      (r.jumlahLembar || '') === (payload.jumlahLembar || '') &&
+      Math.round(r.totalOngkosCetak) === Math.round(payload.totalOngkosCetak) &&
+      (r.machineName2 || '') === (payload.machineName2 || '') &&
+      (r.jumlahWarna2 || '') === (payload.jumlahWarna2 || '') &&
+      (r.warnaKhusus2 || '') === (payload.warnaKhusus2 || '') &&
+      Math.round(r.totalOngkosCetak2) === Math.round(payload.totalOngkosCetak2)
+    )
+    if (existing) {
+      toast('Data sudah ada di riwayat, langsung ke Invoice.', { description: 'Data yang sama tidak disimpan ulang.' })
+      resetForm()
+      router.push(`/invoice?buat=1&riwayatOngkosCetak=${existing.id}`)
+      return
+    }
 
-        <div class="value-box" style="background:#f3e8ff;border-color:#e9d5ff;">
-          <span class="lbl">Ongkos Cetak</span>
-          <span class="val">${fmt(calculations.ongkosCetak)}</span>
-        </div>
-        ${ongkosCetak2Box}
-
-        <div class="total-card">
-          <div class="row1"><span class="label">Grand Total Ongkos Cetak</span><span class="value">${fmt(calculations.grandTotal)}</span></div>
-          <div class="divider"></div>
-          <div class="row2"><span class="label">Harga per Lembar (${qty.toLocaleString('id-ID')} lbr)</span><span class="value">${fmt(grandHargaPerLembar)}/lbr</span></div>
-        </div>
-
-        <div class="footer"><p>www.darrellsoft.com · Kalkulator Hitung Cetakan</p></div>
-      </div>
-      <script>window.addEventListener('load',function(){setTimeout(function(){window.focus();window.print()},250)})</script>
-      </body></html>`
-    // Pola cetak = sama dgn hitung-cetakan (printBlobHiRes): popup window.open('', '_blank')
-    // TANPA string features + fallback iframe tersembunyi bila popup diblokir.
-    // String features ('height=900,width=700') di browser mobile / PWA standalone
-    // berperilaku liar (lihat Task 117). print() dipanggil DARI DALAM dokumen
-    // yang dicetak (script onload), bukan dari opener.
-    const ok = printHtmlDocument(html)
-    if (!ok) { toast.error('Popup diblokir. Izinkan popup untuk mencetak.'); return }
-    toast.success('Mencetak...')
+    setSavingRiwayat(true)
+    try {
+      const res = await fetcher('/api/riwayat-ongkos-cetak', {
+        method: 'POST',
+        headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      })
+      if (res.ok) {
+        const saved = await res.json()
+        fetchRiwayat()
+        toast.success('Data tersimpan di riwayat!')
+        resetForm()
+        // Navigasi ke halaman invoice — layar "Buat Invoice Baru" langsung
+        // terbuka dan terisi otomatis dari riwayat ongkos cetak ini.
+        router.push(`/invoice?buat=1&riwayatOngkosCetak=${saved.id}`)
+      } else {
+        toast.error('Gagal menyimpan data riwayat')
+      }
+    } catch {
+      toast.error('Gagal menyimpan data riwayat')
+    }
+    setSavingRiwayat(false)
   }
 
   // === Sub-components ===
@@ -836,12 +800,12 @@ Harga/Lembar: ${fmt(qty > 0 ? Math.round(calculations.grandTotal / qty) : 0)}`
                     <MessageCircle className="w-4 h-4" /> Kirim ke WhatsApp
                   </Button>
                   <Button
-                    onClick={handlePrint}
-                    disabled={calculations.grandTotal <= 0}
+                    onClick={handleInvoice}
+                    disabled={calculations.grandTotal <= 0 || savingRiwayat}
                     className="w-full gap-2 bg-emerald-600 hover:bg-emerald-700 text-white"
                     size="sm"
                   >
-                    <Printer className="w-4 h-4" /> Cetak
+                    {savingRiwayat ? 'Menyimpan...' : (<><FileText className="w-4 h-4" /> Invoice</>)}
                   </Button>
                   <Button
                     onClick={handleReset}

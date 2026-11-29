@@ -82,6 +82,25 @@ interface RiwayatFinishingItem {
   hargaPerLembar: number;
   createdAt: string;
 }
+// Data riwayat Hitung Ongkos Cetak — dipakai alur tombol "Invoice" di halaman
+// Hitung Ongkos Cetak → /invoice?buat=1&riwayatOngkosCetak=<id> → form "Buat
+// Invoice Baru" terisi otomatis dgn data hitungan ongkos cetak.
+interface RiwayatOngkosCetakItem {
+  id: string;
+  namaCustomer: string;
+  namaCetakan: string;
+  machineName: string;
+  jumlahWarna: string;
+  warnaKhusus: string;
+  jumlahLembar: string;
+  totalOngkosCetak: number;
+  hargaPerLembar: number;
+  machineName2: string;
+  jumlahWarna2: string;
+  warnaKhusus2: string;
+  totalOngkosCetak2: number;
+  createdAt: string;
+}
 
 
 export function InvoiceEditor({ dpDisabled = false, onSaved }: { dpDisabled?: boolean; onSaved?: (id: string) => void }) {
@@ -96,6 +115,8 @@ export function InvoiceEditor({ dpDisabled = false, onSaved }: { dpDisabled?: bo
   const autoSelectDoneRef = useRef<string | null>(null); // track which riwayatId was auto-selected
   const riwayatFinishingFromUrl = searchParams.get('riwayatFinishing');
   const autoSelectFinishingDoneRef = useRef<string | null>(null); // track which riwayatFinishing was auto-selected
+  const riwayatOngkosCetakFromUrl = searchParams.get('riwayatOngkosCetak');
+  const autoSelectOngkosCetakDoneRef = useRef<string | null>(null); // track which riwayatOngkosCetak was auto-selected
 
   // Daftar barang milik customer terpilih (Master Barang per pelanggan)
   const [barangList, setBarangList] = useState<BarangOption[]>([]);
@@ -611,6 +632,101 @@ export function InvoiceEditor({ dpDisabled = false, onSaved }: { dpDisabled?: bo
 
     return () => { cancelled = true; };
   }, [riwayatFinishingFromUrl]);
+
+  // Terapkan data riwayat Hitung Ongkos Cetak ke form (alur tombol "Invoice"
+  // di Hitung Ongkos Cetak): referensi = nama cetakan, "Kepada Yth" = nama
+  // customer, 1 baris item berisi deskripsi cetakan + rincian mesin/warna,
+  // qty = jumlah lembar, harga = (ongkos cetak 1 + 2) / lembar → total =
+  // grand total ongkos cetak.
+  const applyReferensiOngkosCetak = (item: RiwayatOngkosCetakItem) => {
+    const ref = item.namaCetakan || '';
+    setReferensiInput(ref);
+
+    const qty = parseInt(item.jumlahLembar) || 1;
+    const totalOc = Math.round((item.totalOngkosCetak || 0) + (item.totalOngkosCetak2 || 0));
+    const harga = totalOc > 0 && qty > 0 ? Math.round(totalOc / qty) : Math.round(item.hargaPerLembar || 0);
+
+    const warnaText = (w: string, wk: string) => {
+      const n = parseInt(w) || 0;
+      const k = parseInt(wk) || 0;
+      return `${n} warna${k > 0 ? ` + ${k} khusus` : ''}`;
+    };
+
+    const descLines: string[] = [];
+    if (item.namaCetakan) descLines.push(item.namaCetakan);
+    if (item.machineName) descLines.push(`Mesin: ${item.machineName} (${warnaText(item.jumlahWarna, item.warnaKhusus)})`);
+    if (item.totalOngkosCetak2 > 0 && item.machineName2) {
+      descLines.push(`Mesin 2: ${item.machineName2} (${warnaText(item.jumlahWarna2, item.warnaKhusus2)})`);
+    }
+    if (qty > 0) descLines.push(`${item.jumlahLembar} lembar`);
+
+    const newItems: InvoiceData['items'] = [{
+      id: 'riwayat-ongkos-cetak-0',
+      deskripsi: descLines.join('\n') || ref,
+      qty,
+      satuan: 'pcs',
+      harga,
+    }];
+
+    // Tandai bahwa perubahan nama customer berikutnya berasal dari alur
+    // referensi — jangan repricing/mengosongkan item yang baru diisi.
+    if (item.namaCustomer) autoFillNameRef.current = item.namaCustomer;
+
+    // Use functional form to always get the LATEST state
+    setInvoice((prev) => ({
+      ...prev,
+      referensi: ref,
+      client: {
+        ...prev.client,
+        nama: item.namaCustomer || prev.client.nama,
+      },
+      items: newItems,
+      catatan: '',
+    }));
+  };
+
+  // Auto-prefill dari riwayat ongkos cetak saat datang dari Hitung Ongkos
+  // Cetak (?riwayatOngkosCetak=<id>) — fetch langsung by ID (andal, tanpa race
+  // dgn pemuatan list), pola sama dengan auto-select riwayat cetakan/finishing.
+  useEffect(() => {
+    if (!riwayatOngkosCetakFromUrl) return;
+    if (autoSelectOngkosCetakDoneRef.current === riwayatOngkosCetakFromUrl) return;
+    let cancelled = false;
+
+    const fetchAndApplyOngkosCetak = async () => {
+      try {
+        const res = await fetch(`/api/riwayat-ongkos-cetak?id=${riwayatOngkosCetakFromUrl}`, { headers: getAuthHeaders() });
+        if (res.ok && !cancelled) {
+          const data = await res.json();
+          if (data && !data.error) {
+            autoSelectOngkosCetakDoneRef.current = riwayatOngkosCetakFromUrl;
+            applyReferensiOngkosCetak(data as RiwayatOngkosCetakItem);
+          }
+        }
+      } catch {
+        // Fallback: retry sekali setelah jeda singkat
+        if (cancelled) return;
+        await new Promise(r => setTimeout(r, 800));
+        if (cancelled) return;
+        try {
+          const res = await fetch(`/api/riwayat-ongkos-cetak?id=${riwayatOngkosCetakFromUrl}`, { headers: getAuthHeaders() });
+          if (res.ok && !cancelled) {
+            const data = await res.json();
+            if (data && !data.error) {
+              autoSelectOngkosCetakDoneRef.current = riwayatOngkosCetakFromUrl;
+              applyReferensiOngkosCetak(data as RiwayatOngkosCetakItem);
+            }
+          }
+        } catch {
+          // Give up silently
+        }
+      }
+    };
+
+    fetchAndApplyOngkosCetak();
+
+    return () => { cancelled = true; };
+  }, [riwayatOngkosCetakFromUrl]);
 
   // Filter customer list (only when user is actively typing)
   const filteredCustomerList = useMemo(() =>
