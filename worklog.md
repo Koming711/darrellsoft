@@ -1,4 +1,18 @@
 ---
+Task ID: 116 (lanjutan)
+Agent: Main
+Task: "deploy ke www.darrellsoft.com" + token (disediakan owner)
+
+Work Log:
+- PREFLIGHT: working tree bersih (hanya custom.db-shm/-wal), commit cron 96065d3 di atas Task 116 berisi artefak db saja — aman; CURRENT_VERSION v289, sw v289.
+- PROSEDUR (recipe tervalidasi): vercel link --yes (project darrellsoft) -> vercel env pull .env.production.local (production; 10 secret tertulis [SENSITIVE] placeholder) -> node scripts/prepare-build.js (schema sqlite -> postgresql terverifikasi) -> bunx prisma generate -> DATABASE_URL=$(node scripts/build-push-url.js) bunx prisma db push --skip-generate (Supabase pooler ap-southeast-1 SESSION 5432) = 'already in sync' (0 perubahan schema) -> rm -f .env.production.local .env.local SEBELUM upload (terverifikasi hanya .env tersisa) -> bunx vercel --prod --yes = Ready 2m (deployment darrellsoft-ce7ec6uq8) -> node scripts/revert-schema.js + prisma generate (sqlite kembali, terverifikasi provider sqlite).
+- VERIFIKASI PRODUKSI: /api/health instance baru bootedAt 2026-11-29T03:21:41 (uptime 10s, region sin1, status ok); curl sw.js LIVE = darrell-soft-v289; chunk halaman /invoice produksi berisi marker kode Task 116 ('grid-cols-3 gap-1.5 sm:gap-2' di chunk 47cf8c0e3a337604.js) dan changelog v289 ('Daftar Invoice DP Mobile Kini Satu Baris' di chunk 7b36c73e991cbcc1.js); dev lokal sehat (health 200, sqlite utuh).
+- RILIS: mengangkat v283-v289 (Tasks 110-116, termasuk perbaikan mobile tab Pembayaran & daftar invoice DP 1 baris) ke www.darrellsoft.com. File temp verifikasi dihapus.
+
+Stage Summary:
+- www.darrellsoft.com LIVE di v289 (sebelumnya v282): seluruh perbaikan v283-v289 kini online — mobile tab Pembayaran halaman invoice rapi saat total 9+ digit, kartu DP Total/DP/Sisa satu baris, dsb; schema produksi 0 perubahan (push 'already in sync'); vercel link lokal tertinggal di .vercel (bukan file rahasia); belum ada tindak lanjut lain.
+
+---
 Task ID: 116
 Agent: Main
 Task: "di tampilan mobile halaman riwayat invoice, tab pembayaran, daftar invoice dp dirubah tampilannya total, dp dan sisa dibuat 1 baris saja"
