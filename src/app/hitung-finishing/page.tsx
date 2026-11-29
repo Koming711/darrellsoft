@@ -611,137 +611,135 @@ export default function HitungFinishingPage() {
     <DashboardLayout title="Hitung Finishing" subtitle="Kalkulator biaya finishing cetakan">
       {/* Hidden WA link untuk reuse tab */}
       <a ref={waLinkRef} target="wa" rel="noopener noreferrer" style={{ display: 'none' }} />
-      <div className="max-w-[1200px] mx-auto">
-        <div className="lg:flex lg:gap-4">
+      <div className="max-w-[1400px] mx-auto">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
 
-          {/* ========== LEFT: INPUT ========== */}
-          <div className="flex-1 lg:overflow-y-auto min-w-0 hide-scrollbar">
-            <div className="bg-card rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-
-              {/* Section: Info Cetakan */}
-              <SectionHeader icon={<Info className="w-3.5 h-3.5 text-blue-600" />} label="Informasi" />
-              <div className="px-4 py-3 space-y-2">
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className={labelClass}>Nama Customer</label>
-                    <div className="relative">
-                      <UserSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
-                      <input
-                        type="text"
-                        list="customer-finishing-list"
-                        placeholder="Pilih / ketik manual"
-                        value={namaCustomer}
-                        onChange={(e) => setNamaCustomer(e.target.value)}
-                        className={`${inputClass} pl-9`}
-                      />
-                      <datalist id="customer-finishing-list">
-                        {customers.map((c) => (
-                          <option key={c.id} value={c.name} />
-                        ))}
-                      </datalist>
-                    </div>
-                  </div>
-                  <div>
-                    <label className={labelClass}>Nama Cetakan</label>
-                    <input type="text" placeholder="Contoh: Brosur Lipat 3" value={namaCetakan} onChange={(e) => setNamaCetakan(e.target.value)} className={inputClass} />
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className={labelClass}>Lebar (cm)</label>
-                    <div className="relative">
-                      <Ruler className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-                      <input type="number" step="0.1" min="0" placeholder="21" value={lebarCm} onChange={(e) => setLebarCm(e.target.value)} className={`${inputClass} pl-9`} />
-                    </div>
-                  </div>
-                  <div>
-                    <label className={labelClass}>Tinggi (cm)</label>
-                    <div className="relative">
-                      <Ruler className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-                      <input type="number" step="0.1" min="0" placeholder="29.7" value={tinggiCm} onChange={(e) => setTinggiCm(e.target.value)} className={`${inputClass} pl-9`} />
-                    </div>
+          {/* ========== KOLOM 1: INFORMASI ========== */}
+          <div className="bg-card rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            {/* Section: Info Cetakan */}
+            <SectionHeader icon={<Info className="w-3.5 h-3.5 text-blue-600" />} label="Informasi" />
+            <div className="px-4 py-3 space-y-2">
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className={labelClass}>Nama Customer</label>
+                  <div className="relative">
+                    <UserSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
+                    <input
+                      type="text"
+                      list="customer-finishing-list"
+                      placeholder="Pilih / ketik manual"
+                      value={namaCustomer}
+                      onChange={(e) => setNamaCustomer(e.target.value)}
+                      className={`${inputClass} pl-9`}
+                    />
+                    <datalist id="customer-finishing-list">
+                      {customers.map((c) => (
+                        <option key={c.id} value={c.name} />
+                      ))}
+                    </datalist>
                   </div>
                 </div>
                 <div>
-                  <label className={labelClass}>Jumlah Lembar</label>
+                  <label className={labelClass}>Nama Cetakan</label>
+                  <input type="text" placeholder="Contoh: Brosur Lipat 3" value={namaCetakan} onChange={(e) => setNamaCetakan(e.target.value)} className={inputClass} />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className={labelClass}>Lebar (cm)</label>
                   <div className="relative">
-                    <Layers className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-                    <input type="number" min="0" placeholder="1000" value={jumlahLembar} onChange={(e) => setJumlahLembar(e.target.value)} className={`${inputClass} pl-9`} />
+                    <Ruler className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+                    <input type="number" step="0.1" min="0" placeholder="21" value={lebarCm} onChange={(e) => setLebarCm(e.target.value)} className={`${inputClass} pl-9`} />
+                  </div>
+                </div>
+                <div>
+                  <label className={labelClass}>Tinggi (cm)</label>
+                  <div className="relative">
+                    <Ruler className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+                    <input type="number" step="0.1" min="0" placeholder="29.7" value={tinggiCm} onChange={(e) => setTinggiCm(e.target.value)} className={`${inputClass} pl-9`} />
                   </div>
                 </div>
               </div>
-
-              {/* Section: Pilih Finishing */}
-              <SectionHeader icon={<Layers className="w-3.5 h-3.5 text-rose-600" />} label="Pilih Finishing" badge={selectedFinishings.length} />
-              <div className="px-4 py-3">
-                <div className="flex gap-2">
-                  <select id="finishing-select" className={selectClass} defaultValue="">
-                    <option value="">-- Pilih finishing --</option>
-                    {finishings.filter(f => !selectedFinishings.find(sf => sf.finishing.id === f.id)).map((f) => (
-                      <option key={f.id} value={f.id}>{f.name}</option>
-                    ))}
-                  </select>
-                  <Button
-                    onClick={() => {
-                      const s = document.getElementById('finishing-select') as HTMLSelectElement
-                      if (s) { handleAddFinishing(s.value); s.value = '' }
-                    }}
-                    className="h-[34px] px-3 bg-rose-600 hover:bg-rose-700 text-white text-xs flex-shrink-0"
-                    size="sm"
-                  >
-                    <Plus className="w-3.5 h-3.5 mr-1" /> Tambah
-                  </Button>
+              <div>
+                <label className={labelClass}>Jumlah Lembar</label>
+                <div className="relative">
+                  <Layers className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+                  <input type="number" min="0" placeholder="1000" value={jumlahLembar} onChange={(e) => setJumlahLembar(e.target.value)} className={`${inputClass} pl-9`} />
                 </div>
               </div>
-
-              {/* Section: Daftar Finishing Terpilih */}
-              {selectedFinishings.length > 0 && (
-                <div className="border-t border-slate-100">
-                  <div className="px-4 py-2 bg-slate-50/60">
-                    <h3 className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Daftar Finishing</h3>
-                  </div>
-                  <div className="divide-y divide-slate-100 max-h-[240px] overflow-y-auto">
-                    {selectedFinishings.map((sf) => (
-                      <div key={sf.finishing.id} className="px-4 py-3">
-                        <div className="flex items-center justify-between gap-3">
-                          <div className="flex items-center gap-2 flex-1 min-w-0">
-                            <div className="w-6 h-6 rounded-md bg-purple-50 flex items-center justify-center flex-shrink-0">
-                              <Layers className="w-3.5 h-3.5 text-purple-600" />
-                            </div>
-                            <span className="text-sm font-semibold text-slate-800 truncate">{sf.finishing.name}</span>
-                          </div>
-                          <div className="flex items-center gap-2 flex-shrink-0">
-                            <span className="text-sm font-bold text-emerald-600">Rp {sf.cost.toLocaleString('id-ID')}</span>
-                            <button
-                              onClick={() => handleRemoveFinishing(sf.finishing.id)}
-                              className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Empty state */}
-              {selectedFinishings.length === 0 && (
-                <div className="px-4 py-8 text-center">
-                  <Calculator className="w-10 h-10 mx-auto text-slate-300 mb-2" />
-                  <p className="text-sm text-slate-400">Belum ada finishing dipilih</p>
-                  <p className="text-xs text-slate-300 mt-1">Pilih finishing dari daftar di atas untuk mulai menghitung</p>
-                </div>
-              )}
-
             </div>
-
           </div>
 
-          {/* ========== RIGHT: SUMMARY ========== */}
-          <div className="w-full lg:w-[380px] flex-shrink-0 mt-4 lg:mt-0">
-            <div className="bg-card rounded-2xl shadow-sm border border-slate-200 overflow-hidden lg:sticky lg:top-4">
+          {/* ========== KOLOM 2: PILIH FINISHING ========== */}
+          <div className="bg-card rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            {/* Section: Pilih Finishing */}
+            <SectionHeader icon={<Layers className="w-3.5 h-3.5 text-rose-600" />} label="Pilih Finishing" badge={selectedFinishings.length} />
+            <div className="px-4 py-3">
+              <div className="flex gap-2">
+                <select id="finishing-select" className={selectClass} defaultValue="">
+                  <option value="">-- Pilih finishing --</option>
+                  {finishings.filter(f => !selectedFinishings.find(sf => sf.finishing.id === f.id)).map((f) => (
+                    <option key={f.id} value={f.id}>{f.name}</option>
+                  ))}
+                </select>
+                <Button
+                  onClick={() => {
+                    const s = document.getElementById('finishing-select') as HTMLSelectElement
+                    if (s) { handleAddFinishing(s.value); s.value = '' }
+                  }}
+                  className="h-[34px] px-3 bg-rose-600 hover:bg-rose-700 text-white text-xs flex-shrink-0"
+                  size="sm"
+                >
+                  <Plus className="w-3.5 h-3.5 mr-1" /> Tambah
+                </Button>
+              </div>
+            </div>
+
+            {/* Section: Daftar Finishing Terpilih */}
+            {selectedFinishings.length > 0 && (
+              <div className="border-t border-slate-100">
+                <div className="px-4 py-2 bg-slate-50/60">
+                  <h3 className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Daftar Finishing</h3>
+                </div>
+                <div className="divide-y divide-slate-100 max-h-[240px] overflow-y-auto">
+                  {selectedFinishings.map((sf) => (
+                    <div key={sf.finishing.id} className="px-4 py-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2 flex-1 min-w-0">
+                          <div className="w-6 h-6 rounded-md bg-purple-50 flex items-center justify-center flex-shrink-0">
+                            <Layers className="w-3.5 h-3.5 text-purple-600" />
+                          </div>
+                          <span className="text-sm font-semibold text-slate-800 truncate">{sf.finishing.name}</span>
+                        </div>
+                        <div className="flex items-center gap-2 flex-shrink-0">
+                          <span className="text-sm font-bold text-emerald-600">Rp {sf.cost.toLocaleString('id-ID')}</span>
+                          <button
+                            onClick={() => handleRemoveFinishing(sf.finishing.id)}
+                            className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Empty state */}
+            {selectedFinishings.length === 0 && (
+              <div className="px-4 py-8 text-center border-t border-slate-100">
+                <Calculator className="w-10 h-10 mx-auto text-slate-300 mb-2" />
+                <p className="text-sm text-slate-400">Belum ada finishing dipilih</p>
+                <p className="text-xs text-slate-300 mt-1">Pilih finishing dari daftar di atas untuk mulai menghitung</p>
+              </div>
+            )}
+          </div>
+
+          {/* ========== KOLOM 3: RINGKASAN ========== */}
+          <div className="lg:sticky lg:top-4">
+            <div className="bg-card rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
               <div className="flex items-center gap-2 px-4 py-2.5 border-b border-slate-100 bg-slate-50/60">
                 <div className="w-6 h-6 rounded-md bg-emerald-100 flex items-center justify-center">
                   <Calculator className="w-3.5 h-3.5 text-emerald-600" />

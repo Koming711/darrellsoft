@@ -568,132 +568,131 @@ Total Berat: ${Math.round(calculations.totalWeightKg)} kg` : '')
     <DashboardLayout title="Hitung Harga Kertas" subtitle="Kalkulator harga kertas per lembar, per m², dan per rim">
       {/* Hidden WA link untuk reuse tab */}
       <a ref={waLinkRef} target="wa" rel="noopener noreferrer" style={{ display: 'none' }} />
-      <div className="max-w-[1200px] mx-auto">
-        <div className="lg:flex lg:gap-4">
+      <div className="max-w-[1400px] mx-auto">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
 
-          <div className="flex-1 lg:overflow-y-auto min-w-0 hide-scrollbar">
-            <div className="bg-card rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-
-              <SectionHeader icon={<Info className="w-3.5 h-3.5 text-blue-600" />} label="Informasi" />
-              <div className="px-4 py-3 space-y-2">
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className={labelClass}>Nama Customer</label>
-                    <div className="relative">
-                      <UserSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
-                      <input
-                        type="text"
-                        list="customer-kertas-list"
-                        placeholder="Pilih / ketik manual"
-                        value={namaCustomer}
-                        onChange={(e) => setNamaCustomer(e.target.value)}
-                        className={`${inputClass} pl-9`}
-                      />
-                      <datalist id="customer-kertas-list">
-                        {customers.map((c) => (
-                          <option key={c.id} value={c.name} />
-                        ))}
-                      </datalist>
-                    </div>
-                  </div>
-                  <div>
-                    <label className={labelClass}>Nama Cetakan</label>
-                    <input type="text" placeholder="Contoh: Brosur Lipat 3" value={namaCetakan} onChange={(e) => setNamaCetakan(e.target.value)} className={inputClass} />
-                  </div>
+          {/* ========== KOLOM 1: INFORMASI ========== */}
+          <div className="bg-card rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <SectionHeader icon={<Info className="w-3.5 h-3.5 text-blue-600" />} label="Informasi" />
+            <div className="px-4 py-3 space-y-2">
+              <div>
+                <label className={labelClass}>Nama Customer</label>
+                <div className="relative">
+                  <UserSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
+                  <input
+                    type="text"
+                    list="customer-kertas-list"
+                    placeholder="Pilih / ketik manual"
+                    value={namaCustomer}
+                    onChange={(e) => setNamaCustomer(e.target.value)}
+                    className={`${inputClass} pl-9`}
+                  />
+                  <datalist id="customer-kertas-list">
+                    {customers.map((c) => (
+                      <option key={c.id} value={c.name} />
+                    ))}
+                  </datalist>
                 </div>
               </div>
-
-              <SectionHeader icon={<FileText className="w-3.5 h-3.5 text-amber-600" />} label="Pilih Kertas" />
-              <div className="px-4 py-3 space-y-3">
-                <div>
-                  <label className={labelClass}>Nama Suplier</label>
-                  <select value={namaSuplier || 'none'} onChange={(e) => handleSuplierChange(e.target.value)} className={selectClass}>
-                    <option value="none">— Tanpa suplier —</option>
-                    {supliers.length === 0 && <option value="" disabled>Belum ada suplier — isi di Master Toko Pemasok</option>}
-                    {supliers.map((s) => (
-                      <option key={s.id} value={s.namaToko}>{s.namaToko}{s.jenisBarang ? ` · ${s.jenisBarang}` : ''}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className={labelClass}>Jenis Kertas</label>
-                  <select value={selectedPaperId} onChange={(e) => setSelectedPaperId(e.target.value)} className={selectClass}>
-                    <option value="">Custom (Input Manual)</option>
-                    {paperOptions.map((p) => (
-                      <option key={p.id} value={p.id}>{p.name} — {p.grammage}gsm — {p.width}×{p.height}cm{p.suplier ? ` — ${p.suplier}` : ''}</option>
-                    ))}
-                  </select>
-                  {namaSuplier && paperOptions.length === 0 && (
-                    <p className="text-xs text-slate-400 mt-1 text-center">Tidak ada kertas milik {namaSuplier} — isi kolom Suplier di Master Bahan</p>
-                  )}
-                </div>
-
-                {isCustom ? (
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className={labelClass}>Gramatur (gsm)</label>
-                      <input type="number" min="0" placeholder="120" value={customGrammage} onChange={(e) => setCustomGrammage(e.target.value)} className={inputClass} />
-                    </div>
-                    <div>
-                      <label className={labelClass}>Harga per Rim (Rp)</label>
-                      <input type="number" min="0" placeholder="1500000" value={customPricePerRim} onChange={(e) => setCustomPricePerRim(e.target.value)} className={inputClass} />
-                    </div>
-                    <div>
-                      <label className={labelClass}>Lebar Kertas (cm)</label>
-                      <input type="number" step="0.1" min="0" placeholder="79" value={customWidth} onChange={(e) => setCustomWidth(e.target.value)} className={inputClass} />
-                    </div>
-                    <div>
-                      <label className={labelClass}>Tinggi Kertas (cm)</label>
-                      <input type="number" step="0.1" min="0" placeholder="109" value={customHeight} onChange={(e) => setCustomHeight(e.target.value)} className={inputClass} />
-                    </div>
-                  </div>
-                ) : selectedPaper && (
-                  <div className="grid grid-cols-2 gap-2">
-                    <div className="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                      <span className="text-[11px] text-amber-600">Gramatur</span>
-                      <p className="text-sm font-bold text-amber-800">{selectedPaper.grammage} gsm</p>
-                    </div>
-                    <div className="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                      <span className="text-[11px] text-amber-600">Harga per Rim</span>
-                      <p className="text-sm font-bold text-amber-800">{fmtRp(selectedPaper.pricePerRim)}</p>
-                    </div>
-                    <div className="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                      <span className="text-[11px] text-amber-600">Ukuran</span>
-                      <p className="text-sm font-bold text-amber-800">{selectedPaper.width} × {selectedPaper.height} cm</p>
-                    </div>
-                    <div className="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                      <span className="text-[11px] text-amber-600">Nama</span>
-                      <p className="text-sm font-bold text-amber-800">{selectedPaper.name}</p>
-                    </div>
-                    <div className="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 col-span-2">
-                      <span className="text-[11px] text-amber-600">Suplier</span>
-                      <p className="text-sm font-bold text-amber-800">{selectedPaper.suplier || '—'}</p>
-                    </div>
-                  </div>
-                )}
-
-                <div>
-                  <label className={labelClass}>Jumlah Lembar (opsional)</label>
-                  <div className="relative">
-                    <FileText className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-                    <input type="number" min="0" placeholder="1000" value={quantity} onChange={(e) => setQuantity(e.target.value)} className={`${inputClass} pl-9`} />
-                  </div>
-                </div>
+              <div>
+                <label className={labelClass}>Nama Cetakan</label>
+                <input type="text" placeholder="Contoh: Brosur Lipat 3" value={namaCetakan} onChange={(e) => setNamaCetakan(e.target.value)} className={inputClass} />
               </div>
-
-              {!calculations && (
-                <div className="px-4 py-8 text-center">
-                  <Calculator className="w-10 h-10 mx-auto text-slate-300 mb-2" />
-                  <p className="text-sm text-slate-400">Masukkan data kertas untuk mulai menghitung</p>
-                  <p className="text-xs text-slate-300 mt-1">Pilih dari master kertas atau input manual</p>
-                </div>
-              )}
-
             </div>
           </div>
 
-          <div className="w-full lg:w-[380px] flex-shrink-0 mt-4 lg:mt-0">
-            <div className="bg-card rounded-2xl shadow-sm border border-slate-200 overflow-hidden lg:sticky lg:top-4">
+          {/* ========== KOLOM 2: PILIH KERTAS ========== */}
+          <div className="bg-card rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <SectionHeader icon={<FileText className="w-3.5 h-3.5 text-amber-600" />} label="Pilih Kertas" />
+            <div className="px-4 py-3 space-y-3">
+              <div>
+                <label className={labelClass}>Nama Suplier</label>
+                <select value={namaSuplier || 'none'} onChange={(e) => handleSuplierChange(e.target.value)} className={selectClass}>
+                  <option value="none">— Tanpa suplier —</option>
+                  {supliers.length === 0 && <option value="" disabled>Belum ada suplier — isi di Master Toko Pemasok</option>}
+                  {supliers.map((s) => (
+                    <option key={s.id} value={s.namaToko}>{s.namaToko}{s.jenisBarang ? ` · ${s.jenisBarang}` : ''}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className={labelClass}>Jenis Kertas</label>
+                <select value={selectedPaperId} onChange={(e) => setSelectedPaperId(e.target.value)} className={selectClass}>
+                  <option value="">Custom (Input Manual)</option>
+                  {paperOptions.map((p) => (
+                    <option key={p.id} value={p.id}>{p.name} — {p.grammage}gsm — {p.width}×{p.height}cm{p.suplier ? ` — ${p.suplier}` : ''}</option>
+                  ))}
+                </select>
+                {namaSuplier && paperOptions.length === 0 && (
+                  <p className="text-xs text-slate-400 mt-1 text-center">Tidak ada kertas milik {namaSuplier} — isi kolom Suplier di Master Bahan</p>
+                )}
+              </div>
+
+              {isCustom ? (
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className={labelClass}>Gramatur (gsm)</label>
+                    <input type="number" min="0" placeholder="120" value={customGrammage} onChange={(e) => setCustomGrammage(e.target.value)} className={inputClass} />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Harga per Rim (Rp)</label>
+                    <input type="number" min="0" placeholder="1500000" value={customPricePerRim} onChange={(e) => setCustomPricePerRim(e.target.value)} className={inputClass} />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Lebar Kertas (cm)</label>
+                    <input type="number" step="0.1" min="0" placeholder="79" value={customWidth} onChange={(e) => setCustomWidth(e.target.value)} className={inputClass} />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Tinggi Kertas (cm)</label>
+                    <input type="number" step="0.1" min="0" placeholder="109" value={customHeight} onChange={(e) => setCustomHeight(e.target.value)} className={inputClass} />
+                  </div>
+                </div>
+              ) : selectedPaper && (
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                    <span className="text-[11px] text-amber-600">Gramatur</span>
+                    <p className="text-sm font-bold text-amber-800">{selectedPaper.grammage} gsm</p>
+                  </div>
+                  <div className="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                    <span className="text-[11px] text-amber-600">Harga per Rim</span>
+                    <p className="text-sm font-bold text-amber-800">{fmtRp(selectedPaper.pricePerRim)}</p>
+                  </div>
+                  <div className="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                    <span className="text-[11px] text-amber-600">Ukuran</span>
+                    <p className="text-sm font-bold text-amber-800">{selectedPaper.width} × {selectedPaper.height} cm</p>
+                  </div>
+                  <div className="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                    <span className="text-[11px] text-amber-600">Nama</span>
+                    <p className="text-sm font-bold text-amber-800">{selectedPaper.name}</p>
+                  </div>
+                  <div className="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 col-span-2">
+                    <span className="text-[11px] text-amber-600">Suplier</span>
+                    <p className="text-sm font-bold text-amber-800">{selectedPaper.suplier || '—'}</p>
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <label className={labelClass}>Jumlah Lembar (opsional)</label>
+                <div className="relative">
+                  <FileText className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+                  <input type="number" min="0" placeholder="1000" value={quantity} onChange={(e) => setQuantity(e.target.value)} className={`${inputClass} pl-9`} />
+                </div>
+              </div>
+            </div>
+
+            {!calculations && (
+              <div className="px-4 py-8 text-center border-t border-slate-100">
+                <Calculator className="w-10 h-10 mx-auto text-slate-300 mb-2" />
+                <p className="text-sm text-slate-400">Masukkan data kertas untuk mulai menghitung</p>
+                <p className="text-xs text-slate-300 mt-1">Pilih dari master kertas atau input manual</p>
+              </div>
+            )}
+          </div>
+
+          {/* ========== KOLOM 3: HASIL KALKULASI ========== */}
+          <div className="lg:sticky lg:top-4">
+            <div className="bg-card rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
               <div className="flex items-center gap-2 px-4 py-2.5 border-b border-slate-100 bg-slate-50/60">
                 <div className="w-6 h-6 rounded-md bg-emerald-100 flex items-center justify-center">
                   <Calculator className="w-3.5 h-3.5 text-emerald-600" />
