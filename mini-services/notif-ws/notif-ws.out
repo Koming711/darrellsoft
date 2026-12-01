@@ -1,0 +1,5 @@
+error: Cannot find package 'socket.io' from '/home/z/my-project/mini-services/notif-ws/index.ts'
+[notif-ws] start port 3004 · db=/home/z/my-project/db/custom.db · lastRowid=778
+[notif-ws] socket.io listening on :3004
+[notif-ws][dev-keeper] dev server :3000 tidak hidup — menyalakan ulang...
+[notif-ws][dev-keeper] spawn selesai (pid 3222)
