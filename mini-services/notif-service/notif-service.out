@@ -10,3 +10,12 @@ error: Cannot find package 'socket.io' from '/home/z/my-project/mini-services/no
 [auth] ZT4i5zVniHq88Y3CAAAA → admin DITOLAK (verify gagal) user-admin
 [auth] ZT4i5zVniHq88Y3CAAAA → admin DITOLAK (verify gagal) user-admin
 [auth] ZT4i5zVniHq88Y3CAAAA → admin DITOLAK (verify gagal) user-admin
+[conn] yxxoWhbApzKKCtt_AAAB (2 clients)
+[auth] yxxoWhbApzKKCtt_AAAB → user:user-admin (role=admin)
+[auth] yxxoWhbApzKKCtt_AAAB → admin DITOLAK (verify gagal) user-admin
+[auth] yxxoWhbApzKKCtt_AAAB → user:user-admin (role=admin)
+[auth] yxxoWhbApzKKCtt_AAAB → admin DITOLAK (verify gagal) user-admin
+[auth] yxxoWhbApzKKCtt_AAAB → user:user-admin (role=admin)
+[auth] yxxoWhbApzKKCtt_AAAB → admin DITOLAK (verify gagal) user-admin
+[auth] yxxoWhbApzKKCtt_AAAB → user:user-admin (role=admin)
+[auth] yxxoWhbApzKKCtt_AAAB → admin DITOLAK (verify gagal) user-admin
