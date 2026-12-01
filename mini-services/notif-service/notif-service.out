@@ -1,3 +1,12 @@
 error: Cannot find package 'socket.io' from '/home/z/my-project/mini-services/notif-service/index.ts'
 ✅ notif-service (socket.io) running on port 3003
 ✅ notif-service internal emit API on 127.0.0.1:3005
+[conn] ZT4i5zVniHq88Y3CAAAA (1 clients)
+[auth] ZT4i5zVniHq88Y3CAAAA → user:user-admin (role=admin)
+[auth] ZT4i5zVniHq88Y3CAAAA → user:user-admin (role=admin)
+[auth] ZT4i5zVniHq88Y3CAAAA → user:user-admin (role=admin)
+[auth] ZT4i5zVniHq88Y3CAAAA → user:user-admin (role=admin)
+[auth] ZT4i5zVniHq88Y3CAAAA → admin DITOLAK (verify gagal) user-admin
+[auth] ZT4i5zVniHq88Y3CAAAA → admin DITOLAK (verify gagal) user-admin
+[auth] ZT4i5zVniHq88Y3CAAAA → admin DITOLAK (verify gagal) user-admin
+[auth] ZT4i5zVniHq88Y3CAAAA → admin DITOLAK (verify gagal) user-admin
