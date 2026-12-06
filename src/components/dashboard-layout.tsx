@@ -19,7 +19,8 @@ import { tagCurrentHistoryEntry } from '@/lib/app-history'
 import { setGrupInfo } from '@/lib/permissions'
 import { hasFeatureAccess, getFeatureIdForPath, getFirstAccessiblePath, saveRolePermissions } from '@/lib/permissions'
 import { authFetch } from '@/lib/auth-fetch'
-import { AlertTriangle, LogOut, ShieldAlert, TimerOff, Lock, Crown } from 'lucide-react'
+import { applyEntitlementFromServer, getOfflineGraceState } from '@/lib/offline-entitlement'
+import { AlertTriangle, LogOut, ShieldAlert, TimerOff, Lock, Crown, WifiOff } from 'lucide-react'
 import { toast } from 'sonner'
 import { useLanguage } from '@/contexts/language-context'
 
@@ -231,9 +232,15 @@ export function DashboardLayout({ children, title, subtitle }: DashboardLayoutPr
     permissions?: { features: Record<string, boolean>; subPermissions: Record<string, Record<string, boolean>> }
     securitySettings?: { auto_logout_min?: number; logout_warning_sec?: number }
     subscriptionAccess?: SubscriptionAccessInfo | null
+    entitlement?: { uid: string; sig: string; verifiedAt: number; offlineUntil: number } | null
     grup?: { grupId: string; peran: string; status: string; izin: string[] } | null
   }) => {
     const authUser = getAuthUser()
+    // OFFLINE ENTITLEMENT (spesifikasi L): simpan bukti verifikasi server yang
+    // berhasil (ber-tanda-tangan HMAC) — dasar masa akses offline 30 hari.
+    if (data.entitlement && authUser?.id) {
+      applyEntitlementFromServer(String(authUser.id), data)
+    }
     if (data.securitySettings) {
       setAutoLogoutMin(data.securitySettings.auto_logout_min || 0)
       setLogoutWarningSec(data.securitySettings.logout_warning_sec || 0)
@@ -520,11 +527,23 @@ export function DashboardLayout({ children, title, subtitle }: DashboardLayoutPr
     }
   }, [pathname, user, ready, permVersion])
 
-  // === PERIODIC SESSION CHECK (every 10s) ===
+  // === PERIODIC SESSION CHECK (every 10s — DENGAN GATE HEMAT KUOTA) ===
+  // Spesifikasi D (hemat kuota): heartbeat TIDAK berjalan ketika aplikasi
+  // sedang TIDAK digunakan:
+  // - Tab di background/hidden → skip (browser juga biasanya men-throttle).
+  // - Internet offline → skip (request pasti gagal; tidak ada retry tanpa
+  //   henti saat offline).
+  // - User idle > 5 menit (tanpa mouse/keyboard/scroll) → skip sampai ada
+  //   aktivitas lagi. Keamanan "Login 1 Perangkat" tetap terjaga saat
+  //   aplikasi aktif dipakai; kick tetap datang saat user kembali beraktivitas.
   useEffect(() => {
     if (!ready || !user) return
 
     sessionIntervalRef.current = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return
+      if (Date.now() - lastActivityRef.current > 5 * 60 * 1000) return
+
       const authUser = getAuthUser()
       if (!authUser || !authUser.sessionId) return
 
@@ -589,6 +608,31 @@ export function DashboardLayout({ children, title, subtitle }: DashboardLayoutPr
       }
     }
   }, [ready, autoLogoutMin, logoutWarningSec, handleLogout])
+
+  // === OFFLINE ENTITLEMENT GRACE (spesifikasi L7-L8) ===
+  // Masa akses offline 30 hari berakhir → NOTIFIKASI verifikasi online.
+  // TIDAK mengunci aplikasi, TIDAK menghapus cache/transaksi — hanya
+  // informasi. Pemeriksaan murni lokal (epoch perangkat vs offlineUntil
+  // dari server) — NOL request.
+  const [graceExpired, setGraceExpired] = useState<{ daysLeft: number; lastVerifiedAt: number } | null>(null)
+  useEffect(() => {
+    if (!user?.id) return
+    const compute = () => {
+      const st = getOfflineGraceState(String(user.id))
+      setGraceExpired(!st.missing && !st.withinGrace ? { daysLeft: st.daysLeft, lastVerifiedAt: st.lastVerifiedAt } : null)
+    }
+    compute()
+    window.addEventListener('online', compute)
+    window.addEventListener('offline', compute)
+    window.addEventListener('auth-change', compute)
+    const iv = setInterval(compute, 60_000)
+    return () => {
+      window.removeEventListener('online', compute)
+      window.removeEventListener('offline', compute)
+      window.removeEventListener('auth-change', compute)
+      clearInterval(iv)
+    }
+  }, [user?.id])
 
   // === LOADING STATE ===
   if (!ready) {
@@ -719,8 +763,16 @@ export function DashboardLayout({ children, title, subtitle }: DashboardLayoutPr
           userProfile={userProfile}
         />
 
-        {/* Main Content — extra bottom padding on mobile for bottom nav + safe area.
-            Margin kiri/kanan desktop 3mm untuk SEMUA halaman (permintaan user). Mobile tetap p-4. */}
+        {/* BANNER: masa akses offline 30 hari berakhir — minta verifikasi online (L7).
+            Tidak memblokir apa pun; data & transaksi lokal tetap utuh (L8). */}
+        {graceExpired && (
+          <div role="status" aria-live="polite" className="mx-2 lg:mx-3 mt-2 flex items-center gap-2 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
+            <WifiOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 flex-1">
+              Masa akses offline telah berakhir. Data aman tersimpan di perangkat — sambungkan internet untuk verifikasi langganan.
+            </span>
+          </div>
+        )}
         <main className="p-4 pb-20 lg:py-8 lg:pb-8 lg:px-[3mm]">
           {children}
         </main>

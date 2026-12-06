@@ -1063,3 +1063,13 @@ model StockMaterial {
   @@index([userId])
 }
 
+// Ledger idempotensi sinkronisasi offline (lib/idempotency.ts) — BUKAN data
+// pengguna. Kunci = x-idempotency-key dari antrian offline; kunci yang sudah
+// tercatat = transaksi sudah sukses diproses → replay tidak diproses ulang
+// (anti duplikasi invoice/pembayaran/stok). Retensi 7 hari.
+model IdempotencyKey {
+  key       String   @id
+  at        DateTime @default(now()) @updatedAt
+  createdAt DateTime @default(now())
+}
+

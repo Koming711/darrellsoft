@@ -1,18 +1,26 @@
 /**
- * Smart Fetch — lapisan GET hemat-request untuk API internal.
+ * Smart Fetch — lapisan GET offline-first untuk API internal.
  *
- * Urutan solusi (cache-first + stale-while-revalidate):
+ * Urutan solusi (CACHE-FIRST — spesifikasi "30 hari idle"):
  *   1. Memori (sesi ini)           → instan, 0 request
- *   2. IndexedDB (antar sesi)      → instan, 0 request, bila TTL masih berlaku
- *   3. Cache basi + online         → tampilkan cache + refresh diam-diam (SWR)
- *   4. Network                     → simpan salinan ke 1 & 2
- *   5. Network gagal + ada cache   → sajikan cache basi (mode offline)
+ *   2. IndexedDB (antar sesi)      → instan, 0 request — TANPA cek umur
+ *     (cache 1/6 bulan tetap dipakai; tidak ada kedaluwarsa)
+ *   3. Cache tidak ada / di-invalasi → network → simpan salinan ke 1 & 2
+ *   4. Network gagal + ada cache    → sajikan cache (mode offline)
+ *
+ * HEMAT KUOTA (spesifikasi D): server TIDAK dihubungi hanya karena cache
+ * "basi" — tidak ada SWR otomatis, tidak ada refresh diam-diam, tidak ada
+ * polling. Network hanya terjadi saat:
+ *   - menu belum pernah dibuka (cache kosong),
+ *   - data berubah (event data-change → invalidasi → load berikutnya fetch),
+ *   - user minta segar (pull-refresh / `force` / `?nocache`),
+ *   - koneksi kembali dengan antrian/offline error (ConnectivityKeeper).
  *
  * Aturan:
  * - Hanya GET same-origin /api/ yang di-cache; tulis TIDAK pernah lewat sini.
  * - Entri dikunci per-user (uid) → tidak ada kebocoran antar akun/grup.
- * - Endpoint sensitif (auth, notifications, doc-number, settings, backup,
- *   payment, dsb — lihat NEVER_CACHE_PREFIXES) TIDAK pernah di-cache.
+ * - Endpoint sensitif (auth, notifications, doc-number, backup, payment,
+ *   RBAC — lihat NEVER_CACHE_PREFIXES) TIDAK pernah di-cache.
  * - Invalidasi otomatis: event 'data-change' (lintas tab / pasca-sync /
  *   reconnect) & 'data-change-local' (mutasi tab ini) menghapus cache entity
  *   terkait → request berikutnya pasti ke server.
@@ -49,40 +57,19 @@ const NEVER_CACHE_PREFIXES = [
   '/api/debug-db',
   '/api/clear-sample',
   '/api/potong-cetakan-sync', // state sinkron antar modul — selalu segar
-  '/api/settings', // form pengaturan harus segar
+  // CATATAN (offline-first): '/api/settings' KELUAR dari daftar ini —
+  // pengaturan perusahaan aman di-cache PER-USER; konsistensi dijaga
+  // invalidasi data-change('settings') saat form disimpan. Tujuannya:
+  // menu Pengaturan tetap bisa dibuka offline (spesifikasi E).
   '/api/public-settings',
   '/api/grup', // RBAC/hak akses — keputusan keamanan harus segar
   '/api/panel-admin',
   '/api/plans',
 ]
 
-/** TTL per entity (ms). Master data jarang berubah → panjang; transaksi singkat. */
-const ENTITY_TTL: Record<string, number> = {
-  // Master data — 10 menit
-  customers: 10 * 60_000,
-  items: 10 * 60_000,
-  papers: 10 * 60_000,
-  'master-kertas': 10 * 60_000,
-  'printing-costs': 10 * 60_000,
-  finishings: 10 * 60_000,
-  kategori: 10 * 60_000,
-  'toko-pemasok': 10 * 60_000,
-  pembeli: 10 * 60_000,
-  pengguna: 5 * 60_000,
-  // Data transaksi — 45 detik (UI instan, tetap sering segar)
-  invoice: 45_000,
-  'surat-jalan': 45_000,
-  biaya: 45_000,
-  'riwayat-cetakan': 45_000,
-  'riwayat-potong-kertas': 45_000,
-  // Lainnya
-  beranda: 30_000,
-  'stock-bahan': 30_000,
-  'harga-customer': 60_000,
-  laporan: 5 * 60_000, // hasil laporan di-cache per parameter periode/filter
-}
-
-const DEFAULT_TTL = 60_000
+// KEBIJAKAN PERMANEN: TIDAK ada ENTITY_TTL / DEFAULT_TTL — cache tidak
+// kedaluwarsa. Data segar diperoleh lewat invalidasi data-change (mutasi,
+// sinkronisasi, reconnect) atau permintaan manual user, bukan umur cache.
 
 export interface SmartFetchOptions {
   /** Paksa network, lewati pembacaan cache (tetap menyimpan salinan) */
@@ -93,7 +80,10 @@ export interface SmartFetchOptions {
   entity?: string | null
   /** Header pemanggil (digabung ke network fetch; tak relevan saat cache hit) */
   headers?: Record<string, string>
-  /** TTL override (ms) — bila tidak diisi, dipakai TTL entity */
+  /**
+   * @deprecated KEBIJAKAN PERMANEN: TTL dihapus — cache tidak kedaluwarsa.
+   * Opsi ini masih diterima demi kompatibilitas tapi tidak berpengaruh.
+   */
   ttl?: number
 }
 
@@ -172,11 +162,6 @@ export function entityForUrl(url: string): string | null {
   }
 }
 
-export function ttlForEntity(entity: string | null): number {
-  if (!entity) return DEFAULT_TTL
-  return ENTITY_TTL[entity] ?? DEFAULT_TTL
-}
-
 function isCacheable(url: string): boolean {
   try {
     const u = new URL(url, window.location.origin)
@@ -215,7 +200,6 @@ function bump<K extends keyof typeof cacheStats>(k: K): void {
 // ---------------------------------------------------------------------------
 
 const inFlight = new Map<string, Promise<Response>>()
-const bgRefresh = new Set<string>()
 
 function synthesizeResponse(entry: CacheEntry, stale: boolean): Response {
   return new Response(JSON.stringify(entry.data), {
@@ -233,7 +217,8 @@ function synthesizeResponse(entry: CacheEntry, stale: boolean): Response {
 // ---------------------------------------------------------------------------
 
 /**
- * GET cerdas: cache → SWR → network → fallback cache offline.
+ * GET cerdas CACHE-FIRST: cache (memori/IDB, tanpa cek umur) → network
+ * hanya saat cache kosong/di-invalasi/force → fallback cache saat offline.
  * Kontrak sama dengan authFetch untuk GET: mengembalikan Response.
  */
 export async function smartGet(url: string, opts: SmartFetchOptions = {}): Promise<Response> {
@@ -244,30 +229,16 @@ export async function smartGet(url: string, opts: SmartFetchOptions = {}): Promi
   const entity = opts.entity !== undefined ? opts.entity : entityForUrl(url)
   const key = cacheable ? cacheKey(uid, url) : ''
 
-  // ---- 1 & 2: cache segar → selesai tanpa network ----
+  // ---- 1 & 2: cache ada → selesai tanpa network (APA PUN umurnya) ----
   if (cacheable && !opts.force && key) {
     const entry = await cacheGet(key)
     if (entry) {
-      const age = Date.now() - entry.at
-      const ttl = opts.ttl ?? ttlForEntity(entity)
-      if (age < ttl) {
-        bump('memoryHits')
-        return synthesizeResponse(entry, false)
-      }
-      // ---- 3: basi → sajikan + refresh diam-diam bila online ----
-      if (navigator.onLine !== false && !bgRefresh.has(key)) {
-        bgRefresh.add(key)
-        bump('bgRefresh')
-        void fetchAndStore(url, key, uid, entity)
-          .catch(() => {})
-          .finally(() => bgRefresh.delete(key))
-      }
-      bump('staleFallback')
-      return synthesizeResponse(entry, true)
+      bump('memoryHits')
+      return synthesizeResponse(entry, false)
     }
   }
 
-  // ---- 4: network (dedupe) ----
+  // ---- 3: cache kosong / force → network (dedupe) ----
   if (cacheable && key) {
     const running = inFlight.get(key)
     if (running) {
@@ -312,7 +283,7 @@ async function fetchAndStore(
     }
     return res
   } catch (err) {
-    // ---- 5: network gagal (offline) → fallback cache basi bila ada ----
+    // ---- 4: network gagal (offline) → fallback cache bila ada ----
     if (key) {
       const entry = await cacheGet(key)
       if (entry) {

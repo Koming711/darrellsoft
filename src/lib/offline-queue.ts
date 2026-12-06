@@ -17,6 +17,8 @@ import type { DataEntity } from './data-sync'
 
 export interface QueuedRequest {
   id?: number
+  /** UUID lokal transaksi (spesifikasi F6) — identitas di perangkat, stabil lintas retry */
+  localId?: string
   url: string
   method: string
   headers: Record<string, string>
@@ -110,6 +112,15 @@ function sanitizeHeaders(headers: Record<string, string>): Record<string, string
   return out
 }
 
+function makeUuid(): string {
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
+    try {
+      return crypto.randomUUID()
+    } catch { /* fallback di bawah */ }
+  }
+  return `loc-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+}
+
 /**
  * Simpan request tulis ke antrian offline lalu kembalikan Response sukses
  * sintetis — caller (UI) melihat "tersimpan" walau belum sampai database.
@@ -127,12 +138,11 @@ export async function queueAndSynthesize(
     else if (body != null) serialized = JSON.stringify(body)
     // Idempotensi: kunci dibuat SEKALI saat masuk antrian dan dipakai ulang
     // di SEMUA retry entry yang sama — server (kapan pun siap) bisa
-    // mengenali pengiriman ganda dari kunci ini.
-    const idempotencyKey =
-      typeof crypto !== 'undefined' && 'randomUUID' in crypto
-        ? crypto.randomUUID()
-        : `idem-${Date.now()}-${Math.random().toString(36).slice(2)}`
+    // mengenali pengiriman ganda dari kunci ini (proxy.ts menyimpan kunci
+    // ini di DB dan memblokir proses ulang → nol duplikasi).
+    const idempotencyKey = makeUuid()
     await enqueueWrite({
+      localId: makeUuid(),
       url,
       method,
       headers: sanitizeHeaders(headers),
@@ -290,6 +300,22 @@ let syncing = false
 let lastReplayAt = 0
 const REPLAY_THROTTLE_MS = 5_000
 
+// ---- BACKOFF GAGAL SINKRON (spesifikasi D7: "tidak ada request berulang
+// ketika server tidak merespons") ----
+// Bila replay berakhir karena jaringan/server gagal, interval berikutnya
+// mundur eksponensial (30dtk → 1mnt → 2mnt → 4mnt → ... max 15mnt).
+// Sukses / antrean kosong → reset ke 0 (langsung boleh lagi).
+let replayFailureCount = 0
+const REPLAY_BACKOFF_BASE_MS = 30_000
+const REPLAY_BACKOFF_MAX_MS = 15 * 60_000
+
+export function replayBackoffRemainingMs(): number {
+  if (replayFailureCount === 0) return 0
+  const wait = Math.min(REPLAY_BACKOFF_BASE_MS * Math.pow(2, replayFailureCount - 1), REPLAY_BACKOFF_MAX_MS)
+  const elapsed = Date.now() - lastReplayAt
+  return Math.max(0, wait - elapsed)
+}
+
 export function isSyncing(): boolean {
   return syncing
 }
@@ -329,6 +355,14 @@ export async function replayQueue(force = false): Promise<{ synced: number; fail
   if (!force && now - lastReplayAt < REPLAY_THROTTLE_MS) {
     return { synced: 0, failed: 0, remaining: await getQueueCount() }
   }
+  // Backoff gagal: tanpa `force` (tombol manual), tunggu mundur eksponensial
+  // setelah kegagalan — tidak ada retry tanpa henti ke server yang mati.
+  if (!force) {
+    const backoff = replayBackoffRemainingMs()
+    if (backoff > 0) {
+      return { synced: 0, failed: 0, remaining: await getQueueCount() }
+    }
+  }
   lastReplayAt = now
   syncing = true
 
@@ -336,6 +370,7 @@ export async function replayQueue(force = false): Promise<{ synced: number; fail
   let failed = 0
   let processed = 0
   let totalAtStart = 0
+  let stoppedByFailure = false
 
   try {
     for (;;) {
@@ -365,6 +400,7 @@ export async function replayQueue(force = false): Promise<{ synced: number; fail
         }
       } catch {
         // Jaringan masih putus → berhenti, sisanya dicoba lagi nanti
+        stoppedByFailure = true
         break
       }
 
@@ -384,10 +420,16 @@ export async function replayQueue(force = false): Promise<{ synced: number; fail
         continue
       }
       // 5xx/401/403/429 → berhenti (dicoba lagi pada trigger berikutnya)
+      stoppedByFailure = true
       break
     }
   } finally {
     syncing = false
+    if (stoppedByFailure) {
+      replayFailureCount = Math.min(replayFailureCount + 1, 10)
+    } else {
+      replayFailureCount = 0 // sukses / antrean bersih → reset backoff
+    }
     await emitCount()
     if (processed > 0) {
       emitSyncComplete({ synced, failed, remaining: await getQueueCount() })

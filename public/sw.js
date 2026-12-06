@@ -1,10 +1,11 @@
-const CACHE_NAME = 'darrell-soft-v293';
+const CACHE_NAME = 'darrell-soft-v294';
 // Cache data API TIDAK ikut versi deploy → data yang pernah dibuka
 // tetap tersedia offline meskipun aplikasi baru di-deploy.
 // v2: kunci cache kini PER-USER (lihat apiCacheKeyRequest) — cache lama
 // (campuran antar akun) dibuang agar offline selalu = data akun yang login.
+// KEBIJAKAN PERMANEN: TANPA batas jumlah entri (MAX_API_CACHE_ENTRIES
+// dan trimApiCache DIHAPUS) — cache data tidak pernah dibuang otomatis.
 const API_CACHE_NAME = 'darrell-api-runtime-v2';
-const MAX_API_CACHE_ENTRIES = 80;
 const OFFLINE_URL = '/offline.html';
 const START_URL = '/?source=pwa';
 const STATIC_ASSETS = [
@@ -43,16 +44,33 @@ self.addEventListener('message', (event) => {
     return;
   }
 
-  // CLEAR_API_CACHE: logout / ganti akun → buang semua salinan data API
-  // milik user tersebut agar data perusahaan tidak bisa diintip akun lain
-  // di perangkat yang sama. (Cache data lokal di IndexedDB dibersihkan
-  // terpisah oleh lib/smart-fetch via clearAuthUser.)
+  // CLEAR_API_CACHE: penghapusan MANUAL oleh pemilik akun
+  // (Pengaturan → Penyimpanan Lokal → Hapus Cache). TIDAK dipanggil logout
+  // / ganti akun / update aplikasi — cache permanen (lihat lib/auth.ts).
   if (event.data && event.data.type === 'CLEAR_API_CACHE' && event.data.uid) {
     event.waitUntil(clearApiCacheForUser(String(event.data.uid)));
     return;
   }
+  // CLEAR_ALL_API_CACHE: penghapusan MANUAL seluruh cache data API
+  // (diturunkan dari tombol hapus cache milik uid via cache-manager).
   if (event.data && event.data.type === 'CLEAR_ALL_API_CACHE') {
     event.waitUntil(caches.delete(API_CACHE_NAME));
+    return;
+  }
+  // DELETE_APP_CACHES: penghapusan MANUAL cache ASET aplikasi (HTML/JS/CSS)
+  // oleh pemilik akun. HANYA cache statis darrell-soft-* — data user
+  // (darrell-api-runtime + IndexedDB) TIDAK tersentuh. Aset akan diisi ulang
+  // oleh offline warm-up saat online.
+  if (event.data && event.data.type === 'DELETE_APP_CACHES') {
+    event.waitUntil(
+      caches.keys().then((keys) =>
+        Promise.all(
+          keys
+            .filter((k) => k.startsWith('darrell-soft-'))
+            .map((k) => caches.delete(k))
+        )
+      )
+    );
     return;
   }
 });
@@ -172,20 +190,17 @@ async function precacheUrls(urls) {
 // Fetch strategies
 // ---------------------------------------------------------------------------
 
-// Jaga ukuran cache data API agar tidak memenuhi storage perangkat
-async function trimApiCache() {
-  try {
-    const cache = await caches.open(API_CACHE_NAME);
-    const keys = await cache.keys();
-    if (keys.length > MAX_API_CACHE_ENTRIES) {
-      await cache.delete(keys[0]);
-    }
-  } catch (e) {
-    // ignore
-  }
-}
-
-/** Logout/ganti akun: hapus entri cache API milik satu user (kunci __uid) */
+/**
+ * Strategi data API (GET): network-first.
+ * - Online  → selalu ambil data terbaru dari server (data tetap fresh),
+ *   lalu simpan salinan.
+ * - Offline → sajikan salinan terakhir yang pernah dibuka (cached copy),
+ *   sehingga aplikasi tetap bisa dipakai tanpa internet — TANPA
+ *   "Network Error" / "Failed to fetch" di halaman utama.
+ * TANPA batas entri & TANPA pembersihan otomatis (kebijakan permanen) —
+ * penghapusan hanya manual oleh pemilik akun.
+ */
+/** Hapus MANUAL entri cache API milik satu uid (Pengaturan → Penyimpanan Lokal) */
 async function clearApiCacheForUser(uid) {
   try {
     const cache = await caches.open(API_CACHE_NAME);
@@ -204,14 +219,6 @@ async function clearApiCacheForUser(uid) {
   }
 }
 
-/**
- * Strategi data API (GET): network-first.
- * - Online  → selalu ambil data terbaru dari server (data tetap fresh),
- *   lalu simpan salinan.
- * - Offline → sajikan salinan terakhir yang pernah dibuka (cached copy),
- *   sehingga aplikasi tetap bisa dipakai tanpa internet — TANPA
- *   "Network Error" / "Failed to fetch" di halaman utama.
- */
 /**
  * Kunci cache data API PER-USER.
  *
@@ -243,7 +250,6 @@ async function apiFetchHandler(request) {
       if (contentType.includes('application/json')) {
         const cache = await caches.open(API_CACHE_NAME);
         await cache.put(cacheKey, response.clone());
-        trimApiCache();
       }
     }
     return response;
@@ -272,29 +278,37 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navigasi (HTML): network first → cache (exact → start_url → root) → offline.html
+  // Navigasi (HTML): CACHE-FIRST (spesifikasi C — "aplikasi langsung
+  // menggunakan file aplikasi yang sudah tersimpan secara lokal", tanpa
+  // memaksa refresh ke server saat dibuka kembali setelah lama idle).
+  // Urutan: cache (exact) → cache start_url/root → network (cache miss /
+  // belum pernah dibuka) → simpan salinan. Offline & cache kosong →
+  // offline.html. Pembaruan halaman tetap berjalan lewat mekanisme SW
+  // versi baru (activate membuang cache aset versi lama + offline warm-up
+  // mengisi ulang) — BUKAN lewat refresh tiap navigasi.
   if (event.request.mode === 'navigate') {
     event.respondWith(
-      fetch(event.request)
-        .then((response) => {
+      (async () => {
+        const exact = await caches.match(event.request);
+        if (exact) return exact;
+        // Variants of start_url (mis. '/?source=pwa' saat dibuka dari icon PWA)
+        const withStartUrl = await caches.match(START_URL, { ignoreSearch: true });
+        if (withStartUrl && url.pathname === '/') return withStartUrl;
+        // Root '/' selalu di-cache oleh precache → aplikasi tetap terbuka normal
+        const root = url.pathname !== '/' ? await caches.match('/') : null;
+        if (root) return root;
+        try {
+          const response = await fetch(event.request);
           if (response.ok) {
             const clone = response.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
           }
           return response;
-        })
-        .catch(async () => {
-          const exact = await caches.match(event.request);
-          if (exact) return exact;
-          // Variants of start_url (mis. '/?source=pwa' saat dibuka dari icon PWA)
-          const withStartUrl = await caches.match(START_URL, { ignoreSearch: true });
-          if (withStartUrl) return withStartUrl;
-          // Root '/' selalu di-cache oleh precache → aplikasi tetap terbuka normal
-          const root = await caches.match('/');
-          if (root) return root;
+        } catch (e) {
           const offlinePage = await caches.match(OFFLINE_URL);
           return offlinePage || Response.error();
-        })
+        }
+      })()
     );
     return;
   }

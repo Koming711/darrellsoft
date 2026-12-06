@@ -1,5 +1,6 @@
 import { db } from '@/lib/db'
 import { NextRequest, NextResponse } from 'next/server'
+import { createHmac } from 'crypto'
 import {
   buildDefaultPermissions,
   buildDefaultSubPermissions,
@@ -11,6 +12,43 @@ import {
   getSingleDeviceMessage,
 } from '@/lib/device-session'
 import { getRolePermsCache, setRolePermsCache } from '@/lib/role-perms-cache'
+import { OFFLINE_GRACE_MS } from '@/lib/offline-entitlement'
+
+/**
+ * OFFLINE ENTITLEMENT (spesifikasi L): bukti status langganan terakhir yang
+ * BERHASIL diverifikasi server — ditandatangani HMAC rahasia server sehingga
+ * tidak bisa dipalsukan dari klien. Klien menyimpannya & boleh memakai
+ * aplikasi offline maks 30 hari sejak verifikasi (offlineUntil dari SERVER,
+ * bukan dari jam perangkat). Tanda tangan: HMAC-SHA256(uid|verifiedAt|offlineUntil).
+ */
+const ENTITLEMENT_SECRET =
+  process.env.OFFLINE_ENTITLEMENT_SECRET || 'darrell-offline-entitlement-v1-2026'
+
+function signOfflineEntitlement(uid: string, verifiedAt: number, offlineUntil: number): string {
+  return createHmac('sha256', ENTITLEMENT_SECRET)
+    .update(`${uid}|${verifiedAt}|${offlineUntil}`)
+    .digest('hex')
+}
+
+function buildOfflineEntitlement(
+  uid: string,
+  username: string,
+  access: SubscriptionAccessInfo
+) {
+  const verifiedAt = Date.now()
+  const offlineUntil = verifiedAt + OFFLINE_GRACE_MS
+  return {
+    v: 1 as const,
+    uid,
+    username,
+    verifiedAt,
+    offlineUntil,
+    planName: access.subscription?.planName ?? null,
+    subscriptionStatus: access.subscription?.status ?? null,
+    subscriptionEndDate: access.subscription?.endDate ?? null,
+    sig: signOfflineEntitlement(uid, verifiedAt, offlineUntil),
+  }
+}
 
 /**
  * OPTIMASI KUOTA SUPABASE (Task 34):
@@ -248,6 +286,11 @@ export async function POST(request: NextRequest) {
       securitySettings,
       grup,
       ...(subscriptionAccess ? { subscriptionAccess } : {}),
+      // Entitlement offline HANYA saat verifikasi langganan SUKSES — bukti
+      // ber-tanda-tangan untuk masa akses offline 30 hari (spesifikasi L1-L4).
+      ...(subscriptionAccess?.allowed && serverUser?.id
+        ? { entitlement: buildOfflineEntitlement(String(serverUser.id), username || '', subscriptionAccess) }
+        : {}),
     }
 
     // ===== LOGIN 1 PERANGKAT (validasi sesi perangkat di server) =====

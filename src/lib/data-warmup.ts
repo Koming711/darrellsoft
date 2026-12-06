@@ -77,6 +77,7 @@ export function scheduleDataWarmup(): void {
     if (!currentUid()) return
     if (!shouldRun()) return
     if (navigator.onLine === false) return
+    if (document.visibilityState !== 'visible') return // idle → jangan ganggu
     // Tandai dulu supaya tab lain / render ulang tidak dobel jalan
     markRun()
     void warmAll()
@@ -90,4 +91,17 @@ export function scheduleDataWarmup(): void {
   }
   if (document.readyState === 'complete') schedule()
   else window.addEventListener('load', schedule, { once: true })
+}
+
+/**
+ * Warm-up SEKARANG (bypass throttle 30 menit) — dipakai tombol manual
+ * "Sinkronkan Sekarang" (lib/cache-manager.ts). Tetap hanya jalan saat
+ * online & sudah login; TIDAK otomatis berulang.
+ */
+export async function runDataWarmupNow(): Promise<void> {
+  if (typeof window === 'undefined') return
+  if (!currentUid()) return
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return
+  markRun()
+  await warmAll()
 }

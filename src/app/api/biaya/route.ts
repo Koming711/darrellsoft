@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { withIdempotency } from '@/lib/idempotency'
 import { getServerUser, getDataFilter, requireAuth , requireGroupMenu } from '@/lib/server-auth'
 import { sanitizeError } from '@/lib/api-error'
 
@@ -23,6 +24,13 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  // IDEMPOTENSI (spesifikasi F): replay sinkronisasi offline membawa
+  // x-idempotency-key — kunci yang sudah pernah sukses diproses TIDAK
+  // diproses ulang (anti duplikasi invoice/nomor dokumen/pembayaran/stok).
+  return withIdempotency(request, () => postImpl(request))
+}
+
+async function postImpl(request: NextRequest) {
   try {
     const authErr = requireAuth(request)
     if (authErr) return authErr

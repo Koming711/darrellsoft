@@ -187,18 +187,15 @@ export function clearAuthUser(opts?: { keepPush?: boolean }): void {
     const raw = localStorage.getItem('auth')
     const uid = raw ? (JSON.parse(raw) as User)?.id : null
     if (uid) clearLastRoute(String(uid))
-    // SMART CACHE: bersihkan cache data lokal milik user ini (IndexedDB +
-    // memori) dan cache API di service worker — data perusahaan tidak bocor
-    // ke akun berikutnya di perangkat yang sama. Antrean offline yang belum
-    // tersinkron TIDAK ikut dihapus (disimpan di IndexedDB terpisah).
-    if (uid) {
-      void import('@/lib/smart-fetch')
-        .then(m => m.clearCurrentUserCache())
-        .catch(() => {})
-      try {
-        navigator.serviceWorker?.controller?.postMessage({ type: 'CLEAR_API_CACHE', uid: String(uid) })
-      } catch { /* SW tidak aktif — abaikan */ }
-    }
+    // KEBIJAKAN CACHE PERMANEN (spesifikasi H — "Logout tidak menghapus cache"):
+    // logout TIDAK menghapus cache data lokal (IndexedDB per-uid) maupun cache
+    // API di service worker. Semua entri cache dikunci PER-UID (uid pemiliknya),
+    // jadi akun lain di perangkat yang sama TIDAK bisa membaca data akun ini —
+    // isolasi tetap terjaga tanpa penghapusan. Login kembali dengan akun yang
+    // sama langsung memakai cache sebelumnya (bisa dipakai offline segera).
+    // Penghapusan cache HANYA dilakukan MANUAL oleh pemilik akun lewat
+    // Pengaturan → Penyimpanan Lokal → Manajemen Cache (lib/cache-manager.ts).
+    // Antrean offline yang belum tersinkron juga tidak tersentuh (IDB terpisah).
   } catch {
     // ignore
   }

@@ -3,9 +3,10 @@
 import { useEffect } from 'react'
 import { toast } from 'sonner'
 import { scheduleOfflineWarmup } from '@/lib/offline-warmup'
+import { requestPersistentStorage } from '@/lib/persistent-storage'
 
 // App version - bump this when deploying new content to force users to get fresh version
-const APP_VERSION = '2026-11-16-v233'
+const APP_VERSION = '2026-12-06-v294'
 
 /**
  * NUDGE "Versi Baru Siap" — TANPA auto-reload.
@@ -76,32 +77,15 @@ export function ServiceWorkerRegistration() {
       const storedVersion = localStorage.getItem('app_version')
       if (storedVersion && storedVersion !== APP_VERSION) {
         versionChangedForWarmup = true
-        // Versi berubah — bersihkan key form lama SAJA, TANPA reload.
-        // Reload paksa inilah penyebab "buka aplikasi suka di refresh".
-        // Kode baru otomatis aktif pada kunjungan berikutnya (SW update
-        // berjalan di latar; GET data network-first jadi data tetap fresh).
-        console.log('App version changed:', storedVersion, '→', APP_VERSION, '- cleanup tanpa reload')
-
-        // Clear old localStorage keys related to old form versions
-        const keysToRemove: string[] = []
-        for (let i = 0; i < localStorage.length; i++) {
-          const key = localStorage.key(i)
-          if (key && (
-            key.includes('potong-kertas') ||
-            key.includes('hitung-cetakan') ||
-            key.includes('hitung-finishing') ||
-            key.includes('hitung-ongkos') ||
-            key.includes('hitung-harga') ||
-            key.includes('form-data-version') ||
-            key.includes('potong-kertas-form-version') ||
-            key.includes('dokupro') ||
-            key.includes('install_prompt_dismissed') ||
-            key === 'permissions'
-          )) {
-            keysToRemove.push(key)
-          }
-        }
-        keysToRemove.forEach(k => localStorage.removeItem(k))
+        // Versi berubah — TANPA reload, TANPA menghapus data/cache apa pun.
+        // KEBIJAKAN PERMANEN (spesifikasi B10 & K9): update/deploy TIDAK
+        // boleh menghapus cache data pengguna, IndexedDB, maupun data form
+        // lama di localStorage. Dulu ada cleanup key form (potong-kertas,
+        // hitung-cetakan, dsb.) di sini — DIHAPUS karena itu termasuk
+        // menghapus data user saat update. Kode baru otomatis aktif pada
+        // kunjungan berikutnya (SW update berjalan di latar; GET data
+        // cache-first → data lokal tetap tersaji).
+        console.log('App version changed:', storedVersion, '→', APP_VERSION, '- tanpa hapus data/cache')
 
         // Simpan versi baru — TANPA reload, TANPA unregister SW
         localStorage.setItem('app_version', APP_VERSION)
@@ -113,6 +97,10 @@ export function ServiceWorkerRegistration() {
     } catch (e) {
       console.log('Version check error:', e)
     }
+
+    // PERSISTENT STORAGE (spesifikasi J): minta browser melindungi storage
+    // dari eviction otomatis (best-effort, sekali per sesi, senyap).
+    requestPersistentStorage()
 
     // Register service worker (only after version check passes)
     if ('serviceWorker' in navigator) {
@@ -170,22 +158,36 @@ export function ServiceWorkerRegistration() {
               }
             })
 
-            // CEK UPDATE SEGERA + BERKALA (tiap 60 dtk) — SENYAP, TANPA
-            // reload: hanya menyiapkan SW baru di latar belakang agar versi
-            // terbaru sudah tersimpan di cache saat aplikasi dibuka ulang
-            // berikutnya (cold start). Halaman yang sedang terbuka tidak
-            // pernah diganggu — aplikasi selalu standby dari cache.
-            const checkForUpdate = () => {
+            // CEK UPDATE HEMAT-REQUEST (spesifikasi K5-K8): TIDAK ADA
+            // setInterval 60 detik. reg.update() hanya dijalankan:
+            //   - sekali saat aplikasi dibuka (load),
+            //   - saat tab kembali visible (throttle min 10 menit),
+            //   - saat koneksi online kembali.
+            // Semua cek SENYAP & TANPA reload — SW baru cukup siap di latar;
+            // user diberi tahu + memilih waktu muat ulang (nudge di bawah).
+            let lastUpdateCheck = 0
+            const UPDATE_CHECK_MIN_GAP_MS = 10 * 60 * 1000
+            const checkForUpdate = (bypassThrottle = false) => {
+              const now = Date.now()
+              if (!bypassThrottle && now - lastUpdateCheck < UPDATE_CHECK_MIN_GAP_MS) return
+              lastUpdateCheck = now
               reg.update().catch(() => {})
             }
-            checkForUpdate()
-            setInterval(checkForUpdate, 60_000)
+            checkForUpdate(true)
+            const handleVisibleForUpdate = () => {
+              if (document.visibilityState === 'visible') checkForUpdate()
+            }
+            document.addEventListener('visibilitychange', handleVisibleForUpdate)
             window.addEventListener('online', () => {
-              checkForUpdate()
+              checkForUpdate(true)
               // Kembali online → pastikan cache asset lengkap (mis. warm-up
               // sebelumnya terlewat karena aplikasi dibuka saat offline)
               scheduleOfflineWarmup(false)
             })
+            // Bersihkan listener saat komponen unmount (SSR aman: useEffect)
+            window.addEventListener('pagehide', () => {
+              document.removeEventListener('visibilitychange', handleVisibleForUpdate)
+            }, { once: true })
           })
           .catch((err) => console.log('SW registration failed:', err))
       }

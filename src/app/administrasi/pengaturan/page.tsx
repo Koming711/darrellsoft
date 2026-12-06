@@ -14,6 +14,9 @@ import { persistDarkMode } from '@/contexts/theme-context'
 import { Language, TranslationKey } from '@/lib/i18n'
 import { notifyDataChange } from '@/lib/data-sync'
 import { COMPANY_SETTINGS_UPDATED_EVENT, invalidateLiveBankCache } from '@/lib/use-live-bank'
+import { getAuthUser } from '@/lib/auth'
+import { getCacheOverview, clearAccountCache, syncNow, type CacheOverview } from '@/lib/cache-manager'
+import { requestPersistentStorage } from '@/lib/persistent-storage'
 
 // Preset color palettes with stabilo (bright neon highlighter) colors
 // Background lightened 17% total, popup lightened 25% total
@@ -72,6 +75,17 @@ export default function PengaturanPage() {
   const [activeTab, setActiveTab] = useState('umum')
   const [saving, setSaving] = useState(false)
   const [loading, setLoading] = useState(true)
+
+  // ===== PENYIMPANAN LOKAL — Manajemen Cache (spesifikasi I) =====
+  // Cache PERMANEN: tidak ada hapus otomatis; penghapusan HANYA lewat UI ini,
+  // dua tahap konfirmasi, hanya milik akun yang sedang login (per-uid).
+  const [cacheInfo, setCacheInfo] = useState<CacheOverview | null>(null)
+  const [cacheLoading, setCacheLoading] = useState(false)
+  const [cacheDetailOpen, setCacheDetailOpen] = useState(false)
+  const [cacheSyncing, setCacheSyncing] = useState(false)
+  const [deleteStep, setDeleteStep] = useState<0 | 1 | 2>(0) // 0 tertutup · 1 konfirmasi-1 · 2 konfirmasi final
+  const [deleteAssets, setDeleteAssets] = useState(false)
+  const [deleteBusy, setDeleteBusy] = useState(false)
 
   // Profit setting
   const [profitPercent, setProfitPercent] = useState<string>('10')
@@ -570,6 +584,56 @@ export default function PengaturanPage() {
 
   useEffect(() => { if (activeTab === 'database') fetchBackups() }, [activeTab, fetchBackups])
 
+  // ===== Penyimpanan Lokal: muat ringkasan cache saat tab dibuka =====
+  const loadCacheInfo = useCallback(async () => {
+    const uid = getAuthUser()?.id || ''
+    if (!uid) return
+    setCacheLoading(true)
+    try {
+      setCacheInfo(await getCacheOverview(uid))
+    } catch { /* biarkan tampilan terakhir */ }
+    setCacheLoading(false)
+  }, [])
+  useEffect(() => { if (activeTab === 'penyimpanan') void loadCacheInfo() }, [activeTab, loadCacheInfo])
+
+  const handleSyncNow = useCallback(async () => {
+    setCacheSyncing(true)
+    try {
+      const r = await syncNow()
+      if (r.remaining > 0) toast.warning(`Sinkronisasi berjalan — ${r.synced} terkirim, ${r.remaining} masih tertunda (dicoba lagi nanti).`)
+      else if (r.synced > 0) toast.success(`Sinkronisasi selesai — ${r.synced} transaksi terkirim.`)
+      else toast.success('Tidak ada antrian. Data terbaru sudah ditarik.')
+      await loadCacheInfo()
+    } catch {
+      toast.error('Sinkronisasi gagal — periksa koneksi internet lalu coba lagi.')
+    }
+    setCacheSyncing(false)
+  }, [loadCacheInfo])
+
+  const handleRequestPersist = useCallback(async () => {
+    const st = await requestPersistentStorage()
+    if (st === 'granted') toast.success('Penyimpanan permanen aktif — data offline dilindungi dari pembersihan otomatis browser.')
+    else if (st === 'denied') toast.info('Browser belum memberi status permanen. Pasang aplikasi (Install App) dan buka lagi, lalu coba lagi.')
+    await loadCacheInfo()
+  }, [loadCacheInfo])
+
+  // Penghapusan cache manual — TAHAP AKHIR (dipanggil dari dialog ke-2)
+  const handleDeleteCache = useCallback(async () => {
+    const uid = getAuthUser()?.id || ''
+    if (!uid) return
+    setDeleteBusy(true)
+    try {
+      const r = await clearAccountCache(uid, deleteAssets)
+      toast.success(`Cache akun ini dihapus: ${r.deletedEntries} entri data${r.appCachesDeleted > 0 ? ` + ${r.appCachesDeleted} cache aset aplikasi` : ''}. Transaksi offline yang belum tersinkron TIDAK disentuh.`)
+      setDeleteStep(0)
+      setDeleteAssets(false)
+      await loadCacheInfo()
+    } catch {
+      toast.error('Gagal menghapus cache. Coba lagi.')
+    }
+    setDeleteBusy(false)
+  }, [deleteAssets, loadCacheInfo])
+
   const fetchAutoBackupDays = useCallback(async () => {
     try {
       const res = await authFetch('/api/settings?key=auto_backup_days', { headers: getAuthHeaders() })
@@ -812,7 +876,8 @@ export default function PengaturanPage() {
             { id: 'profit', label: t('persentase_profit'), icon: Percent, color: 'amber' },
             { id: 'dokumen', label: 'Data PPN', icon: FileText, color: 'rose' },
             { id: 'tampilan', label: t('pengaturan_tampilan'), icon: Palette, color: 'violet' },
-            { id: 'database', label: t('tab_database'), icon: Database, color: 'emerald' }
+            { id: 'database', label: t('tab_database'), icon: Database, color: 'emerald' },
+            { id: 'penyimpanan', label: 'Penyimpanan Lokal', icon: HardDrive, color: 'cyan' }
           ].map((tab) => {
             const colorMap: Record<string, { active: string; iconBg: string; iconText: string }> = {
               blue:    { active: 'bg-blue-50 dark:bg-blue-950/30 border-blue-400 dark:border-blue-600', iconBg: 'bg-blue-100 dark:bg-blue-900/40', iconText: 'text-blue-600 dark:text-blue-400' },
@@ -820,6 +885,7 @@ export default function PengaturanPage() {
               rose:    { active: 'bg-rose-50 dark:bg-rose-950/30 border-rose-400 dark:border-rose-600', iconBg: 'bg-rose-100 dark:bg-rose-900/40', iconText: 'text-rose-600 dark:text-rose-400' },
               violet:  { active: 'bg-violet-50 dark:bg-violet-950/30 border-violet-400 dark:border-violet-600', iconBg: 'bg-violet-100 dark:bg-violet-900/40', iconText: 'text-violet-600 dark:text-violet-400' },
               emerald: { active: 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-400 dark:border-emerald-600', iconBg: 'bg-emerald-100 dark:bg-emerald-900/40', iconText: 'text-emerald-600 dark:text-emerald-400' },
+              cyan:    { active: 'bg-cyan-50 dark:bg-cyan-950/30 border-cyan-400 dark:border-cyan-600', iconBg: 'bg-cyan-100 dark:bg-cyan-900/40', iconText: 'text-cyan-600 dark:text-cyan-400' },
             }
             const c = colorMap[tab.color]
             const isActive = activeTab === tab.id
@@ -1184,6 +1250,119 @@ export default function PengaturanPage() {
               </div>
             )}
 
+            {/* ===== TAB: PENYIMPANAN LOKAL (Manajemen Cache — spesifikasi I/J) ===== */}
+            {activeTab === 'penyimpanan' && (
+              <div className="space-y-4 sm:space-y-6">
+                <h3 className="text-base sm:text-lg font-semibold text-foreground mb-4">Penyimpanan Lokal — Manajemen Cache</h3>
+                <p className="text-xs text-muted-foreground -mt-3 mb-2">
+                  Cache offline bersifat <span className="font-semibold text-foreground">PERMANEN</span>: tidak kedaluwarsa, tidak dibatasi jumlah, dan tidak pernah dihapus otomatis
+                  (saat logout, update aplikasi, atau dibiarkan berbulan-bulan). Penghapusan hanya bisa dilakukan di halaman ini oleh pemilik akun.
+                </p>
+
+                {/* Ringkasan status */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  <div className="bg-cyan-50 dark:bg-cyan-950/30 border border-cyan-200 dark:border-cyan-800 rounded-xl p-3">
+                    <p className="text-[10px] uppercase tracking-wide text-cyan-700 dark:text-cyan-400 font-semibold">Total ukuran cache</p>
+                    <p className="text-lg font-bold text-foreground mt-0.5">{cacheInfo?.cacheSizeLabel ?? '—'}</p>
+                  </div>
+                  <div className="bg-cyan-50 dark:bg-cyan-950/30 border border-cyan-200 dark:border-cyan-800 rounded-xl p-3">
+                    <p className="text-[10px] uppercase tracking-wide text-cyan-700 dark:text-cyan-400 font-semibold">Data tersimpan</p>
+                    <p className="text-lg font-bold text-foreground mt-0.5">{cacheInfo ? `${cacheInfo.totalEntries} entri` : '—'}</p>
+                  </div>
+                  <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl p-3">
+                    <p className="text-[10px] uppercase tracking-wide text-amber-700 dark:text-amber-400 font-semibold">Belum tersinkron</p>
+                    <p className="text-lg font-bold text-foreground mt-0.5">{cacheInfo ? `${cacheInfo.pendingSync} transaksi` : '—'}</p>
+                  </div>
+                  <div className="bg-muted/50 border border-border rounded-xl p-3">
+                    <p className="text-[10px] uppercase tracking-wide text-muted-foreground font-semibold">Sinkronisasi terakhir</p>
+                    <p className="text-sm font-semibold text-foreground mt-0.5">
+                      {cacheInfo && cacheInfo.lastSyncAt > 0
+                        ? new Date(cacheInfo.lastSyncAt).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+                        : 'Belum pernah'}
+                    </p>
+                  </div>
+                  <div className="bg-muted/50 border border-border rounded-xl p-3">
+                    <p className="text-[10px] uppercase tracking-wide text-muted-foreground font-semibold">Status penyimpanan</p>
+                    <p className="text-sm font-semibold text-foreground mt-0.5">
+                      {cacheInfo
+                        ? cacheInfo.persisted === 'granted' ? 'Permanen (Persisted)' : cacheInfo.persisted === 'denied' ? 'Best-effort' : 'Tidak didukung'
+                        : '—'}
+                    </p>
+                    {cacheInfo && cacheInfo.persisted !== 'granted' && (
+                      <button onClick={handleRequestPersist} className="text-[11px] text-cyan-600 hover:text-cyan-700 dark:hover:text-cyan-400 mt-1 underline underline-offset-2">
+                        Aktifkan penyimpanan permanen
+                      </button>
+                    )}
+                  </div>
+                  <div className="bg-muted/50 border border-border rounded-xl p-3">
+                    <p className="text-[10px] uppercase tracking-wide text-muted-foreground font-semibold">Kapasitas perangkat</p>
+                    <p className="text-sm font-semibold text-foreground mt-0.5">
+                      {cacheInfo?.estimate.supported
+                        ? `${(cacheInfo.estimate.usage / (1024 * 1024)).toFixed(1).replace('.', ',')} MB / ${(cacheInfo.estimate.quota / (1024 * 1024 * 1024)).toFixed(1).replace('.', ',')} GB (${cacheInfo.estimate.usagePercent}%)`
+                        : 'Tidak tersedia'}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Peringatan storage hampir penuh (tanpa hapus otomatis — spesifikasi J) */}
+                {cacheInfo?.estimate.supported && cacheInfo.estimate.usagePercent >= 80 && (
+                  <div className="flex items-start gap-2 bg-red-50 dark:bg-red-950/30 border border-red-300 dark:border-red-800 rounded-xl p-3">
+                    <AlertTriangle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
+                    <p className="text-xs text-red-700 dark:text-red-300">
+                      Penyimpanan perangkat terpakai <span className="font-bold">{cacheInfo.estimate.usagePercent}%</span>.
+                      Aplikasi <span className="font-semibold">tidak akan menghapus apa pun secara otomatis</span>. Silakan kelola lewat tombol Hapus Cache di bawah atau bebaskan ruang perangkat.
+                    </p>
+                  </div>
+                )}
+
+                {/* Tombol aksi */}
+                <div className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-xl p-4">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button onClick={() => setCacheDetailOpen(v => !v)} size="sm" variant="outline" className="h-8 px-3 text-xs">
+                      <Eye className="w-3.5 h-3.5 mr-1.5" />
+                      {cacheDetailOpen ? 'Tutup Detail' : 'Lihat Detail Cache'}
+                    </Button>
+                    <Button onClick={handleSyncNow} disabled={cacheSyncing} size="sm" className="bg-cyan-600 hover:bg-cyan-700 text-white h-8 px-3 text-xs">
+                      {cacheSyncing ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5 mr-1.5" />}
+                      Sinkronkan Sekarang
+                    </Button>
+                    <Button onClick={() => setDeleteStep(1)} size="sm" variant="outline" className="border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 h-8 px-3 text-xs">
+                      <Trash2 className="w-3.5 h-3.5 mr-1.5" />
+                      Hapus Cache Secara Manual
+                    </Button>
+                    <button onClick={() => void loadCacheInfo()} disabled={cacheLoading} className="text-xs text-blue-600 hover:text-blue-700 dark:hover:text-blue-400 ml-auto disabled:opacity-50">
+                      {cacheLoading ? <Loader2 className="w-3 h-3 animate-spin inline" /> : 'Refresh'}
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground mt-3">
+                    Cache hanya milik akun ini (terisolasi per pengguna). Logout, ganti akun, update aplikasi, dan restart perangkat <span className="font-semibold">tidak menghapus cache</span>.
+                  </p>
+                </div>
+
+                {/* Detail per jenis data */}
+                {cacheDetailOpen && cacheInfo && (
+                  <div className="bg-muted/50 border border-border rounded-xl p-4">
+                    <h4 className="text-sm font-semibold text-foreground mb-2">Detail Cache Akun Ini</h4>
+                    {cacheInfo.perEntity.length === 0 ? (
+                      <p className="text-xs text-muted-foreground">Belum ada data tersimpan di perangkat.</p>
+                    ) : (
+                      <div className="divide-y divide-border">
+                        {cacheInfo.perEntity.map(e => (
+                          <div key={e.entity} className="flex items-center justify-between py-1.5 text-xs">
+                            <span className="font-medium text-foreground capitalize">{e.entity}</span>
+                            <span className="text-muted-foreground">{e.count} entri · {(e.bytes / 1024).toFixed(1).replace('.', ',')} KB</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    <p className="text-[10px] text-muted-foreground mt-2">
+                      Cache aset aplikasi (HTML/JS/CSS): {cacheInfo.appCacheKeys.length > 0 ? `${cacheInfo.appCacheKeys.join(', ')} — aktif` : 'belum terisi (diisi otomatis saat online)'}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* ===== TAB: PROFIT ===== */}
             {activeTab === 'profit' && (
               <div className="space-y-4 sm:space-y-6">
@@ -1385,6 +1564,80 @@ export default function PengaturanPage() {
               className="bg-red-600 hover:bg-red-700 text-white"
             >
               {removingLogo ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />{t('menghapus')}</> : <><Trash2 className="w-4 h-4 mr-2" />{t('hapus')}</>}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      {/* ===== HAPUS CACHE — KONFIRMASI DUA TAHAP (spesifikasi I) ===== */}
+      {/* TAHAP 1: ringkasan + peringatan transaksi belum tersinkron */}
+      <AlertDialog open={deleteStep === 1} onOpenChange={(v) => { if (!v) setDeleteStep(0) }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <Trash2 className="w-5 h-5 text-red-600" />
+              Hapus Cache (Langkah 1 dari 2)
+            </AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-2 text-sm">
+                <p>
+                  Cache milik akun ini di perangkat: <span className="font-semibold">{cacheInfo?.cacheSizeLabel ?? '—'} ({cacheInfo?.totalEntries ?? 0} entri data)</span>.
+                </p>
+                {cacheInfo && cacheInfo.pendingSync > 0 && (
+                  <div className="rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 px-3 py-2 text-amber-800 dark:text-amber-300">
+                    <span className="font-bold">PERINGATAN: {cacheInfo.pendingSync} transaksi belum tersinkron!</span>
+                    Transaksi ini tetap AMAN di antrean offline dan akan dikirim saat online — tetapi data yang belum pernah berhasil dikirim hanya ada di perangkat ini. Disarankan tekan <span className="font-semibold">Sinkronkan Sekarang</span> dulu.
+                  </div>
+                )}
+                <label className="flex items-center gap-2 pt-1 cursor-pointer">
+                  <input type="checkbox" checked={deleteAssets} onChange={(e) => setDeleteAssets(e.target.checked)} className="accent-red-600" />
+                  <span>Juga hapus cache aset aplikasi (HTML/JS/CSS — akan diisi ulang otomatis saat online)</span>
+                </label>
+                <p className="text-xs text-muted-foreground">Cache akun lain, backup, dan database server tidak terpengaruh.</p>
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteBusy}>Batal</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => { e.preventDefault(); setDeleteStep(2) }}
+              disabled={deleteBusy}
+              className="bg-red-600 hover:bg-red-700 text-white"
+            >
+              Lanjut ke Langkah 2
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* TAHAP 2: konfirmasi final — tidak bisa dibatalkan setelah ini */}
+      <AlertDialog open={deleteStep === 2} onOpenChange={(v) => { if (!v && !deleteBusy) setDeleteStep(1) }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="w-5 h-5 text-red-600" />
+              Hapus Cache Sekarang? (Langkah 2 dari 2)
+            </AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-2 text-sm">
+                <p>
+                  Seluruh cache data akun <span className="font-semibold">{getAuthUser()?.username || ''}</span> di perangkat ini akan dihapus:
+                  daftar customer, barang, invoice tersimpan, dan data lain yang pernah dibuka.
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Aplikasi akan menarik ulang data dari server saat online. Antrean transaksi offline yang belum tersinkron tetap tersimpan.
+                  Tindakan ini tidak bisa dibatalkan setelah ditekan.
+                </p>
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteBusy}>Batal, Simpan Cache Saya</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => { e.preventDefault(); void handleDeleteCache() }}
+              disabled={deleteBusy}
+              className="bg-red-600 hover:bg-red-700 text-white"
+            >
+              {deleteBusy ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Menghapus...</> : <><Trash2 className="w-4 h-4 mr-2" />Ya, Hapus Cache Sekarang</>}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

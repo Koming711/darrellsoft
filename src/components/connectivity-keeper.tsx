@@ -71,8 +71,10 @@ export function ConnectivityKeeper() {
   const pendingRef = useRef(0)
   const hadNetworkErrorRef = useRef(false)
 
-  const runSync = useCallback(async () => {
-    if (typeof navigator !== 'undefined' && !navigator.onLine) return
+  const runSync = useCallback(async (): Promise<{ synced: number; failed: number; remaining: number }> => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      return { synced: 0, failed: 0, remaining: 0 }
+    }
     setSyncing(true)
     setSyncProgress(null)
     try {
@@ -84,6 +86,7 @@ export function ConnectivityKeeper() {
         setShowSyncDone(true)
         setTimeout(() => setShowSyncDone(false), 3000)
       }
+      return r
     } finally {
       setSyncing(false)
       setSyncProgress(null)
@@ -225,11 +228,20 @@ export function ConnectivityKeeper() {
 
     const handleOnline = () => {
       setOffline(false)
-      // Beri jaringan waktu stabil lalu: 1) kirim antrian offline,
-      // 2) refresh data halaman yang terbuka (network-first SW).
+      // Beri jaringan waktu stabil lalu sinkronkan antrian offline (FIFO).
+      // HEMAT KUOTA (spesifikasi G2-G4): refresh data halaman HANYA bila ada
+      // pekerjaan nyata — antrian belum tersinkron ATAU request sebelumnya
+      // gagal jaringan. Online kembali tanpa perubahan apa pun → NOL request
+      // tambahan (cache-first tetap menyajikan data lokal).
       setTimeout(() => {
-        runSync()
-        refreshVisibleData()
+        void (async () => {
+          const r = await runSync()
+          const hasWork = r.remaining > 0 || r.synced > 0 || r.failed > 0 || hadNetworkErrorRef.current
+          if (hasWork) {
+            hadNetworkErrorRef.current = false
+            refreshVisibleData()
+          }
+        })()
       }, 1200)
     }
     const handleOffline = () => {

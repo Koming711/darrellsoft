@@ -1,5 +1,6 @@
 /**
- * Local Cache — penyimpanan lokal (IndexedDB) untuk hasil GET smart-fetch.
+ * Local Cache — penyimpanan lokal PERMANEN (IndexedDB) untuk hasil GET
+ * smart-fetch.
  *
  * Isi: SALINAN data API (read-only view) yang dikunci PER-USER. Modul ini
  * TIDAK PERNAH menyimpan data pending/antrian tulis — antrian offline ada
@@ -14,14 +15,18 @@
  *
  * Aturan penting (multi-akun):
  * - Semua entri membawa uid pemiliknya; invalidate/clear selalu difilter uid
- *   → cache akun lain tidak tersentuh, dan logout menghapus hanya miliknya.
+ *   → cache akun lain tidak tersentuh.
  * - Salinan di memori (Map) dibangun saat startup agar pembacaan instan &
  *   getLastSyncAt() bisa sinkron (dipakai banner offline).
  *
- * Kebersihan otomatis:
- * - Entri lebih tua dari MAX_AGE_MS dibuang saat startup (cache GET basi
- *   aman dibuang — sumber kebenaran tetap database).
- * - Jumlah entri per user dibatasi MAX_ENTRIES_PER_USER; yang tertua dibuang.
+ * KEBIJAKAN PERMANEN (offline-first, spesifikasi "30 hari idle"):
+ * - TIDAK ADA TTL/umur maksimum entri — cache 1 bulan / 6 bulan tetap valid.
+ * - TIDAK ADA batas jumlah entri per user — data tidak dibuang di balik
+ *   punggung user.
+ * - TIDAK ADA pembersihan otomatis saat startup / saat idle / saat update.
+ * - Satu-satunya penghapusan: invalidasi data-change (entity berubah —
+ *   demi konsistensi, bukan kebersihan) dan penghapusan MANUAL oleh pemilik
+ *   akun lewat Pengaturan → Penyimpanan Lokal (lib/cache-manager.ts).
  */
 
 export interface CacheEntry {
@@ -82,11 +87,9 @@ const DB_NAME = 'darrell-local-cache'
 const DB_VERSION = 1
 const ENTRIES = 'entries'
 const META = 'meta'
-
-/** Umur maksimum entri di perangkat (7 hari) — dibuang saat startup */
-const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
-/** Batas jumlah entri per user — anti membesar tanpa kendali */
-const MAX_ENTRIES_PER_USER = 1000
+// KEBIJAKAN PERMANEN: tanpa MAX_AGE_MS (TTL) dan tanpa MAX_ENTRIES_PER_USER.
+// Cache tidak kedaluwarsa dan tidak dibatasi jumlahnya — hanya dihapus
+// manual oleh pemilik akun (Pengaturan → Penyimpanan Lokal).
 
 // ---------------------------------------------------------------------------
 // Miror memori + kesiapan IDB
@@ -123,7 +126,6 @@ const memoryLastSync = ((): Map<string, number> => {
   return new Map<string, number>()
 })()
 let idbBroken = false
-let writeCounter = 0
 
 /**
  * Watermark invalidasi per "<uid>|<entity>" — waktu invalidasi TERAKHIR.
@@ -226,7 +228,9 @@ async function withStores<T>(
 }
 
 /**
- * Muat isi IDB ke memori (sekali per sesi) + bersihkan entri kadaluarsa.
+ * Muat isi IDB ke memori (sekali per sesi).
+ * PERMANEN: TIDAK ada pembersihan entri kadaluarsa saat startup — entri
+ * apapun umurnya tetap dimuat (bisa dipakai offline setelah 1/6 bulan).
  * Gagal diabaikan senyap — cache tetap berfungsi dari memori.
  */
 function initOnce(): Promise<void> {
@@ -234,7 +238,6 @@ function initOnce(): Promise<void> {
   if (!readyPromise) {
     readyPromise = (async () => {
       if (!idbAvailable()) return
-      const cutoff = Date.now() - MAX_AGE_MS
 
       // Meta lastSync → memori (untuk getLastSyncAt sinkron)
       const metas = await withStores<{ uid: string; lastSyncAt: number }[]>(
@@ -247,31 +250,17 @@ function initOnce(): Promise<void> {
         })
       }
 
-      // Entri → memori; buang yang terlalu tua dari IDB
+      // Entri → memori (TANPA filter umur — cache permanen)
       const rows = await withStores<CacheEntry[]>(
         [ENTRIES], 'readonly',
         get => get(ENTRIES).getAll() as IDBRequest<CacheEntry[]>
       )
       if (rows) {
-        const staleKeys: string[] = []
         ;(rows || []).forEach(e => {
           if (e && e.k && typeof e.at === 'number') {
-            if (e.at < cutoff) {
-              staleKeys.push(e.k)
-            } else {
-              memoryEntries.set(e.k, e)
-            }
+            memoryEntries.set(e.k, e)
           }
         })
-        if (staleKeys.length > 0) {
-          await withStores(
-            [ENTRIES], 'readwrite',
-            get => {
-              const s = get(ENTRIES)
-              staleKeys.forEach(k => s.delete(k))
-            }
-          )
-        }
       }
     })().catch(() => {
       idbBroken = true
@@ -338,9 +327,7 @@ export async function cacheSet(entry: CacheEntry): Promise<void> {
     [ENTRIES], 'readwrite',
     get => get(ENTRIES).put(entry)
   )
-  // Anti bengkak: tiap 64 tulisan, batasi jumlah entri milik user ini
-  writeCounter += 1
-  if (writeCounter % 64 === 0) void enforceCap(entry.uid)
+  // KEBIJAKAN PERMANEN: TANPA enforceCap — jumlah entri tidak dibatasi.
 }
 
 /** Hapus satu entri berdasarkan kunci lengkap */
@@ -401,13 +388,76 @@ export async function invalidateEntity(uid: string, entity: string): Promise<num
 }
 
 /**
- * Hapus SELURUH cache milik satu user (logout / ganti akun).
+ * Hapus SELURUH cache milik satu user.
+ * PERMANEN: TIDAK dipanggil logout / ganti akun / update aplikasi — hanya
+ * dipakai penghapusan MANUAL oleh pemilik akun (lib/cache-manager.ts).
  * Mengembalikan jumlah entri yang dihapus. Data pending di
  * darrell-offline-queue TIDAK disentuh.
  */
 export async function clearUserCache(uid: string): Promise<number> {
   if (!uid) return 0
   return invalidateEntity(uid, '*')
+}
+
+// ---------------------------------------------------------------------------
+// Statistik untuk Manajemen Cache (Pengaturan → Penyimpanan Lokal)
+// ---------------------------------------------------------------------------
+
+export interface EntityCacheStat {
+  entity: string
+  count: number
+  bytes: number
+}
+
+export interface UserCacheOverview {
+  uid: string
+  totalEntries: number
+  totalBytes: number
+  perEntity: EntityCacheStat[]
+  oldestAt: number
+  newestAt: number
+}
+
+/**
+ * Ringkasan cache milik SATU uid — untuk menu Manajemen Cache.
+ * Hanya membaca; tidak pernah mengubah/menghapus apa pun.
+ */
+export async function getUserCacheOverview(uid: string): Promise<UserCacheOverview> {
+  const empty: UserCacheOverview = {
+    uid,
+    totalEntries: 0,
+    totalBytes: 0,
+    perEntity: [],
+    oldestAt: 0,
+    newestAt: 0,
+  }
+  if (!uid) return empty
+  await initOnce()
+  const map = new Map<string, EntityCacheStat>()
+  let totalBytes = 0
+  let oldestAt = 0
+  let newestAt = 0
+  let total = 0
+  memoryEntries.forEach(e => {
+    if (e.uid !== uid) return
+    total += 1
+    let bytes = 0
+    try {
+      bytes = JSON.stringify(e.data ?? null).length
+    } catch {
+      bytes = 0
+    }
+    totalBytes += bytes
+    if (e.at && (oldestAt === 0 || e.at < oldestAt)) oldestAt = e.at
+    if (e.at > newestAt) newestAt = e.at
+    const name = e.entity || 'lainnya'
+    const cur = map.get(name) || { entity: name, count: 0, bytes: 0 }
+    cur.count += 1
+    cur.bytes += bytes
+    map.set(name, cur)
+  })
+  const perEntity = Array.from(map.values()).sort((a, b) => b.bytes - a.bytes)
+  return { uid, totalEntries: total, totalBytes, perEntity, oldestAt, newestAt }
 }
 
 // ---------------------------------------------------------------------------
@@ -439,28 +489,6 @@ export function getLastSyncAt(uid: string): number {
   return memoryLastSync.get(uid) ?? 0
 }
 
-// ---------------------------------------------------------------------------
-// Batas jumlah entri per user
-// ---------------------------------------------------------------------------
-
-async function enforceCap(uid: string): Promise<void> {
-  try {
-    const rows = await withStores<CacheEntry[]>(
-      [ENTRIES], 'readonly',
-      get => get(ENTRIES).getAll() as IDBRequest<CacheEntry[]>
-    )
-    const mine = (rows || []).filter(e => e && e.uid === uid)
-    if (mine.length <= MAX_ENTRIES_PER_USER) return
-    mine.sort((a, b) => a.at - b.at)
-    const excess = mine.slice(0, mine.length - MAX_ENTRIES_PER_USER)
-    const keys = excess.map(e => e.k)
-    keys.forEach(k => memoryEntries.delete(k))
-    await withStores(
-      [ENTRIES], 'readwrite',
-      get => {
-        const s = get(ENTRIES)
-        keys.forEach(k => s.delete(k))
-      }
-    )
-  } catch { /* pembersihan gagal — biarkan, dibuang saat startup berikutnya */ }
-}
+// KEBIJAKAN PERMANEN: fungsi enforceCap DIHAPUS — tidak ada lagi batas
+// jumlah entri per user dan tidak ada pembersihan otomatis. Cache hanya
+// dihapus manual oleh pemilik akun (Pengaturan → Penyimpanan Lokal).
