@@ -1,4 +1,18 @@
 ---
+Task ID: 121
+Agent: Main
+Task: "deploy ke www.darrellsoft.com" + token (disediakan owner)
+
+Work Log:
+- Preflight: HEAD 6e87a8b (4 commit terakhir hanya runtime artifacts db WAL/log cron, 0 perubahan kode), CURRENT_VERSION v293 = sw CACHE_NAME darrell-soft-v293; worklog top Task 120 - fitur v291 (Tombol Invoice Hitung Finishing), v292 (Tombol Invoice Hitung Ongkos Cetak), v293 (Layout 3 Kolom Hitung Ongkos Cetak) semuanya belum deploy.
+- Workspace hasil restore backup sesi lain sehingga .vercel/project.json hilang - link diulang: vercel whoami (token valid, akun koming711) -> vercel link --yes --project darrellsoft (prj_ZoKYf7ej9kCwuU4aizRxdfpnUAsB, orgId team_QBdS4SJeRhBe19sMKMlDvqsj).
+- PROSEDUR (recipe tervalidasi): vercel env pull .env.production.local (10 secret [SENSITIVE] placeholder, DATABASE_URL asli db.nhmxpxafnehcthzjrhjp.supabase.co:5432) -> node scripts/prepare-build.js (schema sqlite -> postgresql terverifikasi) -> bunx prisma generate -> DATABASE_URL=$(node scripts/build-push-url.js) bunx prisma db push --skip-generate (Supabase pooler SESSION ap-southeast-1 5432) = 'already in sync' (0 perubahan schema, tidak ada migrasi baru) -> rm -f .env.production.local .env.local SEBELUM upload (hanya .env tersisa, .env* gitignored baris 34) -> bunx vercel --prod --yes = Ready 2m (deployment darrellsoft-rfya70jvr-koming711s-projects) -> Aliased https://www.darrellsoft.com -> node scripts/revert-schema.js + prisma generate (sqlite kembali, terverifikasi provider sqlite).
+- VERIFIKASI PASCA-DEPLOY: https://www.darrellsoft.com/api/health 200 (0.87s); sw.js production CACHE_NAME = 'darrell-soft-v293' (versi match lokal).
+
+Stage Summary:
+- Deploy v293 sukses ke www.darrellsoft.com (Ready 2m, alias www aktif): memuat fitur Tombol Invoice di Hitung Finishing (v291), Tombol Invoice di Hitung Ongkos Cetak dengan prefill layar Buat Invoice Baru (v292), dan layout desktop 3 kolom Hitung Ongkos Cetak (v293). Schema Supabase production sudah sinkron sejak awal (0 migrasi), lokal revert ke sqlite dan prisma client regenerate - dev server lokal tidak terganggu.
+
+---
 Task ID: 120
 Agent: Main
 Task: "dihalaman hitung ongkos cetak, buat tampilan desktop menjadi 3 kolom. check and fix"
