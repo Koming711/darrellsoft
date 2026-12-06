@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-11-29-v293'
+export const CURRENT_VERSION = '2026-12-06-v294'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,32 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-12-06-v294',
+    date: { id: '6 Desember 2026', en: '6 December 2026' },
+    title: {
+      id: 'Mode Offline Permanen: Aplikasi Tetap Jalan Tanpa Internet',
+      en: 'Permanent Offline Mode: App Keeps Working Without Internet',
+    },
+    items: [
+      {
+        id: 'Baru: cache offline kini PERMANEN — data & halaman aplikasi tersimpan di perangkat tanpa kedaluwarsa dan tidak pernah dihapus otomatis, jadi aplikasi tetap bisa dibuka meski lama tidak dipakai, browser ditutup, atau perangkat di-restart; hanya pemilik akun yang bisa menghapusnya lewat menu baru di Pengaturan, dan data tiap akun tersimpan terpisah (aman saat ganti akun di perangkat yang sama)',
+        en: 'New: the offline cache is now PERMANENT — app data & pages are stored on the device without expiration and are never deleted automatically, so the app keeps working even after long idle periods, closed browsers, or device restarts; only the account owner can delete it via the new menu in Settings, and each account\'s data is stored separately (safe when switching accounts on the same device)',
+      },
+      {
+        id: 'Baru: transaksi bisa dibuat saat offline — tambah/ubah data & buat invoice tetap jalan saat internet mati; perubahan masuk antrean aman dengan proteksi anti-duplikat lalu tersinkron otomatis begitu online, dan data yang belum tersinkron diberi penanda jelas',
+        en: 'New: transactions work offline — adding/editing data & creating invoices keep working when the internet is down; changes enter a safe queue with duplicate protection and sync automatically once back online, while unsynced data is clearly marked',
+      },
+      {
+        id: 'Baru: Manajemen Cache di Pengaturan — pantau ukuran cache, jumlah data, status & waktu sinkron terakhir; hapus data cache secara manual bila perlu (dengan konfirmasi dua tahap dan peringatan bila masih ada data yang belum tersinkron)',
+        en: 'New: Cache Management in Settings — monitor cache size, data count, sync status & last sync time; manually clear cached data when needed (with two-step confirmation and a warning when unsynced data still exists)',
+      },
+      {
+        id: 'Lebih hemat kuota: aplikasi tidak lagi mengirim permintaan latar belakang (ping/keep-alive) saat tidak dipakai — sinkronisasi hanya berjalan saat ada perubahan nyata, sehingga kuota database jauh lebih awet',
+        en: 'More quota-friendly: the app no longer sends background requests (ping/keep-alive) while idle — sync only runs when there are real changes, keeping database quota usage much lower',
+      },
+    ],
+  },
   {
     version: '2026-11-29-v293',
     date: { id: '29 November 2026', en: '29 November 2026' },
