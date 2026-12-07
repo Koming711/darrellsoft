@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-11-29-v293'
+export const CURRENT_VERSION = '2026-12-08-v296'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,60 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-12-08-v296',
+    date: { id: '8 Desember 2026', en: '8 December 2026' },
+    title: {
+      id: 'Fix: Pesanan Ulang Invoice (Customer Sama) Kini Bisa Disimpan',
+      en: 'Fix: Repeat Orders (Same Customer) Can Now Be Saved',
+    },
+    items: [
+      {
+        id: 'Perbaikan: membuat invoice dengan customer & isi yang sama di tanggal berbeda tidak lagi ditolak sebagai "duplikat" — sebelumnya invoice baru tidak pernah tersimpan sehingga tidak muncul di Riwayat Invoice (terutama invoice bertanggal hari ini)',
+        en: 'Fixed: creating an invoice with the same customer and items on a different date is no longer rejected as a "duplicate" — previously the new invoice was never saved so it did not appear in Invoice History (especially invoices dated today)',
+      },
+      {
+        id: 'Proteksi double-submit tetap berjalan: dokumen dengan isi identik pada tanggal yang sama masih ditolak satu kali, dengan pesan yang lebih jelas',
+        en: 'Double-submit protection remains: documents with identical content on the same date are still rejected once, now with a clearer message',
+      },
+    ],
+  },
+  {
+    version: '2026-12-07-v295',
+    date: { id: '7 Desember 2026', en: '7 December 2026' },
+    title: {
+      id: 'Kolom Aksi di Riwayat Invoice: Edit & Lunas',
+      en: 'Action Column on Invoice History: Edit & Mark Paid',
+    },
+    items: [
+      {
+        id: 'Baru: kolom Aksi di tabel Riwayat Invoice (desktop) dan di setiap kartu (mobile) berisi ikon Edit untuk membuka invoice langsung di editor (tombol berubah jadi "Update" — data tersimpan ke invoice yang sama, bukan dokumen baru) dan tombol "Lunas" untuk menandai invoice lunas cepat',
+        en: 'New: an Action column on the Invoice History table (desktop) and on each card (mobile) with an Edit icon that opens the invoice directly in the editor (the save button becomes "Update" — changes are saved to the same invoice, not a new document) and a "Lunas" button for quick mark-as-paid',
+      },
+      {
+        id: 'Tombol "Lunas" hanya tampil pada invoice yang belum lunas dan membuka dialog konfirmasi; menandai lunas ikut menyinkronkan dokumen tertaut (Invoice DP ⇄ Invoice Pelunasan) — sama dengan halaman Detail Invoice',
+        en: 'The "Lunas" button only appears on unpaid invoices and opens a confirmation dialog; marking as paid also syncs the linked documents (DP invoice ⇄ Settlement invoice) — same as the Invoice Detail page',
+      },
+    ],
+  },
+  {
+    version: '2026-12-07-v294',
+    date: { id: '7 Desember 2026', en: '7 December 2026' },
+    title: {
+      id: 'Tombol Tandai Lunas di Detail Invoice DP & Pelunasan',
+      en: 'Mark-as-Paid Button on DP & Settlement Invoice Detail',
+    },
+    items: [
+      {
+        id: 'Baru: tombol "Tandai Lunas" kini tersedia di halaman Detail Invoice untuk invoice DP dan Invoice Pelunasan saat statusnya masih belum lunas (sebelumnya invoice DP hanya punya tombol "Buat Invoice Pelunasan")',
+        en: 'New: the "Tandai Lunas" (Mark as Paid) button is now available on the Invoice Detail page for DP invoices and Settlement invoices while their status is still unpaid (previously DP invoices only had the "Buat Invoice Pelunasan" button)',
+      },
+      {
+        id: 'Status selalu konsisten: menandai Invoice Pelunasan lunas ikut menandai lunas Invoice DP pemiliknya, dan menandai Invoice DP lunas ikut menandai lunas Invoice Pelunasan tertautnya — tanggal pelunasan terisi otomatis hari ini di kedua dokumen',
+        en: 'Status always in sync: marking a Settlement invoice as paid also marks its parent DP invoice as paid, and marking a DP invoice as paid also marks its linked Settlement invoice as paid — the settlement date is auto-filled with today on both documents',
+      },
+    ],
+  },
   {
     version: '2026-11-29-v293',
     date: { id: '29 November 2026', en: '29 November 2026' },

@@ -146,7 +146,9 @@ export function DocumentActionButtons({
           if (onSaved) onSaved(savedData.id);
         } else if (res.status === 409) {
           const errData = await res.json().catch(() => ({}));
-          toast('Data tidak berubah, riwayat tidak duplikat.', { description: 'Ubah minimal 1 data untuk menyimpan riwayat baru.' });
+          toast('Dokumen dengan isi yang sama pada tanggal yang sama sudah ada di riwayat.', {
+            description: 'Untuk pesanan ulang di tanggal berbeda, simpan akan berhasil. Cek tab Riwayat bila ingin membuka dokumen yang sudah ada.',
+          });
           if (onSaved && errData.id) onSaved(errData.id);
         } else {
           toast.error('Gagal menyimpan');

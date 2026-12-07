@@ -1,4 +1,88 @@
 ---
+Task ID: 126
+Agent: Main
+Task: "deploy ke www.darrellsoft.com. vcp_82u6H8..." + token (disediakan owner)
+
+Work Log:
+- Preflight: HEAD bd5f1ec (commit cron runtime, kode tak berubah); Task 125 (fix dedup 409 invoice repeat order) ada di 4acd482 dgn status "belum deploy"; CURRENT_VERSION 2026-12-08-v296 = sw.js CACHE_NAME darrell-soft-v296 (konsisten); working tree hanya db WAL runtime; vercel CLI 68.6.0 + .vercel/project.json masih ada dr Task 124 (tidak perlu install/link ulang).
+- PROSEDUR (recipe tervalidasi Task 124): vercel env pull .env.deploy --environment=production (DATABASE_URL asli db.nhmxpxafnehcthzjrhjp.supabase.co:5432) -> node scripts/prepare-build.js (schema sqlite -> postgresql) -> bunx prisma generate (client postgres) -> bunx prisma db push via pooler SESSION aws-1-ap-southeast-1:5432 = "The database is already in sync" (0 perubahan schema; fix v296 murni logika API/UX) -> rm .env.local .env.deploy .env.session-url SEBELUM upload (hanya .env tersisa; .env* gitignored) -> vercel --prod --yes = Ready in 2m (deployment darrellsoft-eywnkez9j-koming711s-projects.vercel.app, posisi #1 di vercel ls) -> node scripts/revert-schema.js + bunx prisma generate (schema + client sqlite kembali utk dev lokal).
+- Verifikasi produksi: curl https://www.darrellsoft.com/api/health = HTTP 200 (0.9s); curl https://www.darrellsoft.com/sw.js = CACHE_NAME darrell-soft-v296 (versi fix terverifikasi LIVE). Dev server lokal sehat (/api/health 200).
+- Dampak: mulai sekarang di www.darrellsoft.com, buat invoice dgn customer & item sama di tanggal berbeda (pesanan ulang) tersimpan normal dan muncul di Riwayat Invoice; double-submit di tanggal sama tetap ditolak sekali dgn pesan jelas.
+
+Stage Summary:
+- Sebelum: produksi v295 — bug Task 125 masih live (repeat order ditolak 409, invoice hari ini tidak muncul).
+- Sesudah: produksi v296 LIVE — fix dedup 409 dgn tanggal di fingerprint terpasang di www.darrellsoft.com.
+
+
+---
+Task ID: 125
+Agent: Main
+Task: "di online, kenapa buat invoice dengan nama customer yang sama tidak bisa? dan buat invoice tanggal hari ini tidak muncul. tapi di offline bisa. check and fix."
+
+Work Log:
+- Diagnosa: POST /api/history (src/app/api/history/route.ts) punya dedup 409 dgn fingerprint `docType||pihakNama||itemFingerprint` (deskripsi|qty|harga per item) yang TIDAK menyertakan tanggal — akibatnya pesanan ulang (repeat order): invoice baru dgn customer & item sama di TANGGAL BERBEDA salah dianggap duplikat, ditolak 409, tidak pernah tersimpan. Client (DocumentActionButtons) merespons 409 dgn toast netral "Data tidak berubah..." lalu membuka Detail invoice LAMA (onSaved(existing.id)) — owner melihatnya sbg "tidak bisa buat invoice nama customer sama" + "invoice tanggal hari ini tidak muncul" (satu akar masalah, dua gejala). Offline terlihat "bisa" karena data lokal lama tidak memuat invoice pembanding yg memicu 409. Tanggal default editor aman (getToday() lokal client, format yyyy-mm-dd), filter riwayat client-side membandingkan string entry.tanggal dgn rentang efektif — keduanya benar.
+- Reproduksi API (login superadmin lokal via cookie): POST invoice "Uji Repeat Test" (Paperbowl 750ml x10 @5000) tgl 2026-12-01 = sukses (INV/12/26/0004); POST konten IDENTIK tgl 2026-12-08 = HTTP 409 "Data sudah ada di riwayat" (bug terbukti).
+- Fix (src/app/api/history/route.ts): fingerprint kini `docType||pihakNama||tanggal||itemFingerprint` (tanggal dr body atau parsed.tanggal; sisi existing pakai existing.tanggal fallback parsed.tanggal) — isi sama + tanggal sama = tetap 409 (proteksi double-submit); isi sama + tanggal beda = dokumen sah. Pesan error 409 server diperjelas: "Dokumen dgn isi yg sama pada tanggal yg sama sudah ada di riwayat."
+- Fix UX (src/components/dokupro/document-action-buttons.tsx): toast 409 client diganti menjelaskan aturan baru + arahan (pesanan ulang beda tanggal akan berhasil; cek tab Riwayat utk buka dokumen existing).
+- Verifikasi pasca-fix: POST konten identik tgl 2026-12-08 = HTTP 200 sukses (nomor baru INV/12/26/0005, tanggal tersimpan "2026-12-08"); POST identik lagi tgl sama = HTTP 409 (proteksi double-submit utuh) dgn pesan baru; GET list memuat record baru; browser E2E (login superadmin): tab Riwayat Invoice filter Semua menampilkan INV/12/26/0005 + "Uji Repeat Test" (5 invoice), filter Hari ini sandbox mengikuti tanggal lokal sandbox (7 Des) sehingga record 2026-12-08 benar tidak tampil di sana — konsisten dgn logika filter string; data uji (2 record) di-hard-delete dari SQLite, sisa 0.
+- eslint 3 file yang diubah bersih; versi bump v295 -> 2026-12-08-v296 (changelog 2 item bilingual) + sw.js CACHE_NAME darrell-soft-v296; BELUM deploy (menunggu perintah owner).
+
+Stage Summary:
+- Sebelum: repeat order invoice (customer & item sama, tanggal beda) selalu ditolak 409 "duplikat" — invoice baru tidak tersimpan & tidak muncul di riwayat; pesan toast membingungkan.
+- Sesudah: dedup memasukkan tanggal ke fingerprint — repeat order di tanggal beda tersimpan normal (muncul di Riwayat Invoice, termasuk filter Hari ini), double-submit di tanggal sama tetap ditolak dgn pesan jelas; versi v296 (belum deploy).
+
+
+---
+Task ID: 124
+Agent: Main
+Task: "deploy ke www.darrellsoft.com. vcp_82u6H8..." + token (disediakan owner)
+
+Work Log:
+- Preflight: HEAD 4fa52f6; Task 123 (kolom Aksi Riwayat Invoice: ikon Edit + tombol Lunas) sudah selesai oleh sesi paralel via commit 9eec2bf (bump v294 -> v295, status "belum deploy"); working tree hanya runtime artifacts db WAL/shm; CURRENT_VERSION 2026-12-07-v295 = sw.js CACHE_NAME darrell-soft-v295 (konsisten).
+- Environment: vercel CLI hilang dari PATH (efek restore workspace) -> bun add -g vercel (Vercel CLI 68.6.0 native); vercel whoami = koming711; vercel link --yes --project darrellsoft (link .vercel/project.json dibuat ulang, sekaligus menulis .env.local OIDC).
+- PROSEDUR (recipe tervalidasi Task 121): vercel env pull .env.deploy --environment=production (DATABASE_URL asli db.nhmxpxafnehcthzjrhjp.supabase.co:5432; 10 secret lain [SENSITIVE] placeholder) -> node scripts/prepare-build.js (schema sqlite -> postgresql terverifikasi) -> bunx prisma generate (client postgres) -> bunx prisma db push dgn pooler SESSION aws-1-ap-southeast-1.pooler.supabase.com:5432 (URL diturunkan dr DATABASE_URL produksi: user postgres.<ref>, host pooler) = "Your database is now in sync. Done in 2.28s" (0 perubahan schema; Task 122/123 murni perubahan UI) -> rm .env.local .env.deploy .env.session-url SEBELUM upload (hanya .env tersisa; .env* gitignored baris 34) -> vercel --prod --yes = Ready in 2m (deployment darrellsoft-2olx7gqhz-koming711s-projects.vercel.app) -> Aliased https://www.darrellsoft.com -> node scripts/revert-schema.js + bunx prisma generate (schema + client sqlite kembali utk dev lokal).
+- Verifikasi produksi: curl https://www.darrellsoft.com/api/health = HTTP 200; curl https://www.darrellsoft.com/sw.js = CACHE_NAME darrell-soft-v295 (versi baru terverifikasi LIVE di produksi).
+- Dev server lokal tetap sehat pasca deploy (GET / 200, /api/health 200, owner sedang aktif menggunakan aplikasi dgn sesinya sendiri - tidak disentuh).
+
+Stage Summary:
+- Sebelum: produksi memakai v293 (belum memuat Task 122 maupun Task 123); keduanya hanya ada di lokal.
+- Sesudah: v295 LIVE di www.darrellsoft.com - memuat Task 122 (tombol Tandai Lunas Detail Invoice dgn sinkron dua arah DP<->PEL) + Task 123 (kolom Aksi di Riwayat Invoice: ikon Edit + tombol Lunas); schema Supabase sinkron; dev lokal tetap sqlite.
+
+---
+Task ID: 123
+Agent: Main
+Task: "di halaman riwayat invoice, tambahkan kolom aksi icon edit dan tombol lunas"
+
+Work Log:
+- Implementasi kolom Aksi Riwayat Invoice (src/app/invoice/page.tsx): (1) tabel desktop tab Riwayat Invoice dapat kolom "Aksi" baru (sebelum chevron) berisi ikon Edit (SquarePen, hover violet) untuk SEMUA baris invoice utama + tombol "Lunas" (outline hijau, ikon CheckCircle2) HANYA saat status belum lunas; baris PEL (anak) dapat tombol Lunas saja (edit pelunasan tetap via tab Pelunasan); (2) kartu mobile: wrapper <button> diubah jadi div[role=button] (valid HTML utk tombol nested) + baris aksi baru di bawah kartu (Edit + Lunas utk invoice, Lunas saja utk PEL, min-h 36px); (3) klik aksi memakai stopPropagation agar tidak memicu klik baris (Detail); (4) tombol Lunas membuka AlertDialog konfirmasi (teks dinamis: invoice pelunasan menyebut invoice DP ikut lunas) -> tandaiLunasEntry.
+- Refactor: logika Tandai Lunas di DetailInvoiceView (Task 122) diekstrak jadi helper modul tandaiLunasEntry(entry) — PUT lunas=true + tanggalPelunasan hari ini + sinkron dua arah DP⇄PEL (PEL lunas -> invoice DP lunas by referensiInvoiceId/fallback nomor; DP lunas -> PEL tertaut lunas; DP tanpa PEL tidak membuat PEL ghost); DetailInvoiceView.handleTandaiLunas kini wrapper tipis; import syncLinkedPelunasan yang sudah tidak terpakai dihapus.
+- Fitur EDIT invoice dari riwayat (InvoiceEditor): prop baru editInvoiceId — (1) InvoicePage: state editInvoiceId + openEdit(id, isDp) dari kolom Aksi (set tab DP/Regular sesuai tipe invoice); onSaved menambah resetDocument('invoice') + clear editInvoiceId (create/update/409 semua bersih); closeCreate me-reset form hanya bila sesi edit ditutup tanpa simpan (draft create murni tetap dipertahankan seperti perilaku lama); (2) InvoiceEditor: effect muat invoice by id (fetch /api/history/<id>, parse dataJson lengkap: nomor/tanggal/referensi/client/item termasuk modal+manualHarga/ppn/dp+dpAmount/catatan/jatuh tempo/cara-tanggal bayar/bukti/uangCapek/originalTotal), set prevClientNameRef SEBELUM setInvoice agar efek repricing tidak terpicu, setInvoiceEditingId(id) -> tombol Simpan otomatis jadi "Update" (DocumentActionButtons editingId -> PUT record sama, bukan POST baru); fetchNextNumber di-guard (skip bila editInvoiceId/editingId) agar nomor existing tidak ditimpa nomor baru.
+- Insiden E2E: dialog konfirmasi lunas awalnya disisipkan di dalam blok conditional tab Sampah -> tidak tampil di tab Riwayat; ditemukan saat browser test (klik Lunas tak membuka dialog) dan dipindah keluar kondisi tab (tersedia di semua tab) sebelum commit.
+- Verifikasi E2E (browser, akun superadmin karena owner sedang login pakai akun admin dgn rule login 1-perangkat - TIDAK mencoba merebut sesi owner; data owner INV/12/26/0011 tidak tersentuh karena filter per-user): desktop tabel kolom Aksi tampil (Edit selalu, Lunas hanya belum lunas); klik Lunas di baris INV/09/26/0002 -> dialog -> konfirmasi -> DB lunas=true tgl 2026-12-07 + toast + baris refresh; restore via Detail -> Batal Lunas -> lunas=false; klik Edit INV/09/26/0002 -> editor terbuka dgn data termuat (nomor INV/09/26/0002, tgl 2026-09-29, client Budi Susanto, item paperbowl qty 2, tombol "Update") -> Update -> konfirmasi -> jumlah dokumen TIDAK bertambah (8 tetap 8, PUT bukan POST) + halaman Detail terbuka; tutup detail -> Edit lagi -> Kembali (batal) -> Buat Invoice -> form BERSIH tanpa sisa data (resetDocument jalan) + nomor baru dari server (INV/12/26/0004); mobile 375px kartu aksi Edit/Lunas rapi; data integritas terjaga (item id/deskripsi/qty/harga/modal identik dgn snapshot git sebelum uji; harga 0 = data lama pre-existing); 0 error console; eslint 3 file bersih.
+- Versi: bump CURRENT_VERSION v294 -> 2026-12-07-v295 (changelog 2 item bilingual) + sw.js CACHE_NAME darrell-soft-v295; belum deploy.
+
+Stage Summary:
+- Sebelum: baris riwayat invoice hanya bisa diklik ke Detail; mengedit invoice tidak ada jalurnya dari riwayat (editor hanya mode buat baru); menandai lunas harus buka Detail dulu.
+- Sesudah: kolom Aksi di Riwayat Invoice (desktop + mobile) dgn ikon Edit (buka editor mode Update/PUT ke dokumen sama, form reset otomatis setelah sesi edit) dan tombol Lunas (konfirmasi + sinkron dua arah DP⇄PEL, sama dgn Detail Invoice); versi v295.
+
+
+---
+Task ID: 122
+Agent: Main
+Task: "dihalaman detail invoice. tambahkan tombol pelunasan di invoice dp dan invoice pelunasan. apabila belum lunas. fix"
+
+Work Log:
+- Diagnosa awal: DetailInvoiceView (src/app/invoice/page.tsx) sebelumnya — invoice DP belum lunas HANYA punya tombol "Buat Invoice Pelunasan" (Tandai Lunas dihapus di commit lama 8d32c9c, permintaan owner saat itu); invoice pelunasan (PEL) punya tombol "Tandai Lunas" tapi ADA BUG: handleTandaiLunas memanggil syncLinkedPelunasan(entry.id, ...) yang utk dokumen PEL mencari PEL tertaut ke dirinya sendiri (tidak ada; hanya selamat dr ghost duplicate karena dedup 409 POST) dan TIDAK menandai lunas invoice DP pemiliknya — akibatnya PEL lunas tapi invoice DP & piutang masih "Belum Lunas" (inkonsisten dgn Editor Invoice Pelunasan yg mensinkronkan "invoice = sumber utama status").
+- Implementasi DetailInvoiceView: (1) tombol "Tandai Lunas" (outline violet, ikon CheckCircle2) kembali ditampilkan utk SEMUA invoice belum lunas di halaman detail — invoice DP (berdampingan dgn "Buat Invoice Pelunasan"), invoice pelunasan, dan invoice biasa; (2) handleTandaiLunas dirombak dgn sinkron dua arah pola handleBatalLunas: dokumen PEL lunas -> invoice DP pemiliknya ikut lunas (GET by referensiInvoiceId, fallback cari docType=invoice by nomor utk data lama tanpa referensiInvoiceId) dan invoice DP lunas -> PEL tertaut ikut lunas (cari by referensiInvoiceId/nomor); keduanya set lunas=true + tanggalPelunasan=hari ini + delete statusPembayaran; panggilan syncLinkedPelunasan yang salah DIHAPUS (utk DP tanpa PEL tertaut ia justru membuat dokumen PEL baru berstatus belum lunas); (3) dialog konfirmasi dinamis per tipe: DP+PEL tertaut menyebut "Invoice Pelunasan tertaut (PEL/...) ikut ditandai lunas", PEL menyebut "Invoice DP (INV/...) ikut ditandai lunas".
+- Verifikasi E2E (browser, akun admin lokal, data uji INV/11/26/0010 + PEL/11/26/0010): detail DP menampilkan 2 tombol; Tandai Lunas dr DP -> DB: keduanya lunas=true tanggalPelunasan=2026-12-07; Batal Lunas dr DP -> keduanya kembali belum; Tandai Lunas dr PEL -> DB: PEL dan INV sama-sama lunas=true tanggal 2026-12-07 (fix terverifikasi); Batal Lunas dr PEL -> keduanya belum; 0 duplikat PEL; 0 page error/console error; status halaman "sudah dibayar penuh pada 7/12/26" + tombol Batal Lunas tampil benar; mobile 375px kedua tombol wrap rapi, desktop 1280px tombol sejajar kanan kartu info; popup What's New v294 muncul.
+- Versi: bump CURRENT_VERSION v293 -> 2026-12-07-v294 (changelog 2 item bilingual) + sw.js CACHE_NAME darrell-soft-v294; eslint src/app/invoice/page.tsx + src/lib/changelog.ts bersih (lint penuh ter-SIGKILL OOM, dilakukan per-file); data uji dikembalikan ke belum lunas; belum deploy.
+
+Stage Summary:
+- Sebelum: tombol pelunasan (Tandai Lunas) tidak ada di detail invoice DP (hanya "Buat Invoice Pelunasan"); di detail invoice pelunasan tombol ada tapi tidak menyinkronkan invoice DP -> piutang tetap terbuka.
+- Sesudah: tombol "Tandai Lunas" tampil di detail invoice DP & invoice pelunasan (dan invoice biasa) saat belum lunas; menandai lunas ikut menandai dokumen tertaut dua arah (DP⇄PEL) dengan tanggal pelunasan hari ini; dialog konfirmasi menjelaskan efek sinkron; versi v294.
+
+
+---
 Task ID: 121
 Agent: Main
 Task: "deploy ke www.darrellsoft.com" + token (disediakan owner)

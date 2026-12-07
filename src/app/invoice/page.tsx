@@ -40,6 +40,7 @@ import {
   Undo2,
   TrendingUp,
   Users,
+  SquarePen,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -78,7 +79,6 @@ import { InvoicePreview } from '@/components/dokupro/invoice-preview'
 import { captureDocumentPaperJpg, resolveDocumentPreviewEl } from '@/lib/capture-jpg'
 import { printBlobHiRes } from '@/lib/print-hi-res'
 import { shareJpgToWhatsApp } from '@/lib/share-jpg'
-import { syncLinkedPelunasan } from '@/lib/sync-pelunasan'
 import { compressImageToJpegDataUrl, PAYMENT_PROOF_MAX_BYTES } from '@/lib/image-compress'
 import { useDokuproStore } from '@/lib/store'
 import type { InvoiceData, CompanyInfo, CaraPembayaran } from '@/lib/types'
@@ -258,6 +258,92 @@ function todayLocalIso(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
+// --- Tandai Lunas inti (dipakai Detail Invoice & kolom Aksi Riwayat Invoice) ---
+// PUT lunas=true + tanggalPelunasan hari ini, lalu sinkron dua arah dokumen
+// tertaut (pola handleBatalLunas): Invoice Pelunasan lunas → Invoice DP
+// pemiliknya ikut lunas; Invoice DP lunas → Invoice Pelunasan tertaut ikut
+// lunas. Return true bila invoice utamanya berhasil disimpan.
+async function tandaiLunasEntry(entry: HistoryEntry): Promise<boolean> {
+  try {
+    const parsed = JSON.parse(entry.dataJson)
+    parsed.lunas = true
+    parsed.tanggalPelunasan = getTodayStr()
+    delete parsed.statusPembayaran
+    const isPel = entry.docType === 'invoice-pelunasan' || parsed.type === 'invoice-pelunasan'
+    if ((parsed.dp || 0) > 0) {
+      const sub = (parsed.items || []).reduce((s: number, it: { qty: number; harga: number }) => s + it.qty * it.harga, 0)
+      const totalHarga = sub + (sub * (parsed.ppn || 0) / 100)
+      parsed.originalTotal = parsed.originalTotal !== undefined ? parsed.originalTotal : totalHarga
+      // Pertahankan nominal DP eksplisit (input Rp) — jangan ditimpa turunan persen
+      const storedDp = Number(parsed.dpAmount ?? 0)
+      if (!(storedDp > 0)) parsed.dpAmount = parsed.originalTotal * (parsed.dp / 100)
+    }
+    const res = await fetcher(`/api/history/${entry.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+      body: JSON.stringify({ dataJson: JSON.stringify(parsed) }),
+    })
+    if (!res.ok) return false
+    if (isPel) {
+      // Invoice Pelunasan → tandai lunas juga Invoice DP pemiliknya
+      try {
+        let invEntry: { id: string; dataJson: string } | null | undefined = null
+        if (parsed.referensiInvoiceId) {
+          const invRes = await fetch(`/api/history/${parsed.referensiInvoiceId}`, { headers: getAuthHeaders() })
+          if (invRes.ok) invEntry = (await invRes.json())?.data
+        }
+        if (!invEntry?.dataJson && parsed.referensiInvoiceNomor) {
+          // Data lama tanpa referensiInvoiceId — cari invoice DP by nomor
+          const invRes = await fetch('/api/history?docType=invoice', { headers: getAuthHeaders() })
+          const invJson = invRes.ok ? await invRes.json() : { data: [] }
+          invEntry = ((invJson.data || []) as Array<{ id: string; nomor: string; dataJson: string }>).find(
+            (e) => e.nomor === parsed.referensiInvoiceNomor
+          )
+        }
+        if (invEntry?.dataJson) {
+          const ip = JSON.parse(invEntry.dataJson)
+          ip.lunas = true
+          ip.tanggalPelunasan = getTodayStr()
+          delete ip.statusPembayaran
+          await fetch(`/api/history/${invEntry.id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+            body: JSON.stringify({ dataJson: JSON.stringify(ip) }),
+          })
+        }
+      } catch { /* sinkron non-kritikal */ }
+    } else if ((parsed.dp || 0) > 0) {
+      // Invoice DP → tandai lunas juga Invoice Pelunasan tertaut (jika ada).
+      // Tanpa syncLinkedPelunasan di sini: jika belum ada PEL tertaut, jangan
+      // buat dokumen baru berstatus belum lunas — invoice DP sudah lunas penuh.
+      try {
+        const pelRes = await fetch('/api/history?docType=invoice-pelunasan', { headers: getAuthHeaders() })
+        const pelJson = pelRes.ok ? await pelRes.json() : { data: [] }
+        const linked = ((pelJson.data || []) as Array<{ id: string; dataJson: string }>).find((e) => {
+          try {
+            const p = JSON.parse(e.dataJson)
+            return String(p.referensiInvoiceId) === String(entry.id) || p.referensiInvoiceNomor === (parsed.nomor || entry.nomor)
+          } catch { return false }
+        })
+        if (linked) {
+          const lp = JSON.parse(linked.dataJson)
+          lp.lunas = true
+          lp.tanggalPelunasan = getTodayStr()
+          delete lp.statusPembayaran
+          await fetch(`/api/history/${linked.id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+            body: JSON.stringify({ dataJson: JSON.stringify(lp) }),
+          })
+        }
+      } catch { /* sinkron non-kritikal */ }
+    }
+    return true
+  } catch {
+    return false
+  }
+}
+
 // --- Badge status (Lunas / Belum Lunas / Batal) — TIDAK bisa diklik ---
 function StatusBadge({ status }: { status: InvoiceStatus }) {
   if (status === 'batal') {
@@ -400,8 +486,9 @@ function DetailInvoiceView({ id, onBack, onCreatePelunasan }: { id: string; onBa
   const info = useMemo(() => (entry ? parseDocInfo(entry) : null), [entry])
   const status: InvoiceStatus = info ? getInvoiceStatus(info) : 'belum'
   // Invoice DP = invoice biasa (bukan pelunasan) yang punya DP (persen/nominal).
-  // Di halaman detail invoice DP: TANPA tombol "Tandai Lunas" (dihapus —
-  // permintaan owner); pelunasan sisa piutang hanya lewat "Buat Invoice Pelunasan".
+  // Tombol "Tandai Lunas" KEMBALI di detail invoice DP (permintaan owner) —
+  // menandai lunas ikut menandai Invoice Pelunasan tertaut; "Buat Invoice
+  // Pelunasan" tetap tersedia untuk pencatatan pelunasan berdokumen.
   const isDpInvoice = !info?.isPelunasan && ((info?.dpPercent || 0) > 0 || (info?.dp || 0) > 0)
 
   // Invoice PELUNASAN tertaut: docType invoice-pelunasan yang referensiInvoiceId
@@ -568,30 +655,15 @@ function DetailInvoiceView({ id, onBack, onCreatePelunasan }: { id: string; onBa
     } finally { setIsPrinting(false) }
   }
 
-  // Tandai Lunas — invoice dinyatakan lunas penuh hari ini (+ sinkron PEL)
+  // Tandai Lunas (pelunasan) — inti logika di tandaiLunasEntry (sinkron dua
+  // arah DP⇄PEL, pola handleBatalLunas); wrapper ini menangani UI halaman
+  // detail: toast, tutup dialog, refresh entry + pratinjau PEL tertaut.
   const handleTandaiLunas = async () => {
-    if (!entry || !data) return
+    if (!entry) return
     setUpdating(true)
     try {
-      const parsed = JSON.parse(entry.dataJson)
-      parsed.lunas = true
-      parsed.tanggalPelunasan = getTodayStr()
-      delete parsed.statusPembayaran
-      if ((parsed.dp || 0) > 0) {
-        const sub = (parsed.items || []).reduce((s: number, it: { qty: number; harga: number }) => s + it.qty * it.harga, 0)
-        const totalHarga = sub + (sub * (parsed.ppn || 0) / 100)
-        parsed.originalTotal = parsed.originalTotal !== undefined ? parsed.originalTotal : totalHarga
-        // Pertahankan nominal DP eksplisit (input Rp) — jangan ditimpa turunan persen
-        const storedDp = Number(parsed.dpAmount ?? 0)
-        if (!(storedDp > 0)) parsed.dpAmount = parsed.originalTotal * (parsed.dp / 100)
-      }
-      const res = await fetcher(`/api/history/${entry.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
-        body: JSON.stringify({ dataJson: JSON.stringify(parsed) }),
-      })
-      if (res.ok) {
-        await syncLinkedPelunasan(entry.id, parsed.nomor || entry.nomor, parsed)
+      const ok = await tandaiLunasEntry(entry)
+      if (ok) {
         toast.success('Invoice ditandai LUNAS')
         setLunasOpen(false)
         window.dispatchEvent(new CustomEvent('dokupro:history-updated'))
@@ -925,10 +997,11 @@ function DetailInvoiceView({ id, onBack, onCreatePelunasan }: { id: string; onBa
                 {info.lunas && info.tanggalPelunasan ? ` · Dibayar ${formatTanggalShort(info.tanggalPelunasan)}` : ''}
               </p>
             )}
-            {/* Tombol aksi pembayaran — "Buat Invoice Pelunasan" adalah CTA utama
-                untuk invoice DP (sisa = piutang, dilunasi lewat invoice PEL).
-                Tombol "Tandai Lunas" DIHAPUS di halaman detail invoice DP
-                (permintaan owner) — tetap tersedia untuk invoice non-DP. */}
+            {/* Tombol aksi pembayaran — "Buat Invoice Pelunasan" tetap CTA utama
+                untuk invoice DP (sisa = piutang, pencatatan pelunasan berdokumen).
+                Tombol "Tandai Lunas" KEMBALI tampil untuk SEMUA invoice yang belum
+                lunas — invoice DP & invoice pelunasan (permintaan owner): menandai
+                lunas ikut menyinkronkan dokumen tertaut (lihat handleTandaiLunas). */}
             {status !== 'lunas' && status !== 'batal' && (
               <div className="mt-3 pt-3 border-t border-stone-100 flex items-center justify-between gap-2 flex-wrap">
                 <p className="text-xs text-muted-foreground">
@@ -942,11 +1015,9 @@ function DetailInvoiceView({ id, onBack, onCreatePelunasan }: { id: string; onBa
                       <Wallet className="mr-1.5 h-3.5 w-3.5" /> Buat Invoice Pelunasan
                     </Button>
                   )}
-                  {!isDpInvoice && (
-                    <Button size="sm" variant="outline" onClick={() => setLunasOpen(true)} className="border-violet-200 text-violet-700 hover:bg-violet-50 min-h-[36px]">
-                      <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" /> Tandai Lunas
-                    </Button>
-                  )}
+                  <Button size="sm" variant="outline" onClick={() => setLunasOpen(true)} disabled={updating} className="border-violet-200 text-violet-700 hover:bg-violet-50 min-h-[36px]">
+                    <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" /> Tandai Lunas
+                  </Button>
                 </div>
               </div>
             )}
@@ -1316,7 +1387,13 @@ function DetailInvoiceView({ id, onBack, onCreatePelunasan }: { id: string; onBa
               <AlertDialogHeader>
                 <AlertDialogTitle>Tandai invoice lunas?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  Sisa pembayaran invoice {entry.nomor} akan dianggap sudah dibayar penuh pada hari ini.
+                  {isDpInvoice
+                    ? pelEntry
+                      ? <>Sisa pembayaran invoice {entry.nomor} dianggap dibayar penuh pada hari ini. Invoice Pelunasan tertaut ({pelEntry.nomor}) ikut ditandai lunas.</>
+                      : <>Sisa pembayaran invoice {entry.nomor} akan dianggap sudah dibayar penuh pada hari ini.</>
+                    : info.isPelunasan && info.referensiInvoiceNomor
+                      ? <>Invoice Pelunasan {entry.nomor} ditandai lunas hari ini. Invoice DP {info.referensiInvoiceNomor} ikut ditandai lunas.</>
+                      : <>Sisa pembayaran invoice {entry.nomor} akan dianggap sudah dibayar penuh pada hari ini.</>}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
@@ -1391,7 +1468,7 @@ function DetailInvoiceView({ id, onBack, onCreatePelunasan }: { id: string; onBa
 // InvoiceRiwayatView — daftar invoice dengan tab:
 //   Riwayat Invoice | Riwayat Pembayaran | Sampah
 // ============================================================
-function InvoiceRiwayatView({ onOpenDetail, onCreate }: { onOpenDetail: (id: string) => void; onCreate: () => void }) {
+function InvoiceRiwayatView({ onOpenDetail, onEdit, onCreate }: { onOpenDetail: (id: string) => void; onEdit?: (id: string, isDp: boolean) => void; onCreate: () => void }) {
   const [invoiceHistory, setInvoiceHistory] = useState<HistoryEntry[]>([])
   const [pelunasanHistory, setPelunasanHistory] = useState<HistoryEntry[]>([])
   const [sampahList, setSampahList] = useState<HistoryEntry[]>([])
@@ -1413,6 +1490,31 @@ function InvoiceRiwayatView({ onOpenDetail, onCreate }: { onOpenDetail: (id: str
   const [purgeTarget, setPurgeTarget] = useState<HistoryEntry | null>(null)
   const [backupLoading, setBackupLoading] = useState<string | null>(null)
   const [exportLoading, setExportLoading] = useState(false)
+
+  // ===== Kolom Aksi: tombol "Lunas" cepat di baris riwayat (ikon Edit dioper
+  // ke parent utk membuka editor invoice dgn data terpilih). Konfirmasi lunas
+  // memakai tandaiLunasEntry — sinkron dua arah DP⇄PEL, sama dgn Detail Invoice.
+  const [lunasTarget, setLunasTarget] = useState<HistoryEntry | null>(null)
+  const [lunasBusy, setLunasBusy] = useState(false)
+  const handleQuickLunas = async () => {
+    if (!lunasTarget) return
+    setLunasBusy(true)
+    try {
+      const ok = await tandaiLunasEntry(lunasTarget)
+      if (ok) {
+        toast.success(`Invoice ${lunasTarget.nomor} ditandai LUNAS`)
+        window.dispatchEvent(new CustomEvent('dokupro:history-updated'))
+        notifyDataChange('invoice')
+      } else {
+        toast.error('Gagal menandai lunas')
+      }
+    } catch {
+      toast.error('Gagal menandai lunas')
+    } finally {
+      setLunasBusy(false)
+      setLunasTarget(null)
+    }
+  }
 
   // Izin grup: anggota tanpa centangan "Profit (Laba Invoice)" tidak melihat profit
   const [bisaLihatProfit, setBisaLihatProfit] = useState(true)
@@ -2064,6 +2166,7 @@ function InvoiceRiwayatView({ onOpenDetail, onCreate }: { onOpenDetail: (id: str
                           <TableHead>Status</TableHead>
                           <TableHead className="text-center">Jumlah Item</TableHead>
                           <TableHead className="text-right">Total</TableHead>
+                          <TableHead className="text-center">Aksi</TableHead>
                           <TableHead className="w-10"><span className="sr-only">Buka detail</span></TableHead>
                         </TableRow>
                       </TableHeader>
@@ -2104,6 +2207,33 @@ function InvoiceRiwayatView({ onOpenDetail, onCreate }: { onOpenDetail: (id: str
                                 <TableCell><StatusBadge status={st} /></TableCell>
                                 <TableCell className="text-center tabular-nums">{info.itemCount || '-'}</TableCell>
                                 <TableCell className="text-right font-semibold whitespace-nowrap">{formatRupiah(info.totalHarga)}</TableCell>
+                                <TableCell className="whitespace-nowrap">
+                                  {/* Aksi — stopPropagation agar klik baris (Detail) tidak terpicok */}
+                                  <div className="flex items-center justify-center gap-1" onClick={(e) => e.stopPropagation()}>
+                                    {onEdit && (
+                                      <button
+                                        type="button"
+                                        aria-label={`Edit invoice ${entry.nomor || ''}`}
+                                        title="Edit invoice"
+                                        onClick={(e) => { e.stopPropagation(); onEdit(entry.id, (info.dpPercent || 0) > 0 || (info.dp || 0) > 0) }}
+                                        className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-violet-50 hover:text-violet-700"
+                                      >
+                                        <SquarePen className="h-3.5 w-3.5" />
+                                      </button>
+                                    )}
+                                    {st === 'belum' && (
+                                      <button
+                                        type="button"
+                                        aria-label={`Tandai lunas invoice ${entry.nomor || ''}`}
+                                        title="Tandai Lunas"
+                                        onClick={(e) => { e.stopPropagation(); setLunasTarget(entry) }}
+                                        className="inline-flex h-7 items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 text-[11px] font-semibold text-emerald-700 transition-colors hover:bg-emerald-100"
+                                      >
+                                        <CheckCircle2 className="h-3 w-3" /> Lunas
+                                      </button>
+                                    )}
+                                  </div>
+                                </TableCell>
                                 <TableCell>
                                   <ChevronRight className="h-4 w-4 text-stone-400" aria-hidden="true" />
                                 </TableCell>
@@ -2146,6 +2276,22 @@ function InvoiceRiwayatView({ onOpenDetail, onCreate }: { onOpenDetail: (id: str
                                     <TableCell className="text-right whitespace-nowrap text-muted-foreground">
                                       {formatRupiah(cInfo.totalHarga)}
                                     </TableCell>
+                                    <TableCell className="whitespace-nowrap">
+                                      {/* Aksi baris PEL — hanya tombol Lunas (edit pelunasan via tab Pelunasan) */}
+                                      <div className="flex items-center justify-center gap-1" onClick={(e) => e.stopPropagation()}>
+                                        {cSt === 'belum' && (
+                                          <button
+                                            type="button"
+                                            aria-label={`Tandai lunas pelunasan ${child.nomor || ''}`}
+                                            title="Tandai Lunas"
+                                            onClick={(e) => { e.stopPropagation(); setLunasTarget(child) }}
+                                            className="inline-flex h-7 items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 text-[11px] font-semibold text-emerald-700 transition-colors hover:bg-emerald-100"
+                                          >
+                                            <CheckCircle2 className="h-3 w-3" /> Lunas
+                                          </button>
+                                        )}
+                                      </div>
+                                    </TableCell>
                                     <TableCell>
                                       <ChevronRight className="h-4 w-4 text-stone-300" aria-hidden="true" />
                                     </TableCell>
@@ -2168,10 +2314,15 @@ function InvoiceRiwayatView({ onOpenDetail, onCreate }: { onOpenDetail: (id: str
                     const st = getInvoiceStatus(info)
                     return (
                       <div key={entry.id} className="space-y-1.5">
-                        <button
+                        {/* Kartu klik → Detail; tombol aksi di dalam kartu memakai
+                            stopPropagation agar tidak ikut membuka Detail. */}
+                        <div
+                          role="button"
+                          tabIndex={0}
                           onClick={() => onOpenDetail(entry.id)}
+                          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpenDetail(entry.id) } }}
                           aria-label={`Buka invoice ${entry.nomor || ''}`}
-                          className="w-full text-left"
+                          className="w-full text-left cursor-pointer"
                         >
                           <div className="rounded-xl border border-stone-200 bg-white p-4 space-y-2 transition-colors active:bg-stone-50 hover:border-stone-300">
                             <div className="flex items-start justify-between gap-2">
@@ -2196,17 +2347,45 @@ function InvoiceRiwayatView({ onOpenDetail, onCreate }: { onOpenDetail: (id: str
                               </span>
                               <span className="font-semibold text-right break-all">{formatRupiah(info.totalHarga)}</span>
                             </div>
+                            {/* Aksi: Edit + Lunas */}
+                            <div className="mt-1 pt-2 border-t border-stone-100 flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
+                              {onEdit && (
+                                <button
+                                  type="button"
+                                  aria-label={`Edit invoice ${entry.nomor || ''}`}
+                                  title="Edit invoice"
+                                  onClick={(e) => { e.stopPropagation(); onEdit(entry.id, (info.dpPercent || 0) > 0 || (info.dp || 0) > 0) }}
+                                  className="inline-flex min-h-[36px] items-center gap-1 rounded-md border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-violet-700"
+                                >
+                                  <SquarePen className="h-3 w-3" /> Edit
+                                </button>
+                              )}
+                              {st === 'belum' && (
+                                <button
+                                  type="button"
+                                  aria-label={`Tandai lunas invoice ${entry.nomor || ''}`}
+                                  title="Tandai Lunas"
+                                  onClick={(e) => { e.stopPropagation(); setLunasTarget(entry) }}
+                                  className="inline-flex min-h-[36px] items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 transition-colors hover:bg-emerald-100"
+                                >
+                                  <CheckCircle2 className="h-3 w-3" /> Lunas
+                                </button>
+                              )}
+                            </div>
                           </div>
-                        </button>
+                        </div>
                         {group.children.map((child) => {
                           const cInfo = parseDocInfo(child)
                           const cSt = getInvoiceStatus(cInfo)
                           return (
-                            <button
+                            <div
                               key={child.id}
+                              role="button"
+                              tabIndex={0}
                               onClick={() => onOpenDetail(child.id)}
+                              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpenDetail(child.id) } }}
                               aria-label={`Buka pelunasan ${child.nomor || ''}`}
-                              className="w-full text-left"
+                              className="w-full text-left cursor-pointer"
                             >
                               <div className="ml-4 rounded-xl border border-emerald-200 bg-emerald-50/50 p-3 space-y-1.5 transition-colors active:bg-stone-50 dark:border-emerald-900 dark:bg-emerald-950/20">
                                 <div className="flex items-start justify-between gap-2">
@@ -2231,8 +2410,22 @@ function InvoiceRiwayatView({ onOpenDetail, onCreate }: { onOpenDetail: (id: str
                                   </span>
                                   <span className="font-semibold text-right break-all text-emerald-700">{formatRupiah(cInfo.totalHarga)}</span>
                                 </div>
+                                {/* Aksi baris PEL — hanya tombol Lunas */}
+                                {cSt === 'belum' && (
+                                  <div className="pt-1.5 border-t border-emerald-100 flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
+                                    <button
+                                      type="button"
+                                      aria-label={`Tandai lunas pelunasan ${child.nomor || ''}`}
+                                      title="Tandai Lunas"
+                                      onClick={(e) => { e.stopPropagation(); setLunasTarget(child) }}
+                                      className="inline-flex min-h-[36px] items-center gap-1 rounded-md border border-emerald-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-emerald-700 transition-colors hover:bg-emerald-100"
+                                    >
+                                      <CheckCircle2 className="h-3 w-3" /> Lunas
+                                    </button>
+                                  </div>
+                                )}
                               </div>
-                            </button>
+                            </div>
                           )
                         })}
                       </div>
@@ -2626,6 +2819,30 @@ function InvoiceRiwayatView({ onOpenDetail, onCreate }: { onOpenDetail: (id: str
             </>
           )
         )}
+
+        {/* Konfirmasi tandai lunas dari kolom Aksi Riwayat Invoice —
+            di luar kondisi tab agar tersedia di tab Riwayat Invoice. */}
+        <AlertDialog open={lunasTarget !== null} onOpenChange={(o) => { if (!o) setLunasTarget(null) }}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Tandai invoice lunas?</AlertDialogTitle>
+              <AlertDialogDescription>
+                {lunasTarget && lunasTarget.docType === 'invoice-pelunasan'
+                  ? <>Invoice Pelunasan {lunasTarget.nomor} ditandai lunas hari ini. Invoice DP pemiliknya ikut ditandai lunas.</>
+                  : <>Sisa pembayaran invoice {lunasTarget?.nomor} dianggap dibayar penuh pada hari ini. Invoice Pelunasan tertaut (jika ada) ikut ditandai lunas.</>}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={lunasBusy}>Batal</AlertDialogCancel>
+              <AlertDialogAction
+                className="bg-violet-600 hover:bg-violet-700"
+                onClick={(e) => { e.preventDefault(); void handleQuickLunas() }}
+              >
+                {lunasBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Ya, Tandai Lunas'}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </>
   )
@@ -2642,6 +2859,10 @@ export default function InvoicePage() {
   // Invoice DP yang di-preselect di editor Pelunasan — diisi dari deep-link
   // ?pelunasan=<id> atau tombol "Buat Invoice Pelunasan" di Detail Invoice.
   const [pelunasanInvoiceId, setPelunasanInvoiceId] = useState<string | null>(null)
+  // Mode EDIT dari kolom Aksi Riwayat Invoice — id invoice yang dimuat ke
+  // InvoiceEditor (Simpan jadi Update/PUT, bukan dokumen baru).
+  const [editInvoiceId, setEditInvoiceId] = useState<string | null>(null)
+  const resetDocument = useDokuproStore((s) => s.resetDocument)
 
   // Deep-link dari Beranda: /invoice?detail=<id> → langsung buka Detail Invoice.
   // /invoice?buat=1 → langsung buka layar "Buat Invoice Baru".
@@ -2687,6 +2908,21 @@ export default function InvoicePage() {
     }
   }
 
+  // Edit invoice dari kolom Aksi Riwayat Invoice — buka layar Buat Invoice
+  // dengan data invoice terpilih dimuat ke editor (tab DP/Regular menyesuaikan
+  // tipe invoice agar input DP tampil utk invoice DP). Ditangani InvoiceEditor
+  // via prop editInvoiceId (muat data + aktifkan mode Update/PUT).
+  const openEdit = (invoiceId: string, isDp: boolean) => {
+    setDetailId(null)
+    setPelunasanInvoiceId(null)
+    setCreateMode(isDp ? 'dp' : 'regular')
+    setEditInvoiceId(invoiceId)
+    setShowCreate(true)
+    if (typeof window !== 'undefined' && window.location.search) {
+      window.history.replaceState({ ...(window.history.state || {}) }, '', '/invoice')
+    }
+  }
+
   // Tutup detail + bersihkan query param agar refresh tidak membuka detail lagi.
   const closeDetail = () => {
     setDetailId(null)
@@ -2700,6 +2936,13 @@ export default function InvoicePage() {
   const closeCreate = () => {
     setShowCreate(false)
     setPelunasanInvoiceId(null)
+    // Sesi EDIT ditutup tanpa menyimpan → reset form ke kondisi baru agar
+    // "Buat Invoice" berikutnya tidak menampilkan sisa data invoice yang
+    // diedit (nomor lama + item lama) dan terlanjur dianggap dokumen baru.
+    if (editInvoiceId) {
+      setEditInvoiceId(null)
+      resetDocument('invoice')
+    }
     if (typeof window !== 'undefined' && window.location.search) {
       // Pertahankan state history (Next.js + dsAppIdx) — hanya bersihkan query.
       window.history.replaceState({ ...(window.history.state || {}) }, '', '/invoice')
@@ -2764,7 +3007,12 @@ export default function InvoicePage() {
             ) : (
               <InvoiceEditor
                 dpDisabled={createMode === 'regular'}
+                editInvoiceId={editInvoiceId ?? undefined}
                 onSaved={(id) => {
+                  // Selesai (create/update/409) → tutup layar buat, reset form
+                  // agar sesi berikutnya mulai bersih, lalu buka Detail Invoice.
+                  setEditInvoiceId(null)
+                  resetDocument('invoice')
                   setShowCreate(false)
                   setDetailId(id)
                 }}
@@ -2776,6 +3024,7 @@ export default function InvoicePage() {
         <div className="print:hidden">
           <InvoiceRiwayatView
             onOpenDetail={(id) => setDetailId(id)}
+            onEdit={openEdit}
             onCreate={() => setShowCreate(true)}
           />
         </div>

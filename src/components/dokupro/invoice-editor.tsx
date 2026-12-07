@@ -103,7 +103,7 @@ interface RiwayatOngkosCetakItem {
 }
 
 
-export function InvoiceEditor({ dpDisabled = false, onSaved }: { dpDisabled?: boolean; onSaved?: (id: string) => void }) {
+export function InvoiceEditor({ dpDisabled = false, editInvoiceId, onSaved }: { dpDisabled?: boolean; editInvoiceId?: string; onSaved?: (id: string) => void }) {
   const invoice = useDokuproStore((s) => s.invoice);
   const setInvoice = useDokuproStore((s) => s.setInvoice);
   const resetDocument = useDokuproStore((s) => s.resetDocument);
@@ -393,12 +393,15 @@ export function InvoiceEditor({ dpDisabled = false, onSaved }: { dpDisabled?: bo
   const fetchNextNumber = useCallback(() => {
     // Read current editingId from store to avoid stale closure
     const currentEditingId = useDokuproStore.getState().invoiceEditingId;
-    if (currentEditingId) return; // Don't overwrite nomor when editing
+    // Jangan timpa nomor saat mode edit (dari kolom Aksi Riwayat Invoice —
+    // editInvoiceId) maupun saat editingId store sudah terisi: nomor invoice
+    // existing harus dipertahankan.
+    if (currentEditingId || editInvoiceId) return; // Don't overwrite nomor when editing
     fetch('/api/history?preview=next-number&docType=invoice', { headers: getAuthHeaders() })
       .then(res => res.ok ? res.json() : null)
       .then(data => { if (data?.nextNumber) setInvoice((prev) => ({ ...prev, nomor: data.nextNumber })) })
       .catch(() => {});
-  }, [setInvoice]);
+  }, [setInvoice, editInvoiceId]);
 
   useEffect(() => { fetchNextNumber() }, [fetchNextNumber]);
 
@@ -408,6 +411,100 @@ export function InvoiceEditor({ dpDisabled = false, onSaved }: { dpDisabled?: bo
     window.addEventListener('dokupro:history-updated', handler);
     return () => { window.removeEventListener('dokupro:history-updated', handler) };
   }, [fetchNextNumber]);
+
+  // ===== MODE EDIT (dari kolom Aksi Riwayat Invoice) =====
+  // Muat invoice existing ke form + aktifkan mode Update (invoiceEditingId di
+  // store) sehingga tombol Simpan di DocumentActionButtons melakukan PUT ke
+  // record yang sama, bukan membuat dokumen baru. Data lengkap dimuat: nomor,
+  // tanggal, referensi, client, item (harga/modal/manualHarga), ppn, dp
+  // (persen + nominal), catatan, jatuh tempo, cara/tanggal pembayaran, bukti.
+  const editLoadedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!editInvoiceId) return;
+    if (editLoadedRef.current === editInvoiceId) return;
+    editLoadedRef.current = editInvoiceId;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/history/${editInvoiceId}`, { headers: getAuthHeaders() });
+        if (!res.ok || cancelled) return;
+        const json = await res.json();
+        const e = json?.data as { id?: string; nomor?: string; tanggal?: string; pihakKedua?: string; dataJson?: string } | undefined;
+        if (!e?.dataJson) {
+          toast.error('Invoice tidak ditemukan untuk diedit');
+          return;
+        }
+        const p = JSON.parse(e.dataJson) as {
+          nomor?: string;
+          tanggal?: string;
+          referensi?: string;
+          client?: { nama?: string; kontak?: string; alamat?: string };
+          items?: Array<{ id?: string; deskripsi?: string; qty?: number; satuan?: string; harga?: number; modal?: number; manualHarga?: boolean }>;
+          ppn?: number;
+          dp?: number;
+          dpAmount?: number;
+          catatan?: string;
+          tanggalJatuhTempo?: string;
+          caraPembayaran?: string;
+          tanggalGiro?: string;
+          tanggalPembayaran?: string;
+          buktiPembayaran?: string;
+          uangCapek?: number;
+          originalTotal?: number;
+          lunas?: boolean;
+          tanggalPelunasan?: string;
+        };
+        const items: InvoiceData['items'] = (p.items || []).map((it, i) => ({
+          id: it.id || `item-${i}`,
+          deskripsi: it.deskripsi || '',
+          qty: it.qty || 0,
+          satuan: it.satuan || '',
+          harga: it.harga || 0,
+          ...(it.modal !== undefined ? { modal: it.modal } : {}),
+          ...(it.manualHarga !== undefined ? { manualHarga: it.manualHarga } : {}),
+        }));
+        const nama = p.client?.nama || e.pihakKedua || '';
+        // Set ref nama SEBELUM setInvoice agar efek repricing (perubahan
+        // customer) tidak menganggap nama berubah — data dimuat = nama awal.
+        prevClientNameRef.current = nama;
+        setClientInput(nama);
+        setReferensiInput(p.referensi || '');
+        setInvoice((prev) => ({
+          ...prev,
+          type: 'invoice',
+          nomor: p.nomor || e.nomor || prev.nomor,
+          tanggal: p.tanggal || e.tanggal || prev.tanggal,
+          referensi: p.referensi || '',
+          client: {
+            nama,
+            kontak: p.client?.kontak || '',
+            alamat: p.client?.alamat || '',
+          },
+          items,
+          ppn: typeof p.ppn === 'number' ? p.ppn : prev.ppn,
+          dp: p.dp || 0,
+          dpAmount: p.dpAmount,
+          catatan: p.catatan || '',
+          tanggalJatuhTempo: p.tanggalJatuhTempo || '',
+          caraPembayaran: (p.caraPembayaran || '') as InvoiceData['caraPembayaran'],
+          tanggalGiro: p.tanggalGiro || '',
+          tanggalPembayaran: p.tanggalPembayaran || '',
+          buktiPembayaran: p.buktiPembayaran || '',
+          uangCapek: p.uangCapek,
+          originalTotal: p.originalTotal,
+          lunas: p.lunas === true,
+          tanggalPelunasan: p.tanggalPelunasan || '',
+        }));
+        setInvoiceEditingId(editInvoiceId);
+        toast.info(`Mengedit invoice ${p.nomor || e.nomor || ''}`, {
+          description: 'Ubah data lalu klik Update untuk menyimpan perubahan.',
+        });
+      } catch {
+        toast.error('Gagal memuat invoice untuk diedit');
+      }
+    })();
+    return () => { cancelled = true };
+  }, [editInvoiceId, setInvoice, setInvoiceEditingId]);
 
   // Mode Regular (dpDisabled): paksa DP = 0 dan sembunyikan input DP
   useEffect(() => {

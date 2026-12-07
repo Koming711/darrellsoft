@@ -40,18 +40,24 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'docType, dataJson wajib diisi' }, { status: 400 });
     }
 
-    // Check for duplicate: same docType + same content (within user's own records)
+    // Check for duplicate: same docType + same content + SAME DATE (within user's own records)
+    // PENTING: tanggal adalah bagian dari fingerprint. Tanpa tanggal, pesanan
+    // ulang (repeat order) — customer & item sama di tanggal berbeda — salah
+    // dianggap duplikat (409) sehingga invoice baru tidak pernah tersimpan dan
+    // tidak muncul di riwayat. Isi sama + tanggal sama = hampir pasti
+    // double-submit → tetap ditolak; isi sama + tanggal beda = dokumen sah.
     const parsed = JSON.parse(dataJson);
     const items = parsed.items || [];
     const client = parsed.client || parsed.penerima || parsed.pemasok || {};
     const pihakNama = client.nama || pihakKedua || '-';
+    const docTanggal = tanggal || parsed.tanggal || '';
 
     // Build a content-based fingerprint (without nomor — same content = duplicate)
     const itemFingerprint = items.map((it: any) =>
       `${it.deskripsi || ''}|${it.qty || 0}|${it.harga || 0}`
     ).join(';;');
 
-    const fingerprint = `${docType}||${pihakNama}||${itemFingerprint}`;
+    const fingerprint = `${docType}||${pihakNama}||${docTanggal}||${itemFingerprint}`;
 
     // Only check THIS user's records for duplicates (exclude sampah —
     // a soft-deleted document must not block re-creating the same content)
@@ -66,12 +72,13 @@ export async function POST(req: NextRequest) {
         const existItems = existParsed.items || [];
         const existClient = existParsed.client || existParsed.penerima || existParsed.pemasok || {};
         const existPihakNama = existClient.nama || existing.pihakKedua || '-';
-        const existFingerprint = `${existing.docType}||${existPihakNama}||${existItems.map((it: any) =>
+        const existTanggal = existing.tanggal || existParsed.tanggal || '';
+        const existFingerprint = `${existing.docType}||${existPihakNama}||${existTanggal}||${existItems.map((it: any) =>
           `${it.deskripsi || ''}|${it.qty || 0}|${it.harga || 0}`
         ).join(';;')}`;
 
         if (fingerprint === existFingerprint) {
-          return NextResponse.json({ error: 'Data sudah ada di riwayat, tidak disimpan ulang.', duplicate: true, id: existing.id }, { status: 409 });
+          return NextResponse.json({ error: 'Dokumen dengan isi yang sama pada tanggal yang sama sudah ada di riwayat.', duplicate: true, id: existing.id }, { status: 409 });
         }
       } catch {
         // If parsing fails for this record, skip and check next
