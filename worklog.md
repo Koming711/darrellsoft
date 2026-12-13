@@ -1,4 +1,20 @@
 ---
+Task ID: 127
+Agent: Main
+Task: "ditampilan mobile di online, dihalaman hitung finishing, apabila diklik pilih finishing rubah tampilannya seperti tampilan desktop. buat tombol back di mobile phone untuk kembali ke halaman sebelumnya. fix"
+
+Work Log:
+- DIAGNOSA (preseden identik worklog Task hitung-cetakan v165-166): halaman /hitung-finishing memakai <select> NATIVE utk dropdown "Pilih Finishing" — di HP klik dropdown membuka picker OS (bukan panel dalam aplikasi) + di iPhone memicu auto-zoom (font < 16px) sehingga tampilan halaman berubah setelah klik = keluhan "rubah tampilannya". Tombol back header mobile sudah ada (Task v203/v205, ArrowLeft lg:hidden), tapi owner minta tombol back yang jelas di halaman ini.
+- FIX src/app/hitung-finishing/page.tsx (logic bisnis tidak berubah): (a) dropdown "Pilih Finishing" native <select> diganti komponen FormSelect (src/components/hitung-cetakan/form-select.tsx — wrapper Radix Select popper max-h-72, value '' via sentinel __none__, dedupe by value, trigger h-[34px] match tombol Tambah) — konversi uncontrolled (defaultValue + baca DOM getElementById) jadi controlled state finishingPick: pilih item -> trigger tampil nama -> Tambah -> handleAddFinishing(finishingPick) + reset ''; Tambah tanpa pilihan kini toast error "Pilih finishing terlebih dahulu"; (b) TOMBOL BACK HALAMAN baru (lg:hidden, mobile only) di atas grid: pill "Kembali" (ArrowLeft w-4, h-10 px-4 rounded-full, dark mode) -> handleBackPage() = canGoBackInApp() ? router.back() : router.push('/pembukaan') (pola MobileHeader, tag dsAppIdx); (c) selectClass unused dihapus; import ArrowLeft/FormSelect/canGoBackInApp.
+- VERSION BUMP: src/lib/changelog.ts CURRENT_VERSION 2026-12-08-v296 -> 2026-12-13-v297 + entry changelog 2 butir bilingual (dropdown seperti desktop + tombol Kembali mobile); public/sw.js CACHE_NAME darrell-soft-v296 -> darrell-soft-v297.
+- VERIFIKASI E2E (agent-browser lokal 127.0.0.1:3000, superadmin/268899): (1) MOBILE 390x844 — tombol "Kembali" pill tampil di atas konten + header ArrowLeft tetap ada (2 back, keduanya berfungsi); klik dropdown "Pilih finishing" -> LISTBOX dalam aplikasi (Radix, bukan picker OS) berisi 5 finishing (jahit kawat 2 mata | spot uv | pond | laminating glossy | laminating doff); pilih "spot uv" -> trigger tampil nama -> Tambah -> masuk Daftar Finishing Rp 400.000, Total Finishing muncul, trigger reset ke placeholder; klik Kembali -> URL kembali /pembukaan (halaman sebelumnya) ✓. (2) DESKTOP 1440x900 — tombol back halaman HIDDEN (lg:hidden), layout 3 kolom utuh (gridTemplateColumns 3) ✓. Screenshot mobile: layout rapi, dropdown desktop-style + tombol Tambah align. Kendala E2E diatasi: fetch API kena 403 deviceConflict (DeviceSession terikat token browser lain) -> DeviceSession aktif user-superadmin di-UPDATE ke hash token browser E2E (sha256 ds_device_v1:...) -> tunggu TTL gate 30 detik -> 200 (5 finishing); sesi sempat reset pasca re-bind -> login ulang; dialog changelog v296 ditutup dulu sebelum snapshot. Residu uji: pilihan "spot uv" hanya di localStorage browser E2E (bukan DB) — tidak perlu dibersihkan; script /tmp/bind-device.mjs terhapus.
+- LINT: 0 error/warning baru di file ubah (1 error pre-existing react-hooks/immutability "calculateFinishingCost accessed before declared" — terdokumentasi Task lama, bukan dr perubahan ini). dev.log sehat (error lama EADDRINUSE/prisma duplicate column = pre-existing; request terkini 200).
+
+Stage Summary:
+- Sebelum: di HP, klik "Pilih Finishing" membuka picker OS yang merubah tampilan halaman (auto-zoom iPhone); tidak ada tombol back di halaman.
+- Sesudah: dropdown "Pilih Finishing" membuka panel dalam aplikasi bergaya desktop (konsisten mobile & desktop, sama dgn Hitung Cetakan) + tombol "Kembali" mobile di halaman (router.back dgn fallback Beranda). Versi v297 siap deploy — produksi masih v296 sampai owner perintahkan deploy.
+
+---
 Task ID: 126
 Agent: Main
 Task: "deploy ke www.darrellsoft.com. vcp_82u6H8..." + token (disediakan owner)

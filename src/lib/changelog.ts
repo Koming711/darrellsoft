@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-12-08-v296'
+export const CURRENT_VERSION = '2026-12-13-v297'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,24 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-12-13-v297',
+    date: { id: '13 Desember 2026', en: '13 December 2026' },
+    title: {
+      id: 'Hitung Finishing Mobile: Dropdown Seperti Desktop + Tombol Kembali',
+      en: 'Mobile Finishing Calculator: Desktop-style Dropdown + Back Button',
+    },
+    items: [
+      {
+        id: 'Di HP, klik "Pilih Finishing" tidak lagi membuka picker bawaan yang merubah tampilan halaman — sekarang membuka panel dropdown dalam aplikasi yang tampilan & perilakunya sama seperti desktop (sama dengan halaman Hitung Cetakan)',
+        en: 'On phones, tapping "Pilih Finishing" no longer opens the native picker that changes the page appearance — it now opens an in-app dropdown panel that looks and behaves exactly like desktop (same as the Hitung Cetakan page)',
+      },
+      {
+        id: 'Tombol "Kembali" baru di halaman Hitung Finishing (khusus mobile) untuk kembali ke halaman sebelumnya dengan cepat',
+        en: 'New "Kembali" (Back) button on the Finishing Calculator page (mobile only) to quickly return to the previous page',
+      },
+    ],
+  },
   {
     version: '2026-12-08-v296',
     date: { id: '8 Desember 2026', en: '8 December 2026' },

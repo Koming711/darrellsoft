@@ -1,6 +1,8 @@
 'use client'
 
-import { Layers, Plus, Trash2, FileText, RotateCcw, Calculator, Ruler, Info, MessageCircle, History, Save, UserSearch, RefreshCw } from 'lucide-react'
+import { Layers, Plus, Trash2, FileText, RotateCcw, Calculator, Ruler, Info, MessageCircle, History, Save, UserSearch, RefreshCw, ArrowLeft } from 'lucide-react'
+import { FormSelect } from '@/components/hitung-cetakan/form-select'
+import { canGoBackInApp } from '@/lib/app-history'
 import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { DashboardLayout } from '@/components/dashboard-layout'
@@ -30,7 +32,6 @@ interface SelectedFinishing {
 
 const STORAGE_KEY = 'darrellpos-hitung-finishing'
 const inputClass = 'w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors'
-const selectClass = 'w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors bg-card appearance-none cursor-pointer'
 const labelClass = 'flex items-center gap-1.5 text-xs font-medium text-slate-700 mb-1.5'
 
 // Kartu riwayat (mobile) — 1 halaman fit to mobile, CRUD (Restore/Hapus) selalu bisa diakses
@@ -113,6 +114,10 @@ export default function HitungFinishingPage() {
   const [lebarCm, setLebarCm] = useState('')
   const [tinggiCm, setTinggiCm] = useState('')
   const [mounted, setMounted] = useState(false)
+  // Pilihan finishing sementara (sebelum tombol Tambah ditekan) — dropdown
+  // memakai FormSelect (panel dalam-app) supaya di HP tidak membuka picker OS
+  // yang merubah tampilan halaman; tampilan & perilaku konsisten dgn desktop.
+  const [finishingPick, setFinishingPick] = useState('')
   const [savingRiwayat, setSavingRiwayat] = useState(false)
   const [restoredRiwayatId, setRestoredRiwayatId] = useState<string | null>(null)
   const [riwayatList, setRiwayatList] = useState<any[]>([])
@@ -397,6 +402,18 @@ export default function HitungFinishingPage() {
     toast.success(`${finishing.name} ditambahkan`)
   }
 
+  // Tombol back di halaman (mobile only): kembali ke halaman sebelumnya.
+  // Sama dengan MobileHeader — router.back() saat ada riwayat in-app
+  // (tag dsAppIdx), fallback Beranda saat cold-start PWA/refresh agar
+  // aplikasi tidak tertutup.
+  const handleBackPage = () => {
+    if (canGoBackInApp()) {
+      router.back()
+    } else {
+      router.push('/pembukaan')
+    }
+  }
+
   const handleRemoveFinishing = (finishingId: string) => {
     const removed = selectedFinishings.find(sf => sf.finishing.id === finishingId)
     setSelectedFinishings(selectedFinishings.filter(sf => sf.finishing.id !== finishingId))
@@ -612,6 +629,14 @@ export default function HitungFinishingPage() {
       {/* Hidden WA link untuk reuse tab */}
       <a ref={waLinkRef} target="wa" rel="noopener noreferrer" style={{ display: 'none' }} />
       <div className="max-w-[1400px] mx-auto">
+        {/* Tombol back halaman (mobile only) — kembali ke halaman sebelumnya */}
+        <button
+          onClick={handleBackPage}
+          aria-label={t('kembali')}
+          className="lg:hidden mb-3 inline-flex items-center gap-2 h-10 px-4 rounded-full border border-slate-300 bg-card text-sm font-semibold text-slate-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 active:bg-slate-100 dark:active:bg-zinc-800 transition-colors"
+        >
+          <ArrowLeft className="w-4 h-4" /> {t('kembali')}
+        </button>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
 
           {/* ========== KOLOM 1: INFORMASI ========== */}
@@ -676,16 +701,23 @@ export default function HitungFinishingPage() {
             <SectionHeader icon={<Layers className="w-3.5 h-3.5 text-rose-600" />} label="Pilih Finishing" badge={selectedFinishings.length} />
             <div className="px-4 py-3">
               <div className="flex gap-2">
-                <select id="finishing-select" className={selectClass} defaultValue="">
-                  <option value="">-- Pilih finishing --</option>
-                  {finishings.filter(f => !selectedFinishings.find(sf => sf.finishing.id === f.id)).map((f) => (
-                    <option key={f.id} value={f.id}>{f.name}</option>
-                  ))}
-                </select>
+                <FormSelect
+                  value={finishingPick}
+                  onValueChange={setFinishingPick}
+                  options={finishings.filter(f => !selectedFinishings.find(sf => sf.finishing.id === f.id)).map((f) => ({ value: f.id, label: f.name }))}
+                  placeholder="-- Pilih finishing --"
+                  id="finishing-select"
+                  ariaLabel="Pilih finishing"
+                  className="h-[34px]"
+                />
                 <Button
                   onClick={() => {
-                    const s = document.getElementById('finishing-select') as HTMLSelectElement
-                    if (s) { handleAddFinishing(s.value); s.value = '' }
+                    if (finishingPick) {
+                      handleAddFinishing(finishingPick)
+                      setFinishingPick('')
+                    } else {
+                      toast.error('Pilih finishing terlebih dahulu')
+                    }
                   }}
                   className="h-[34px] px-3 bg-rose-600 hover:bg-rose-700 text-white text-xs flex-shrink-0"
                   size="sm"
