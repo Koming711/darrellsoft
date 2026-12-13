@@ -11,6 +11,7 @@ import { toast } from 'sonner'
 import { useLanguage } from '@/contexts/language-context'
 import { openWhatsApp } from '@/lib/whatsapp-business'
 import { useDataChange } from '@/hooks/use-data-change'
+import { FormSelect } from '@/components/hitung-cetakan/form-select'
 
 // === Interfaces ===
 interface PrintingCost {
@@ -28,7 +29,6 @@ interface PrintingCost {
 
 // === CSS Classes ===
 const inputClass = 'w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors'
-const selectClass = 'w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors bg-card appearance-none cursor-pointer'
 const labelClass = 'flex items-center gap-1.5 text-xs font-medium text-slate-700 mb-1.5'
 
 // Kartu riwayat (mobile) — 1 halaman fit to mobile, CRUD (Restore/Hapus) selalu bisa diakses
@@ -626,12 +626,13 @@ Harga/Lembar: ${fmt(qty > 0 ? Math.round(calculations.grandTotal / qty) : 0)}`
               <div className="px-4 py-3 space-y-3">
                 <div>
                   <label className={labelClass}>Mesin</label>
-                  <select value={selectedMachineId} onChange={(e) => { setSelectedMachineId(e.target.value); setHargaPlat('') }} className={selectClass}>
-                    <option value="">Pilih mesin</option>
-                    {printingCosts.map((m) => (
-                      <option key={m.id} value={m.id}>{m.machineName}</option>
-                    ))}
-                  </select>
+                  <FormSelect
+                    value={selectedMachineId}
+                    onValueChange={(v) => { setSelectedMachineId(v); setHargaPlat('') }}
+                    ariaLabel="Mesin"
+                    placeholder="Pilih mesin"
+                    options={printingCosts.map((m) => ({ value: m.id, label: m.machineName }))}
+                  />
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
@@ -673,12 +674,13 @@ Harga/Lembar: ${fmt(qty > 0 ? Math.round(calculations.grandTotal / qty) : 0)}`
               <div className="px-4 py-3 space-y-3">
                 <div>
                   <label className={labelClass}>Mesin</label>
-                  <select value={selectedMachineId2} onChange={(e) => { setSelectedMachineId2(e.target.value); setHargaPlat2('') }} className={selectClass}>
-                    <option value="">Pilih mesin</option>
-                    {printingCosts.map((m) => (
-                      <option key={m.id} value={m.id}>{m.machineName}</option>
-                    ))}
-                  </select>
+                  <FormSelect
+                    value={selectedMachineId2}
+                    onValueChange={(v) => { setSelectedMachineId2(v); setHargaPlat2('') }}
+                    ariaLabel="Mesin 2"
+                    placeholder="Pilih mesin"
+                    options={printingCosts.map((m) => ({ value: m.id, label: m.machineName }))}
+                  />
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">

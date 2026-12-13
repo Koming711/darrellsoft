@@ -9,12 +9,15 @@
  * aktif (edit saja), validasi & toast sama. Save tetap via apiFetch
  * /api/customers (POST/PUT).
  *
- * Mobile: bila perangkat mendukung Web Contact Picker API (Chrome Android),
- * tampil tombol "Isi dari Phone Book" — pilih kontak dari phone book HP,
- * nama + nomor telepon terisi otomatis. Kolom tetap bisa diketik/diedit
- * manual kapan saja. Di perangkat yang tidak mendukung (desktop / iOS
- * Safari) tombol tidak tampil dan tetap ketik manual; autocomplete
- * name/tel membantu saran isi bawaan keyboard.
+ * Mobile: tombol "Phone Book" SELALU tampil (semua perangkat) — membuka
+ * HALAMAN phone book realtime (PhoneBookDialog) berisi daftar pelanggan
+ * tersimpan yang selalu segar (socket realtime + polling ringan); ketuk
+ * kontak → nama + nomor telepon terisi otomatis. Di Chrome Android tersedia
+ * pula tombol "Ambil dari Kontak HP…" DI DALAM halaman phone book tsb —
+ * membuka halaman "Kontak HP" dengan TAMPILAN SAMA seperti phone book
+ * (pencarian + daftar bergaya identik) berisi kontak yang diambil dari
+ * perangkat (Web Contact Picker API). Kolom tetap bisa diketik/diedit
+ * manual kapan saja.
  *
  * Layout KOMPAK fit-to-mobile: kode otomatis cukup di baris deskripsi
  * (tanpa field disabled), Telepon+Email sejajar 1 baris, tombol Batal &
@@ -28,6 +31,10 @@ import { toast } from 'sonner'
 import { apiFetch } from '@/lib/client'
 import { notifyDataChange } from '@/lib/data-sync'
 import type { Customer } from '@/lib/types'
+import {
+  PhoneBookDialog,
+  type PhoneBookPick,
+} from '@/components/views/phone-book-dialog'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -59,16 +66,6 @@ function isOfflineQueued(d: unknown): boolean {
     (d as { offlineQueued?: boolean }).offlineQueued === true
   )
 }
-
-/* ==== Web Contact Picker API (Chrome Android) — tipe mini ==== */
-interface PickerContact {
-  name?: string[]
-  tel?: string[]
-}
-interface ContactsManager {
-  select(properties: string[], options?: { multiple?: boolean }): Promise<PickerContact[]>
-}
-type NavigatorWithContacts = Navigator & { contacts?: ContactsManager }
 
 /**
  * Respons API /api/customers (POST & PUT) berupa OBJEK customer LANGSUNG
@@ -125,18 +122,18 @@ export function CustomerFormDialog({
   const [saving, setSaving] = useState(false)
   // Preview kode otomatis (mis. "CUST-006") untuk dialog Tambah.
   const [nextCode, setNextCode] = useState('')
-  // true bila perangkat mendukung Contact Picker API (Chrome Android) —
-  // dicek tiap kali dialog dibuka.
-  const [contactPickable, setContactPickable] = useState(false)
-  // true bila perangkat layar sentuh (HP/tablet) — dipakai utk petunjuk
-  // ketika Contact Picker tidak tersedia.
-  const [isTouchDevice, setIsTouchDevice] = useState(false)
+  // Halaman Phone Book realtime (dibuka dari tombol "Phone Book").
+  const [phoneBookOpen, setPhoneBookOpen] = useState(false)
 
   // Isi form setiap kali dialog dibuka — replika openCreate/openEdit di
   // customers-view (sama persis). Mode tambah juga memuat preview kode
   // berikutnya; jika gagal, biarkan senyap (placeholder saja).
   useEffect(() => {
-    if (!open) return
+    if (!open) {
+      // Popup tertutup → pastikan halaman Phone Book ikut tertutup (defensif).
+      setPhoneBookOpen(false)
+      return
+    }
     if (editing) {
       setForm({
         name: editing.name,
@@ -155,47 +152,13 @@ export function CustomerFormDialog({
     }
   }, [open, editing])
 
-  // Deteksi dukungan Contact Picker API + layar sentuh setiap dialog dibuka.
-  useEffect(() => {
-    if (!open) return
-    setContactPickable(
-      typeof (navigator as NavigatorWithContacts).contacts?.select === 'function'
-    )
-    try {
-      setIsTouchDevice(window.matchMedia('(pointer: coarse)').matches)
-    } catch {
-      setIsTouchDevice(false)
-    }
-  }, [open])
-
-  /** Ambil nama + nomor telepon dari phone book HP (Contact Picker API). */
-  const pickFromPhoneBook = async () => {
-    const contacts = (navigator as NavigatorWithContacts).contacts
-    if (!contacts?.select) {
-      toast.error('Perangkat tidak mendukung pemilih kontak')
-      return
-    }
-    try {
-      const picked = await contacts.select(['name', 'tel'], { multiple: false })
-      // User menutup picker tanpa memilih — biarkan form apa adanya.
-      if (!picked || picked.length === 0) return
-      const name = picked[0]?.name?.[0]?.trim() ?? ''
-      const tel = picked[0]?.tel?.[0]?.trim() ?? ''
-      if (!name && !tel) {
-        toast.error('Kontak tidak memiliki nama / nomor telepon')
-        return
-      }
-      setForm((f) => ({
-        ...f,
-        name: name || f.name,
-        phone: tel || f.phone,
-      }))
-      toast.success('Data kontak dimasukkan — silakan koreksi bila perlu')
-    } catch (e) {
-      // User membatalkan picker bawaan HP — bukan error.
-      if (e instanceof DOMException && e.name === 'AbortError') return
-      toast.error('Gagal mengambil kontak dari phone book')
-    }
+  /** Kontak dipilih di halaman Phone Book (daftar / kontak HP) → isi form. */
+  const applyPicked = (c: PhoneBookPick) => {
+    setForm((f) => ({
+      ...f,
+      name: c.name || f.name,
+      phone: c.phone || f.phone,
+    }))
   }
 
   const handleSave = async () => {
@@ -284,24 +247,17 @@ export function CustomerFormDialog({
             void handleSave()
           }}
         >
-          {contactPickable && (
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-[44px] w-full border-dashed"
-              onClick={() => void pickFromPhoneBook()}
-              disabled={saving}
-            >
-              <BookUser className="mr-2 h-4 w-4" />
-              Isi dari Phone Book
-            </Button>
-          )}
-          {!contactPickable && isTouchDevice && (
-            <p className="-mt-1 text-xs leading-relaxed text-muted-foreground">
-              Isi otomatis dari phone book hanya di aplikasi Chrome (Android) — semua
-              kolom tetap bisa diketik manual.
-            </p>
-          )}
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-[44px] w-full border-dashed"
+            onClick={() => setPhoneBookOpen(true)}
+            disabled={saving}
+            aria-haspopup="dialog"
+          >
+            <BookUser className="mr-2 h-4 w-4" />
+            Phone Book
+          </Button>
           <div className="grid gap-1">
             <Label htmlFor="cust-name">Nama <span className="text-destructive">*</span></Label>
             <Input
@@ -400,6 +356,14 @@ export function CustomerFormDialog({
           </Button>
         </DialogFooter>
       </DialogContent>
+
+      {/* Halaman Phone Book realtime — layar penuh di HP, daftar pelanggan
+          tersimpan; ketuk kontak mengisi Nama & Telepon form di atas. */}
+      <PhoneBookDialog
+        open={phoneBookOpen}
+        onOpenChange={setPhoneBookOpen}
+        onPick={applyPicked}
+      />
     </Dialog>
   )
 }

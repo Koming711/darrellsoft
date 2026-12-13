@@ -16,7 +16,8 @@ export async function GET(request: NextRequest) {
     const user = getServerUser(request)
     const filter = await getDataFilter(user)
 
-    const q = (new URL(request.url).searchParams.get('q') ?? '').trim()
+    const url = new URL(request.url)
+    const q = (url.searchParams.get('q') ?? '').trim()
     const where: Record<string, unknown> = { ...filter }
     if (q) {
       where.OR = [
@@ -24,6 +25,21 @@ export async function GET(request: NextRequest) {
         { code: containsI(q) },
         { phone: containsI(q) },
       ]
+    }
+
+    // Mode PHONE BOOK (halaman phone book realtime di popup Tambah/Edit
+    // Pelanggan): payload ringan — id/code/name/phone SAJA, tanpa query
+    // DocumentHistory & perhitungan invoiceCount. Halaman ini di-poll ringan
+    // + di-refresh realtime, jadi harus secepat & sehemat mungkin.
+    if (url.searchParams.get('phonebook') === '1') {
+      const rows = await db.customer.findMany({
+        where,
+        orderBy: { name: 'asc' },
+        select: { id: true, code: true, name: true, phone: true },
+      })
+      return NextResponse.json(rows, {
+        headers: { 'Cache-Control': 'no-store, max-age=0' }
+      })
     }
 
     const [customers, histories] = await Promise.all([

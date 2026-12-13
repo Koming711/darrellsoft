@@ -11,6 +11,7 @@ import { toast } from 'sonner'
 import { useLanguage } from '@/contexts/language-context'
 import { openWhatsApp } from '@/lib/whatsapp-business'
 import { useDataChange } from '@/hooks/use-data-change'
+import { FormSelect } from '@/components/hitung-cetakan/form-select'
 
 interface Paper {
   id: string
@@ -25,7 +26,6 @@ interface Paper {
 }
 
 const inputClass = 'w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors'
-const selectClass = 'w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-colors bg-card appearance-none cursor-pointer'
 const labelClass = 'flex items-center gap-1.5 text-xs font-medium text-slate-700 mb-1.5'
 const fmtNum = (n: number) => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')
 const fmtRp = (n: number) => `Rp ${fmtNum(n)}`
@@ -607,22 +607,26 @@ Total Berat: ${Math.round(calculations.totalWeightKg)} kg` : '')
             <div className="px-4 py-3 space-y-3">
               <div>
                 <label className={labelClass}>Nama Suplier</label>
-                <select value={namaSuplier || 'none'} onChange={(e) => handleSuplierChange(e.target.value)} className={selectClass}>
-                  <option value="none">— Tanpa suplier —</option>
-                  {supliers.length === 0 && <option value="" disabled>Belum ada suplier — isi di Master Toko Pemasok</option>}
-                  {supliers.map((s) => (
-                    <option key={s.id} value={s.namaToko}>{s.namaToko}{s.jenisBarang ? ` · ${s.jenisBarang}` : ''}</option>
-                  ))}
-                </select>
+                <FormSelect
+                  value={namaSuplier || ''}
+                  onValueChange={(v) => handleSuplierChange(v || 'none')}
+                  ariaLabel="Nama Suplier"
+                  placeholder="— Tanpa suplier —"
+                  options={[
+                    ...(supliers.length === 0 ? [{ value: '__hint__', label: 'Belum ada suplier — isi di Master Toko Pemasok', disabled: true }] : []),
+                    ...supliers.map((s) => ({ value: s.namaToko, label: s.namaToko + (s.jenisBarang ? ` · ${s.jenisBarang}` : '') })),
+                  ]}
+                />
               </div>
               <div>
                 <label className={labelClass}>Jenis Kertas</label>
-                <select value={selectedPaperId} onChange={(e) => setSelectedPaperId(e.target.value)} className={selectClass}>
-                  <option value="">Custom (Input Manual)</option>
-                  {paperOptions.map((p) => (
-                    <option key={p.id} value={p.id}>{p.name} — {p.grammage}gsm — {p.width}×{p.height}cm{p.suplier ? ` — ${p.suplier}` : ''}</option>
-                  ))}
-                </select>
+                <FormSelect
+                  value={selectedPaperId}
+                  onValueChange={setSelectedPaperId}
+                  ariaLabel="Jenis Kertas"
+                  placeholder="Custom (Input Manual)"
+                  options={paperOptions.map((p) => ({ value: p.id, label: `${p.name} — ${p.grammage}gsm — ${p.width}×${p.height}cm${p.suplier ? ` — ${p.suplier}` : ''}` }))}
+                />
                 {namaSuplier && paperOptions.length === 0 && (
                   <p className="text-xs text-slate-400 mt-1 text-center">Tidak ada kertas milik {namaSuplier} — isi kolom Suplier di Master Bahan</p>
                 )}

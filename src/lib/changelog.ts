@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-12-13-v297'
+export const CURRENT_VERSION = '2026-12-13-v300'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,60 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-12-13-v300',
+    date: { id: '13 Desember 2026', en: '13 December 2026' },
+    title: {
+      id: 'Ambil dari Kontak HP: Halaman Serupa Phone Book',
+      en: 'Take from Device Contacts: Phone-Book-Style Page',
+    },
+    items: [
+      {
+        id: 'Di popup Tambah Pelanggan (HP), tombol "Ambil dari Kontak HP" kini membuka halaman "Kontak HP" dengan tampilan SAMA seperti Phone Book — tombol kembali, pencarian instan, dan daftar kontak bergaya identik (avatar inisial, nama, nomor telepon); kontak yang diambil dari picker HP langsung tampil di daftar, ketuk kontak untuk mengisi Nama & Telepon ke form',
+        en: 'In the Add Customer popup (mobile), the "Ambil dari Kontak HP" button now opens a "Kontak HP" page styled JUST like the Phone Book — back button, instant search, and an identical contact list (initial avatars, name, phone number); contacts picked from the device picker appear right in the list, tap one to fill Name & Phone into the form',
+      },
+      {
+        id: 'Bisa memilih beberapa kontak dari HP sekaligus, ditambah lagi kapan saja lewat tombol "Pilih Kontak HP…", dan hasil pencarian bekerja sama persis seperti di halaman Phone Book',
+        en: 'Pick multiple device contacts at once, add more anytime via the "Pilih Kontak HP…" button, and search works exactly like on the Phone Book page',
+      },
+    ],
+  },
+  {
+    version: '2026-12-13-v299',
+    date: { id: '13 Desember 2026', en: '13 December 2026' },
+    title: {
+      id: 'Popup Tambah Pelanggan: Halaman Phone Book Realtime di HP',
+      en: 'Add Customer Popup: Realtime Phone Book Page on Mobile',
+    },
+    items: [
+      {
+        id: 'Tombol "Phone Book" di popup Tambah Pelanggan kini membuka halaman phone book layar penuh berisi daftar pelanggan tersimpan yang REALTIME — otomatis terbarui tanpa menutup halaman, lengkap dengan indikator Live, waktu sinkron terakhir, dan pencarian instan (nama/kode/nomor); ketuk kontak untuk mengisi Nama & Telepon ke form',
+        en: 'The "Phone Book" button in the Add Customer popup now opens a full-screen phone book page listing saved customers in REALTIME — auto-refreshing live with a Live indicator, last-sync time, and instant search (name/code/number); tap a contact to fill Name & Phone into the form',
+      },
+      {
+        id: 'Tombol phone book kini tampil di SEMUA perangkat (tidak lagi hanya Chrome Android); fitur "Isi dari kontak HP" (Chrome Android) tetap tersedia di dalam halaman phone book',
+        en: 'The phone book button now appears on ALL devices (no longer Chrome Android only); the device-contacts fill (Chrome Android) remains available inside the phone book page',
+      },
+    ],
+  },
+  {
+    version: '2026-12-13-v298',
+    date: { id: '13 Desember 2026', en: '13 December 2026' },
+    title: {
+      id: 'Hitung Ongkos Cetak & Harga Kertas: Dropdown Seperti Desktop di HP',
+      en: 'Printing Cost & Paper Price Calculators: Desktop-style Dropdowns on Mobile',
+    },
+    items: [
+      {
+        id: 'Halaman Hitung Ongkos Cetak: dropdown Mesin (Ongkos Cetak 1 & 2) di HP tidak lagi membuka picker bawaan yang merubah tampilan halaman — sekarang panel dropdown dalam aplikasi sama seperti tampilan desktop',
+        en: 'Printing Cost page: the Machine dropdowns (Printing Cost 1 & 2) on phones no longer open the native picker that changes the page appearance — now an in-app dropdown panel identical to desktop',
+      },
+      {
+        id: 'Halaman Hitung Harga Kertas: dropdown Nama Suplier dan Jenis Kertas juga diganti panel dropdown dalam aplikasi bergaya desktop',
+        en: 'Paper Price Calculator page: the Supplier Name and Paper Type dropdowns are also replaced with desktop-style in-app dropdown panels',
+      },
+    ],
+  },
   {
     version: '2026-12-13-v297',
     date: { id: '13 Desember 2026', en: '13 December 2026' },
