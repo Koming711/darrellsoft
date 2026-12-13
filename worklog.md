@@ -1,4 +1,20 @@
 ---
+Task ID: 128
+Agent: Main
+Task: "deploy ke www.darrellsoft.com. vcp_82u6H8..." + token (disediakan owner)
+
+Work Log:
+- Preflight: HEAD 6e770de (commit cron runtime di atas 3395319 = Task 127 v297); CURRENT_VERSION 2026-12-13-v297 = sw.js CACHE_NAME darrell-soft-v297 (konsisten); working tree hanya db WAL runtime. Vercel CLI hilang lagi (sandbox restore) -> bun add -g vercel (CLI 69.1.0 native) + vercel link --yes --project darrellsoft -t token (project prj_ZoKYf7ej9kCwuU4aizRxdfpnUAsB; CLI 69 ikut membuat .env.local saat link).
+- PROSEDUR (recipe tervalidasi Task 124/126): vercel env pull .env.deploy --environment=production (DATABASE_URL asli db.nhmxpxafnehcthzjrhjp.supabase.co:5432) -> node scripts/prepare-build.js (schema sqlite -> postgresql) -> bunx prisma generate -> db push via pooler SESSION aws-1-ap-southeast-1 (inline DATABASE_URL override — Prisma CLI hanya load .env lokal, file .env.session-url tidak dibaca otomatis) = "The database is already in sync" (0 perubahan schema; v297 murni fix UX dropdown + tombol back) -> rm .env.local .env.deploy .env.session-url SEBELUM upload (hanya .env tersisa) -> vercel --prod --yes = darrellsoft-heagnewvf-koming711s-projects.vercel.app Status Ready -> node scripts/revert-schema.js + bunx prisma generate (schema + client sqlite kembali utk dev lokal; git status prisma/schema.prisma bersih).
+- Verifikasi produksi: curl https://www.darrellsoft.com/api/health = HTTP 200 (1.15s); curl https://www.darrellsoft.com/ = 200 (0.91s); curl https://www.darrellsoft.com/sw.js = CACHE_NAME darrell-soft-v297 (versi baru terverifikasi LIVE). Verifikasi fitur E2E sudah selesai di lokal Task 127 (mobile 390x844: dropdown panel desktop-style + Kembali; desktop: back hidden, 3 kolom) — sengaja TIDAK login browser di produksi agar tidak merampas sesi perangkat owner (Login 1 Perangkat).
+- Dampak: di HP, klik "Pilih Finishing" di halaman Hitung Finishing kini membuka panel dropdown dalam aplikasi (tampilan & perilaku sama seperti desktop, tidak lagi picker OS yang merubah tampilan); tombol "Kembali" mobile baru di halaman untuk kembali ke halaman sebelumnya.
+
+Stage Summary:
+- Sebelum: produksi v296 — halaman Hitung Finishing masih memakai select native di mobile (picker OS + auto-zoom) dan tanpa tombol back halaman.
+- Sesudah: produksi v297 LIVE — dropdown FormSelect desktop-style + tombol Kembali mobile terpasang di www.darrellsoft.com.
+
+
+---
 Task ID: 127
 Agent: Main
 Task: "ditampilan mobile di online, dihalaman hitung finishing, apabila diklik pilih finishing rubah tampilannya seperti tampilan desktop. buat tombol back di mobile phone untuk kembali ke halaman sebelumnya. fix"
