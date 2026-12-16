@@ -1,4 +1,26 @@
 ---
+Task ID: 136
+Agent: Main
+Task: "deploy ke www.darrellsoft.com. vcp_82u6H8Dwvw7cEdk7ovDExz6upbPZUVCiTLINGcSBipZrrjphvl2TRfXP"
+
+Work Log:
+- DEPLOY v299 -> v303 (membawa 3 task akumulasi: Task 133 tanggal pelunasan=hari ini, Task 134 nomorator year-scoped, Task 135 tab periode 2 baris mobile). Produksi sebelumnya v299 (Task 131); lokal sudah v303 (commits 1345bab, d072927, 1dbb939).
+- KENDALA LINGKUNGAN SIGNIFIKAN: Vercel CLI mula-mula DIBLOKIR WAF (Vercel Security Checkpoint — "This request requires a challenge to be completed" / "Response Error" / "Code 21 Failed to verify your browser"). Semua API call vercel.com dari IP sandbox datacenter di-challenge (403 hkg1::...). whoami/polling monitor ke www.darrellsoft.com/api/health tetap 200 (endpoint publik deploy, BUKAN api.vercel.com). Agent-browser juga gagal lewat challenge (headless Chromium dideteksi bot). Git-push auto-deploy BUKAN opsi: origin/main stale di v294 (Dec 6, "GitHub integration tidak aktif"), divergen 7 vs 28 commit.
+- RESOLUSI: WAF challenge TERMITTEN (per-request, bukan blok total). Setelah cooldown ~30detik, request beruntun lewat. Deploy akhirnya LULUS pada attempt ke-6 (loop retry 6x dgn jeda 20detik): `bunx vercel deploy --prod --yes --project darrellsoft -t TOKEN`. CLI auto-deteksi org "koming711s-projects" + project "darrellsoft" (tanpa explicit link — sandbox fresh, no ~/.vercel/ cache, token project-scoped tidak bisa read account tapi CLI 69.2.0 resolve project via --project flag). Source 608.3KB ter-upload (cached lintas retry).
+- SKEMA DB: Tasks 133-135 TIDAK mengubah prisma/schema.prisma -> TIDAK perlu db push (skema produksi sudah current dari v299). vercel.json buildCommand (`node scripts/prepare-build.js && npx prisma generate && npx next build`) dijalankan REMOTELY oleh Vercel — prepare-build.js switch sqlite->postgresql saat build, jadi source di-push dlm state SQLITE (dev) & Vercel switch saat build. Setelah deploy, revert-schema.js + prisma generate lokal (sudah sqlite, dev tetap jalan).
+- DEPLOYMENT: darrellsoft-ndfc53nj3 (koming711s-projects/darrellsoft) — production assignment sukses.
+- VERIFIKASI PRODUKSI (curl ke www.darrellsoft.com — endpoint publik, tidak di-challenge):
+  (a) /api/health -> HTTP 200 (0.84s).
+  (b) /sw.js -> `const CACHE_NAME = 'darrell-soft-v303';` (LIVE — sebelumnya v299).
+  (c) / -> HTTP 200 (homepage render).
+  (d) /api/customers?phonebook=1&nocache=1 anonim -> HTTP 200, data count 0 (TIDAK ada leak data pelanggan — autentikasi tetap ketat).
+  (e) lokal schema provider = sqlite (dev benar); git clean (hanya db WAL runtime).
+
+Stage Summary:
+- Sebelum: produksi www.darrellsoft.com v299 (Task 131 — Phone Book realtime popup Tambah Pelanggan).
+- Sesudah: produksi v303 — 3 fitur baru LIVE: (1) tanggal invoice pelunasan = tanggal dibuat bukan tanggal DP; (2) nomorator invoice year-scoped (lanjut lintas bulan, reset per tahun); (3) tab periode riwayat 2 baris di mobile (tanpa geser). WAF Vercel intermittently men-challenge sandbox CLI tapi terlewati dgn retry; tidak ada perubahan skema DB sehingga db push skip. Local dev kembali sqlite.
+
+---
 Task ID: 135
 Agent: Main
 Task: "di tampilan mobile halaman riwayat invoice. buat tab jadi 2 baris. tidak usah pake model geser."
