@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-12-13-v300'
+export const CURRENT_VERSION = '2026-12-16-v301'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,20 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-12-16-v301',
+    date: { id: '16 Desember 2026', en: '16 December 2026' },
+    title: {
+      id: 'Tanggal Invoice Pelunasan: Tanggal Dibuat, Bukan Tanggal DP',
+      en: 'Pelunasan Invoice Date: Creation Date, Not DP Date',
+    },
+    items: [
+      {
+        id: 'Saat membuat invoice pelunasan, tanggal invoice kini otomatis terisi tanggal hari ini (tanggal pelunasan dibuat) — bukan tanggal invoice DP yang dilunasi — sehingga tanggal dokumen pelunasan mencerminkan kapan pelunasan benar-benar dicatat',
+        en: 'When creating a pelunasan (final-payment) invoice, the invoice date now defaults to today (when the pelunasan is created) instead of the original DP invoice date, so the pelunasan document reflects when the settlement was actually recorded',
+      },
+    ],
+  },
   {
     version: '2026-12-13-v300',
     date: { id: '13 Desember 2026', en: '13 December 2026' },

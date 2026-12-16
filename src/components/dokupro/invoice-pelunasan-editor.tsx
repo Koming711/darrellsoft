@@ -361,6 +361,9 @@ export function InvoicePelunasanEditor({ preselectInvoiceId }: { preselectInvoic
       parsed.referensiInvoiceNomor = entry.nomor;
       parsed.nomor = (entry.nomor || '').replace(/^INV/, 'PEL');
       parsed.lunas = info.lunas;
+      // Tanggal invoice pelunasan = tanggal dokumen pelunasan dibuat (hari ini),
+      // BUKAN tanggal invoice DP. Mencegah invoice pelunasan ikut tanggal DP.
+      parsed.tanggal = getTodayStr();
       parsed.tanggalPelunasan = info.tanggalPelunasan || '';
       parsed.caraPembayaran = parsed.caraPembayaran || '';
       parsed.tanggalGiro = parsed.tanggalGiro || '';
