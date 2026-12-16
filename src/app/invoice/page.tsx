@@ -2165,6 +2165,7 @@ function InvoiceRiwayatView({ onOpenDetail, onEdit, onCreate }: { onOpenDetail: 
                           <TableHead>Nama Barang</TableHead>
                           <TableHead>Status</TableHead>
                           <TableHead className="text-center">Jumlah Item</TableHead>
+                          <TableHead className="text-center">Qty</TableHead>
                           <TableHead className="text-right">Total</TableHead>
                           <TableHead className="text-center">Aksi</TableHead>
                           <TableHead className="w-10"><span className="sr-only">Buka detail</span></TableHead>
@@ -2192,7 +2193,12 @@ function InvoiceRiwayatView({ onOpenDetail, onEdit, onCreate }: { onOpenDetail: 
                                   idx % 2 === 1 && 'bg-slate-100 dark:bg-zinc-800/60'
                                 )}
                               >
-                                <TableCell className="font-medium whitespace-nowrap">{entry.nomor || '-'}</TableCell>
+                                <TableCell className="font-medium whitespace-nowrap">
+                                  <span className="inline-flex items-center gap-1.5">
+                                    {entry.nomor || '-'}
+                                    {(info.dpPercent > 0 || info.dp > 0) && <TypeBadge type="DP" />}
+                                  </span>
+                                </TableCell>
                                 <TableCell className="whitespace-nowrap text-muted-foreground">{entry.tanggal ? formatTanggalShort(entry.tanggal) : '-'}</TableCell>
                                 <TableCell className="max-w-48 truncate">{entry.pihakKedua || '-'}</TableCell>
                                 <TableCell className="max-w-48 text-muted-foreground">
@@ -2206,6 +2212,7 @@ function InvoiceRiwayatView({ onOpenDetail, onEdit, onCreate }: { onOpenDetail: 
                                 </TableCell>
                                 <TableCell><StatusBadge status={st} /></TableCell>
                                 <TableCell className="text-center tabular-nums">{info.itemCount || '-'}</TableCell>
+                                <TableCell className="text-center tabular-nums">{info.totalQty > 0 ? info.totalQty : '-'}</TableCell>
                                 <TableCell className="text-right font-semibold whitespace-nowrap">{formatRupiah(info.totalHarga)}</TableCell>
                                 <TableCell className="whitespace-nowrap">
                                   {/* Aksi — stopPropagation agar klik baris (Detail) tidak terpicok */}
@@ -2273,6 +2280,7 @@ function InvoiceRiwayatView({ onOpenDetail, onEdit, onCreate }: { onOpenDetail: 
                                     </TableCell>
                                     <TableCell><StatusBadge status={cSt} /></TableCell>
                                     <TableCell className="text-center tabular-nums text-muted-foreground">—</TableCell>
+                                    <TableCell className="text-center tabular-nums text-muted-foreground">—</TableCell>
                                     <TableCell className="text-right whitespace-nowrap text-muted-foreground">
                                       {formatRupiah(cInfo.totalHarga)}
                                     </TableCell>
@@ -2327,7 +2335,10 @@ function InvoiceRiwayatView({ onOpenDetail, onEdit, onCreate }: { onOpenDetail: 
                           <div className="rounded-xl border border-stone-200 bg-white p-4 space-y-2 transition-colors active:bg-stone-50 hover:border-stone-300">
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0">
-                                <p className="text-sm font-semibold truncate">{entry.nomor || '-'}</p>
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <p className="text-sm font-semibold truncate">{entry.nomor || '-'}</p>
+                                  {(info.dpPercent > 0 || info.dp > 0) && <TypeBadge type="DP" />}
+                                </div>
                                 <p className="text-xs text-muted-foreground truncate">{entry.pihakKedua || '-'}</p>
                                 {info.namaBarangList.length > 0 ? (
                                   <div className="space-y-0.5">
@@ -2343,7 +2354,7 @@ function InvoiceRiwayatView({ onOpenDetail, onEdit, onCreate }: { onOpenDetail: 
                             </div>
                             <div className="flex items-center justify-between gap-2 text-sm">
                               <span className="text-muted-foreground">
-                                {entry.tanggal ? formatTanggalShort(entry.tanggal) : '-'} · {info.itemCount || 0} item
+                                {entry.tanggal ? formatTanggalShort(entry.tanggal) : '-'} · {info.itemCount || 0} item{info.totalQty > 0 ? ` · Qty ${info.totalQty}` : ''}
                               </span>
                               <span className="font-semibold text-right break-all">{formatRupiah(info.totalHarga)}</span>
                             </div>

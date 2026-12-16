@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-12-16-v303'
+export const CURRENT_VERSION = '2026-12-16-v304'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,20 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-12-16-v304',
+    date: { id: '16 Desember 2026', en: '16 December 2026' },
+    title: {
+      id: 'Riwayat Invoice: Kolom Qty + Keterangan DP',
+      en: 'Invoice History: Qty Column + DP Label',
+    },
+    items: [
+      {
+        id: 'Di tabel Riwayat Invoice kini ada kolom Qty (total kuantitas semua item) di samping Jumlah Item; setiap invoice DP kini diberi keterangan/badge "DP" (violet) di nomornya — berlaku di tabel desktop dan kartu mobile',
+        en: 'The Invoice History table now has a Qty column (total quantity across all items) next to the item count; each DP invoice now shows a "DP" badge (violet) on its number — applies to both the desktop table and mobile cards',
+      },
+    ],
+  },
   {
     version: '2026-12-16-v303',
     date: { id: '16 Desember 2026', en: '16 December 2026' },

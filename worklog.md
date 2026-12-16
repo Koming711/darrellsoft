@@ -1,4 +1,33 @@
 ---
+Task ID: 137
+Agent: Main
+Task: "dihalaman riwayat invoice. tambahkan kolom qty. tambahkan keterangan dp apabila invoice dp dimasing2 invoice. fix"
+
+Work Log:
+- DIAGNOSA: di halaman /invoice tab Riwayat Invoice (src/app/invoice/page.tsx, komponen InvoiceRiwayatView), tabel desktop & kartu mobile belum menampilkan total kuantitas (Qty) — hanya "Jumlah Item" (itemCount = jumlah baris item, BUKAN total pcs). Serta invoice DP (dp>0 / dpAmount>0 / dpPercent>0) tidak diberi penanda di daftar — user harus buka detail utk tahu invoice itu DP. Owner minta: tambah kolom Qty + keterangan DP per invoice.
+- FIX (src/app/invoice/page.tsx — InvoiceRiwayatView, 6 edit):
+  DESKTOP TABEL (hidden md:block):
+  (1) Header: tambah `<TableHead className="text-center">Qty</TableHead>` setelah "Jumlah Item" (sebelum "Total").
+  (2) Baris invoice utama — sel Nomor: nomor kini dibungkus `<span inline-flex gap-1.5>` + `<TypeBadge type="DP" />` (violet) tampil bila `(info.dpPercent > 0 || info.dp > 0)`. TypeBadge sudah ada (line 358, support DP violet & PEL emerald).
+  (3) Baris invoice utama — sel Qty: `<TableCell className="text-center tabular-nums">{info.totalQty > 0 ? info.totalQty : '-'}</TableCell>` setelah itemCount. info.totalQty (parseDocInfo line 129: sum it.qty) sudah tersedia.
+  (4) Baris PEL child — sel Qty: `<TableCell ...text-muted-foreground">—</TableCell>` (pelunasan = catatan pembayaran, bukan item) setelah itemCount (—).
+  MOBILE CARDS (md:hidden):
+  (5) Kartu invoice — nomor: dibungkus `<div flex items-center gap-1.5 min-w-0>` dgn `<p truncate>` + `<TypeBadge type="DP" />` bila DP.
+  (6) Kartu invoice — baris info (tanggal · item): tambah `{info.totalQty > 0 ? ' · Qty ${info.totalQty}' : ''}` setelah "{info.itemCount} item".
+  Kartu PEL child TIDAK diubah (tidak menampilkan item count / qty — pelunasan = pembayaran).
+- LOGIKA DP: badge DP muncul bila info.dpPercent>0 ATAU info.dp>0 (dpAmount>0). parseDocInfo mengkonveri: dpAmount = storedDpAmount>0 ? storedDpAmount : originalTotal*(dpPercent/100) → info.dp = dpAmount. Jadi invoice dgn dpAmount eksplisit (mis. 500000) ATAU dpPercent>0 keduanya memunculkan badge DP (konsisten dgn deteksi mode edit DP di tombol Edit: `(info.dpPercent||0)>0 || (info.dp||0)>0`).
+- VERSION BUMP: changelog.ts CURRENT_VERSION 2026-12-16-v303 -> 2026-12-16-v304 + entry bilingual 1 butir "Riwayat Invoice: Kolom Qty + Keterangan DP"; sw.js CACHE_NAME darrell-soft-v303 -> darrell-soft-v304.
+- VERIFIKASI E2E (agent-browser via gateway :81, superadmin forceTakeover):
+  Setup: PUT /api/history set dp=500000 pada INV/09/26/0001 (utk uji badge DP). Data lokal: INV/09/26/0001 (dp=500000, 1 item, totalQty=1), INV/09/26/0002 (dpAmount=500000 pre-existing, 1 item, totalQty=2), INV/09/26/0003 (dp=0, 2 item, totalQty=3).
+  DESKTOP (1280x800): header = [Nomor, Tanggal, Pelanggan, Nama Barang, Status, Jumlah Item, Qty, Total, Aksi, Buka detail] — kolom Qty hadir. Baris: 0003 (itemCount=2, qty=3, no DP badge), 0002 (itemCount=1, qty=2, DP badge ✓), 0001 (itemCount=1, qty=1, DP badge ✓). dpBadgeCount=2. ✓
+  MOBILE (390x844): kartu — 0003 (hasDP=false, "item · Qty 3"), 0002 (hasDP=true, "item · Qty 2"), 0001 (hasDP=true, "item · Qty 1"). Badge DP violet + Qty di baris info. ✓
+  Setelah verifikasi, dp INV/09/26/0001 di-revert ke 0 via PUT API. LINT: 0 error. dev.log: semua API 200.
+
+Stage Summary:
+- Sebelum: tabel Riwayat Invoice hanya tampilkan Jumlah Item (count baris) tanpa total kuantitas; invoice DP tidak diberi penanda di daftar.
+- Sesudah: kolom Qty (total pcs semua item) hadir di tabel desktop & baris info kartu mobile; setiap invoice DP diberi badge "DP" (violet) di nomornya (desktop tabel & mobile kartu). Baris/kartu PEL tetap tanpa qty (—). Versi v304 siap — BELUM dideploy (produksi masih v303; owner belum perintahkan deploy).
+
+---
 Task ID: 136
 Agent: Main
 Task: "deploy ke www.darrellsoft.com. vcp_82u6H8Dwvw7cEdk7ovDExz6upbPZUVCiTLINGcSBipZrrjphvl2TRfXP"
