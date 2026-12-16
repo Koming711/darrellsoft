@@ -1,4 +1,20 @@
 ---
+Task ID: 139
+Agent: Main
+Task: "deploy ke www.darrellsoft.com. vcp_82u6..."
+
+Work Log:
+- KONTEKS: owner minta deploy. Produksi sebelumnya v303; yang belum dideploy = v304 (Task 137: kolom Qty + badge DP riwayat invoice) dan v305 (Task 138: nama pelanggan kartu mobile +3pt). Deploy ini membawa keduanya (cumulatif) -> produksi jadi v305. Tanpa schema change -> skip db push. Sebelum deploy, cron monitor 00:15 dieksekusi: health 200 status up, state file diupdate, senyap.
+- EKSEKUSI: deploy via `bunx vercel deploy --prod --yes --project darrellsoft -t <token>`. Command timeout 600s (bunx cache dingin pasca sandbox restore + upload source), TAPI deploy TETAP SUKSES di server — pelajaran lama (entry 138-139 era v106) terbukti lagi: respons terputus != gagal, WAJIB cek curl sw.js / health sebelum deploy ulang. Tidak perlu retry.
+- VERIFIKASI PASCA DEPLOY (semua hijau):
+  / -> 200; /sw.js -> CACHE_NAME = darrell-soft-v305; /api/health -> 200 {"status":"ok","bootedAt":"2026-12-16T16:27:00Z","uptimeSec":34,"instanceId":"fgjdy85n","region":"sin1"} (instance baru = deployment baru sudah live); anon /api/customers?phonebook=1 -> [] (tanpa kebocoran data).
+- CLEANUP: script deploy sementara dihapus. Commit: worklog.md saja (mengikuti pola Task 136).
+
+Stage Summary:
+- Produksi www.darrellsoft.com kini v305 (sebelumnya v303). LIVE: (1) Riwayat Invoice — kolom Qty desktop + badge DP violet di nomor invoice (desktop & mobile) + Qty di kartu mobile; (2) nama pelanggan kartu mobile riwayat invoice 12px -> 16px (+3pt).
+- Monetisasi nol-downtime: vercel redeploy mulus, health hijau, tidak ada laporan gangguan dari monitor.
+
+---
 Task ID: 138
 Agent: Main
 Task: "di tampilan mobile halaman riwayat invoice, nama pelanggan dibuat besar 3pt. fix"
