@@ -1,4 +1,20 @@
 ---
+Task ID: 138
+Agent: Main
+Task: "di tampilan mobile halaman riwayat invoice, nama pelanggan dibuat besar 3pt. fix"
+
+Work Log:
+- DIAGNOSA: di halaman /invoice tab Riwayat Invoice, kartu mobile menampilkan nama pelanggan dgn `text-xs` (12px) — terlalu kecil utk dibaca di mobile. Owner minta diperbesar +3pt.
+- FIX (src/app/invoice/page.tsx — InvoiceRiwayatView, mobile card, 1 edit): `<p className="text-xs text-muted-foreground truncate">` -> `<p className="text-base text-muted-foreground truncate">` utk nama pelanggan (entry.pihakKedua). text-xs=12px, +3pt (4px) = 16px = text-base. Konversi: 1pt = 1.333px, 3pt = 4px. Hierarki tetap seimbang: nomor text-sm font-semibold (14px bold) vs nama pelanggan text-base text-muted-foreground (16px, muted/light) — besar tapi ringan, nomor kecil tapi tebal.
+- LINGKUP: HANYA kartu mobile invoice utama (line 2342). Kartu PEL child tidak menampilkan nama pelanggan (terimplisit sama parent). Tabel desktop tidak berubah (nama pelanggan di TableCell, bukan <p> dgn text-xs). Halaman lain (Sampah, detail) tidak diubah.
+- VERSION BUMP: changelog.ts CURRENT_VERSION 2026-12-16-v304 -> 2026-12-17-v305 + entry bilingual 1 butir "Riwayat Invoice Mobile: Nama Pelanggan Diperbesar"; sw.js CACHE_NAME darrell-soft-v304 -> darrell-soft-v305.
+- VERIFIKASI E2E (agent-browser via gateway :81, superadmin forceTakeover, mobile 390x844): kartu invoice pertama — nomor fontSize=14px (text-sm, tidak berubah), nama pelanggan fontSize=16px (text-base, sebelumnya 12px = +4px = 3pt), class=`text-base text-muted-foreground truncate`, text="Budi Susanto". ✓ LINT: 0 error. dev.log: semua API 200.
+
+Stage Summary:
+- Sebelum: nama pelanggan di kartu riwayat invoice mobile = 12px (text-xs), terlalu kecil.
+- Sesudah: nama pelanggan = 16px (text-base), +3pt, lebih mudah dibaca. Nomor invoice tetap 14px. Versi v305 siap — BELUM dideploy (produksi masih v303; v304 juga belum dideploy — owner perintahkan deploy utk keduanya).
+
+---
 Task ID: 137
 Agent: Main
 Task: "dihalaman riwayat invoice. tambahkan kolom qty. tambahkan keterangan dp apabila invoice dp dimasing2 invoice. fix"

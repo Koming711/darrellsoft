@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-12-16-v304'
+export const CURRENT_VERSION = '2026-12-17-v305'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,20 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-12-17-v305',
+    date: { id: '17 Desember 2026', en: '17 December 2026' },
+    title: {
+      id: 'Riwayat Invoice Mobile: Nama Pelanggan Diperbesar',
+      en: 'Invoice History Mobile: Customer Name Enlarged',
+    },
+    items: [
+      {
+        id: 'Di kartu riwayat invoice mobile, nama pelanggan kini ditampilkan lebih besar (+3pt) agar lebih mudah dibaca',
+        en: 'On the mobile invoice history card, the customer name is now displayed larger (+3pt) for easier reading',
+      },
+    ],
+  },
   {
     version: '2026-12-16-v304',
     date: { id: '16 Desember 2026', en: '16 December 2026' },

@@ -2339,7 +2339,7 @@ function InvoiceRiwayatView({ onOpenDetail, onEdit, onCreate }: { onOpenDetail: 
                                   <p className="text-sm font-semibold truncate">{entry.nomor || '-'}</p>
                                   {(info.dpPercent > 0 || info.dp > 0) && <TypeBadge type="DP" />}
                                 </div>
-                                <p className="text-xs text-muted-foreground truncate">{entry.pihakKedua || '-'}</p>
+                                <p className="text-base text-muted-foreground truncate">{entry.pihakKedua || '-'}</p>
                                 {info.namaBarangList.length > 0 ? (
                                   <div className="space-y-0.5">
                                     {info.namaBarangList.map((nm, i) => (
