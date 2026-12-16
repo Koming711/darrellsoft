@@ -1,4 +1,31 @@
 ---
+Task ID: 134
+Agent: Main
+Task: "buat nomorator invoice berlanjut terus walaupun ganti bulan. tapi kalau beda tahun dimulai dari 0 (nol) lagi. fix"
+
+Work Log:
+- DIAGNOSA: nomorator invoice (src/lib/doc-number.ts, generateDocumentHistoryNumber + previewDocumentHistoryNumber — dipakai /api/history POST & ?preview=next-number, serta /api/history/generate-number utk fitur Gabungkan) memakai counter key TANPA periode: `documentHistory|INV|{userId}`. Akibatnya sequence NNNN (format {PREFIX}/MM/YY/NNNN, mis. INV/09/26/0001) BERLANJUT TERUS lintas bulan DAN lintas tahun — tidak pernah reset. Owner minta: berlanjut lintas BULAN (sudah), tapi RESET ke 0001 kalau beda TAHUN.
+- FIX (src/lib/doc-number.ts — 4 perubahan inti):
+  (1) counterKeyFor: tambah param opsional `year?` — bila diisi, key diakhiri `|{YY}` (year-scoped). Tanpa year → key lama (kompatibel utk PK/HC/GB & tool admin lain).
+  (2) generateDocumentHistoryNumber & previewDocumentHistoryNumber: counterKey kini `counterKeyFor('documentHistory', prefix, dataFilter, year)` → key `documentHistory|INV|{userId}|26`. Tahun ganti → key baru → counter belum ada → seed dari findCurrentMax (current-year docs=0) → nomor pertama 0001. Bulan ganti dalam tahun sama → key sama → counter lanjut. findCurrentMax di-scope ke tahun berjalan: hanya hitung dokumen dgn segmen YY (parts[2]) === tahun ini.
+  (3) legacyCounterMax: tambah param opsional `yearFilter?` — bila diisi, hanya hitung legacy per-month counter (key `context|prefix|YYMM|user`) yg YYMM-nya diawali yearFilter. Counter kontinu lama (tanpa YYMM) otomatis skip (segs[2] bukan 4-digit) → tidak ikut seeding tahun baru.
+  (4) legacyContinuousCounterForCurrentYear (helper baru): baca counter KONTINU lama (key tanpa |YY) & kembalikan lastNum HANYA bila updatedAt-nya di tahun berjalan. Tujuan: di TAHUN TRANSISI (2026, saat deploy year-scoped), counter year-scoped baru di-seed minimal setinggi counter lama supaya nomor yg sudah terbit tahun ini (skema lama, termasuk nomor dokumen yg sudah dihapus) tidak dipakai ulang. Di tahun BERIKUTNYA (2027+), counter lama (frozen, updatedAt di tahun lalu) diabaikan → counter year-scoped tahun baru reset ke 0001.
+- MIGRASI AMAN: tool admin POST /api/database/fix-doc-numbers (src/app/api/database/fix-doc-numbers/route.ts) di-sinkronkan — mode scan menampilkan key year-scoped utk INV; mode set-counter utk target documentHistory (INV/PEL/PO/SJ/SPK) kini set counter year-scoped (pass year ke counterKeyFor). PK/HC/GB tidak berubah (tetap kontinu lintas tahun — di luar lingkup permintaan owner "invoice").
+- CATATAN LINGKUP: permintaan owner menyebut "invoice"; karena generateDocumentHistoryNumber dipakai BERSAMA utk INV/PEL/PO/SJ/SPK, fix year-scoped berlaku utk SEMUA documentHistory (bukan INV saja) — implementasi bersih (tanpa branching per prefix) & aturan bisnis "reset per tahun, lanjut per bulan" konsisten utk semua dokumen. PEL nomornya memang di-derive client-side dari INV (replace INV→PEL) tapi pemanggilan generate-number utk PEL juga ikut year-scoped.
+- VERSION BUMP: changelog.ts CURRENT_VERSION 2026-12-16-v301 -> 2026-12-16-v302 + entry bilingual 1 butir "Nomor Invoice Berlanjut Lintas Bulan, Reset per Tahun"; sw.js CACHE_NAME darrell-soft-v301 -> darrell-soft-v302.
+- VERIFIKASI E2E (curl via gateway :81 + agent-browser, superadmin forceTakeover krn akun terkunci Login 1 Perangkat):
+  (a) existing 2026 invoices: INV/09/26/0001, 0002, 0003 (3 dok, semua Sep). Old continuous counter `documentHistory|INV|user-superadmin` lastNum=5 (nomor 4-5 sudah terbit tapi dokumen dihapus), updatedAt 2026-12-07.
+  (b) preview next-number: `INV/12/26/0006` — bulan Bergeser Sep→Des tapi sequence LANJUT (5→6), TIDAK reset ke 0001 (masih tahun 26); seed = MAX(3 dok 2026, 5 old continuous) = 5 → next 6 → nomor 4-5 tidak dipakai ulang. ✓ BULAN LANJUT + NO-REUSE transisi.
+  (c) scan fix-doc-numbers: expected INV key = `documentHistory|INV|user-superadmin|26` (year-scoped, ada |YY). ✓ KEY FORMAT.
+  (d) LOGIC CHECK tahun 2027: old continuous counter updatedAt=2026 ≠ current 2027 → legacyContinuousCounterForCurrentYear return 0 → year-scoped 2027 counter seed dari 2027 docs (0) → next = INV/01/27/0001. ✓ RESET TAHUN.
+  (e) Browser (agent-browser mobile 390x844): login forceTakeover → /invoice → Buat Invoice → field nomor = `INV/12/26/0006` (sama dgn curl preview). ✓ UI konsisten.
+  LINT: 0 error pada doc-number.ts & fix-doc-numbers/route.ts. dev.log: semua API 200, verify-session 200 (no logout).
+
+Stage Summary:
+- Sebelum: nomor invoice (INV/PEL/PO/SJ/SPK) kontinu lintas bulan DAN tahun — tidak pernah reset (counter key tanpa periode).
+- Sesudah: nomor BERLANJUT TERUS lintas bulan (Jan #0005 → Feb #0006) dalam tahun sama, tapi RESET ke 0001 saat tahun berganti (Des 2026 #0099 → Jan 2027 #0001) — counter key year-scoped (`...|YY`). Tahun transisi (2026) aman: counter year-scoped di-seed minimal setinggi counter kontinu lama (updatedAt tahun ini) supaya nomor yg sudah terbit tidak dipakai ulang; tahun berikutnya counter lama diabaikan → reset bersih. Versi v302 siap — BELUM dideploy (produksi masih v299/v300; owner belum perintahkan deploy).
+
+---
 Task ID: 133
 Agent: Main
 Task: "dihalaman buat invoice, apabila buat invoice pelunasan maka buat tanggal invoice tanggal dibuat invoice pelunasan. bukan tanggal dp. check and fix"

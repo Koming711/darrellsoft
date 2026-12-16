@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-12-16-v301'
+export const CURRENT_VERSION = '2026-12-16-v302'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,20 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-12-16-v302',
+    date: { id: '16 Desember 2026', en: '16 December 2026' },
+    title: {
+      id: 'Nomor Invoice Berlanjut Lintas Bulan, Reset per Tahun',
+      en: 'Invoice Numbering Continues Across Months, Resets per Year',
+    },
+    items: [
+      {
+        id: 'Nomor urut invoice (INV/PEL/PO/SJ/SPK) kini BERLANJUT TERUS walaupun bulan berganti (mis. Jan #0005 → Feb #0006), tetapi RESET ke 0001 saat tahun berganti (Des #0099 → Jan tahun baru #0001) — counter terpisah per tahun, bulan tetap lanjut, nomor lama tidak pernah dipakai ulang',
+        en: 'Document sequence numbers (INV/PEL/PO/SJ/SPK) now CONTINUE across month changes (e.g. Jan #0005 → Feb #0006) but RESET to 0001 when the year changes (Dec #0099 → Jan of new year #0001) — the counter is now year-scoped, months keep advancing within a year, and old numbers are never reused',
+      },
+    ],
+  },
   {
     version: '2026-12-16-v301',
     date: { id: '16 Desember 2026', en: '16 December 2026' },

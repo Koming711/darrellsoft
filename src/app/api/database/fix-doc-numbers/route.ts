@@ -120,7 +120,8 @@ export async function POST(request: NextRequest) {
           potongKertas: counterKeyFor('riwayatPotongKertas', 'PK', scope),
           cetakan: counterKeyFor('riwayatCetakan', 'HC', scope),
           gabungan: counterKeyFor('gabunganHitungCetakan', 'GB', scope),
-          INV: counterKeyFor('documentHistory', 'INV', scope),
+          // documentHistory kini YEAR-SCOPED (key diakhiri |YY)
+          INV: counterKeyFor('documentHistory', 'INV', scope, String(new Date().getFullYear()).slice(-2)),
         }
         const [pk, hc, gb] = await Promise.all([
           numberStats('riwayatPotongKertas', scope, 'PK').catch(() => null),
@@ -162,12 +163,12 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: 'User tidak ditemukan (username/userId)' }, { status: 404 })
       }
       const dataFilter = await getDataFilter({ id: tu.id, role: tu.role } as any)
-      const key = counterKeyFor(spec.context, spec.prefix, dataFilter)
-
       // Info diagnostik: nomor berikutnya yang akan diterbitkan setelah di-set.
       const now = new Date()
       const month = String(now.getMonth() + 1).padStart(2, '0')
       const year = String(now.getFullYear()).slice(-2)
+      // documentHistory kini YEAR-SCOPED: set counter utk tahun berjalan.
+      const key = counterKeyFor(spec.context, spec.prefix, dataFilter, spec.context === 'documentHistory' ? year : undefined)
       const upcoming = `${spec.prefix}/${month}/${year}/${String(lastNum + 1).padStart(4, '0')}`
       let collisionWarning: string | null = null
       if (spec.context === 'documentHistory') {

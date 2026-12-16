@@ -45,13 +45,20 @@ function buildCounterKey(
 /**
  * Ekspose resolusi counter key utk tool admin (POST /api/database/fix-doc-numbers)
  * supaya perbaikan counter memakai key yang PERSIS sama dengan generator nomor.
+ *
+ * Untuk documentHistory (INV/PEL/PO/SJ/SPK), counter key kini YEAR-SCOPED
+ * (key diakhiri |YY) — sequence reset ke 0001 saat tahun berganti, tapi
+ * berlanjut terus lintas bulan dalam tahun yang sama. Berikan argumen `year`
+ * (2 digit) untuk mendapatkan key year-scoped.
  */
 export function counterKeyFor(
   context: string,
   prefix: string,
-  dataFilter: Record<string, any>
+  dataFilter: Record<string, any>,
+  year?: string
 ): string {
-  return buildCounterKey(context, prefix, dataFilter)
+  const base = buildCounterKey(context, prefix, dataFilter)
+  return year ? `${base}|${year}` : base
 }
 
 /**
@@ -59,11 +66,17 @@ export function counterKeyFor(
  * "context|prefix|YYMM|user"). Dipakai saat seeding counter global baru
  * supaya nomor yang pernah dipakai (termasuk dokumen yang sudah dihapus,
  * yang hanya tercatat di counter lama) tidak pernah terbit lagi.
+ *
+ * Bila `yearFilter` (YY 2 digit) diberikan, hanya legacy counter periode
+ * tahun tersebut yang dihitung (YYMM di index key[2] startsWith yearFilter) —
+ * dipakai generator year-scoped (documentHistory) supaya seeding tahun baru
+ * TIDAK ikut nilai counter tahun-tahun sebelumnya.
  */
 async function legacyCounterMax(
   context: string,
   prefix: string,
-  dataFilter: Record<string, any>
+  dataFilter: Record<string, any>,
+  yearFilter?: string
 ): Promise<number> {
   const userId = resolveFilterUserId(dataFilter)
   try {
@@ -74,9 +87,46 @@ async function legacyCounterMax(
     let max = 0
     for (const r of rows) {
       if (!r.key.endsWith(`|${userId}`)) continue
+      if (yearFilter) {
+        // Legacy per-month key: context|prefix|YYMM|userId — segs[2] = YYMM.
+        // Hanya hitung bila segmen periode (4 digit) diawali yearFilter.
+        // Counter kontinu lama (tanpa YYMM, segs[2]=userId) otomatis skip
+        // karena segs[2] bukan 4-digit → tidak ikut seeding tahun baru.
+        const segs = r.key.split('|')
+        const period = segs[2] || ''
+        if (!/^\d{4}$/.test(period) || !period.startsWith(yearFilter)) continue
+      }
       if (r.lastNum > max) max = r.lastNum
     }
     return max
+  } catch {
+    return 0
+  }
+}
+
+/**
+ * Migrasi skema kontinu (lama) → year-scoped (baru): baca counter KONTINU
+ * lama (key TANPA |YY) dan kembalikan lastNum-nya HANYA bila counter itu
+ * terakhir di-update pada tahun berjalan. Tujuannya supaya nomor yang
+ * SUDAH terbit di tahun ini (di bawah skema kontinu lama, sebelum deploy
+ * year-scoped) tidak dipakai ulang oleh counter year-scoped baru — counter
+ * year-scoped tahun berjalan diseed minimal setinggi counter lama.
+ *
+ * Di tahun BERIKUTNYA, counter lama (frozen, updatedAt di tahun lalu) tidak
+ * ikut → counter year-scoped tahun baru reset ke 0001 (current-year docs = 0).
+ */
+async function legacyContinuousCounterForCurrentYear(
+  context: string,
+  prefix: string,
+  dataFilter: Record<string, any>,
+  currentYear: string
+): Promise<number> {
+  try {
+    const key = buildCounterKey(context, prefix, dataFilter) // key lama tanpa |YY
+    const row = await db.documentCounter.findUnique({ where: { key } })
+    if (!row) return 0
+    const rowYear = String(row.updatedAt.getFullYear()).slice(-2)
+    return rowYear === currentYear ? row.lastNum : 0
   } catch {
     return 0
   }
@@ -483,9 +533,12 @@ export async function previewGabunganCetakanNumber(
 /**
  * Generate the next sequential document number for DocumentHistory (Invoice, PO, SJ, SPK).
  * Format: {PREFIX}/MM/YY/NNNN e.g. INV/06/25/0001
- * Sequence KONTINU lintas bulan/tahun (counter tanpa periode) dan tidak
- * pernah memakai ulang nomor yang sudah terbit — even if the document with
- * the highest number is deleted, the counter keeps advancing.
+ *
+ * YEAR-SCOPED sequence: counter key diakhiri tahun (YY) sehingga nomor
+ * BERLANJUT TERUS lintas bulan dalam tahun yang sama (Jan #0005 → Feb #0006),
+ * tetapi RESET ke 0001 saat tahun berganti (Des 2026 #0099 → Jan 2027 #0001).
+ * Nomor yang sudah terbit tidak pernah dipakai ulang meski dokumen dihapus
+ * (counter tetap maju, hanya reset antar tahun).
  */
 export async function generateDocumentHistoryNumber(
   prefix: 'INV' | 'PEL' | 'PO' | 'SJ' | 'SPK',
@@ -497,7 +550,8 @@ export async function generateDocumentHistoryNumber(
   const year = String(now.getFullYear()).slice(-2)
   const month = String(now.getMonth() + 1).padStart(2, '0')
   const datePrefix = `${prefix}/${month}/${year}`
-  const counterKey = buildCounterKey('documentHistory', prefix, dataFilter)
+  // Counter YEAR-SCOPED: key diakhiri |YY → reset otomatis tiap tahun ganti.
+  const counterKey = counterKeyFor('documentHistory', prefix, dataFilter, year)
 
   const findCurrentMax = async (): Promise<number> => {
     const docs = await db.documentHistory.findMany({
@@ -511,11 +565,20 @@ export async function generateDocumentHistoryNumber(
     let max = 0
     for (const d of docs) {
       const parts = d.nomor.split('/')
+      // parts: [PREFIX, MM, YY, NNNN] — hanya hitung dokumen TAHUN INI.
+      // Dokumen tahun lama diabaikan supaya seeding tahun baru mulai dari 0.
+      if (parts[2] !== year) continue
       const lastNum = parseInt(parts[parts.length - 1], 10)
       if (!isNaN(lastNum) && lastNum > max) max = lastNum
     }
-    const legacy = await legacyCounterMax('documentHistory', prefix, dataFilter)
-    return Math.max(max, legacy)
+    // Legacy counter di-scope ke tahun ini supaya nilai counter tahun lalu
+    // (skema kontinu lama tanpa periode) tidak ikut seeding tahun baru.
+    const legacy = await legacyCounterMax('documentHistory', prefix, dataFilter, year)
+    // Migrasi: counter kontinu lama (tanpa |YY) ikut HANYA bila tahun ini
+    // masih dipakai (updatedAt di tahun berjalan) — cegah reuse nomor yg
+    // sudah terbit tahun ini di skema lama. Tahun depan diabaikan → reset.
+    const legacyCont = await legacyContinuousCounterForCurrentYear('documentHistory', prefix, dataFilter, year)
+    return Math.max(max, legacy, legacyCont)
   }
 
   for (let attempt = 0; attempt < maxRetries; attempt++) {
@@ -545,6 +608,8 @@ export async function generateDocumentHistoryNumber(
 /**
  * Preview the next document number for DocumentHistory without creating it.
  * Format: {PREFIX}/MM/YY/NNNN e.g. INV/06/25/0001
+ * Year-scoped (sama dgn generateDocumentHistoryNumber): preview mengikuti
+ * counter tahun berjalan, reset ke 0001 saat tahun berganti.
  */
 export async function previewDocumentHistoryNumber(
   prefix: 'INV' | 'PEL' | 'PO' | 'SJ' | 'SPK',
@@ -555,7 +620,7 @@ export async function previewDocumentHistoryNumber(
   const year = String(now.getFullYear()).slice(-2)
   const month = String(now.getMonth() + 1).padStart(2, '0')
   const datePrefix = `${prefix}/${month}/${year}`
-  const counterKey = buildCounterKey('documentHistory', prefix, dataFilter)
+  const counterKey = counterKeyFor('documentHistory', prefix, dataFilter, year)
 
   const findCurrentMax = async (): Promise<number> => {
     const docs = await db.documentHistory.findMany({
@@ -569,11 +634,13 @@ export async function previewDocumentHistoryNumber(
     let max = 0
     for (const d of docs) {
       const parts = d.nomor.split('/')
+      if (parts[2] !== year) continue
       const lastNum = parseInt(parts[parts.length - 1], 10)
       if (!isNaN(lastNum) && lastNum > max) max = lastNum
     }
-    const legacy = await legacyCounterMax('documentHistory', prefix, dataFilter)
-    return Math.max(max, legacy)
+    const legacy = await legacyCounterMax('documentHistory', prefix, dataFilter, year)
+    const legacyCont = await legacyContinuousCounterForCurrentYear('documentHistory', prefix, dataFilter, year)
+    return Math.max(max, legacy, legacyCont)
   }
 
   const nextNum = await peekCounterNumber(counterKey, findCurrentMax)
