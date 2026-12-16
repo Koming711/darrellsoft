@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-12-16-v302'
+export const CURRENT_VERSION = '2026-12-16-v303'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,20 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-12-16-v303',
+    date: { id: '16 Desember 2026', en: '16 December 2026' },
+    title: {
+      id: 'Tab Periode Riwayat: 2 Baris di Mobile (Tanpa Geser)',
+      en: 'History Period Tabs: 2 Rows on Mobile (No Swipe)',
+    },
+    items: [
+      {
+        id: 'Di halaman riwayat invoice (mobile), tab periode (Hari ini / Minggu ini / Bulan ini / Tahun ini / Custom / Semua) kini WRAP menjadi 2 baris alih-alih digeser horizontal — semua tab langsung terlihat tanpa scroll, dan kotak pencarian menempati baris penuh di bawahnya',
+        en: 'On the invoice history page (mobile), the period tabs (Today / This Week / This Month / This Year / Custom / All) now WRAP into 2 rows instead of a horizontal swipe scroll — every tab is visible at once without scrolling, and the search box takes a full row below them',
+      },
+    ],
+  },
   {
     version: '2026-12-16-v302',
     date: { id: '16 Desember 2026', en: '16 December 2026' },

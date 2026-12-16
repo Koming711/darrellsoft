@@ -182,10 +182,11 @@ export function RiwayatPeriodFilter(props: RiwayatPeriodFilterProps) {
 
   return (
     <div className="space-y-3">
-      {/* Satu baris: tombol periode (Hari ini … Semua) + rightSlot (kotak Cari).
-          Mobile: 1 baris scroll horizontal; desktop: 1 baris (search di ujung kanan). */}
+      {/* Mobile: tab periode WRAP jadi 2 baris (tanpa geser horizontal), kotak
+          Cari menempati baris sendiri (full-width). Desktop: 1 baris (search
+          di ujung kanan, overflow-x-auto sbg fallback). */}
       <div
-        className="flex flex-nowrap items-center gap-1.5 overflow-x-auto scrollbar-thin -mx-1 px-1 pb-1 md:mx-0 md:flex-nowrap md:overflow-x-auto md:px-0 md:pb-0"
+        className="flex flex-wrap items-center gap-1.5 md:flex-nowrap md:overflow-x-auto md:scrollbar-thin md:-mx-1 md:px-1 md:pb-1"
         role="group"
         aria-label="Mode periode riwayat"
       >
@@ -209,7 +210,7 @@ export function RiwayatPeriodFilter(props: RiwayatPeriodFilterProps) {
           )
         })}
         {rightSlot && (
-          <div className="shrink-0 ml-1 md:ml-auto">
+          <div className="w-full pt-1 md:w-auto md:pt-0 md:ml-auto md:shrink-0">
             {rightSlot}
           </div>
         )}

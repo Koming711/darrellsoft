@@ -1,4 +1,27 @@
 ---
+Task ID: 135
+Agent: Main
+Task: "di tampilan mobile halaman riwayat invoice. buat tab jadi 2 baris. tidak usah pake model geser."
+
+Work Log:
+- DIAGNOSA: di halaman /invoice (Riwayat Invoice), tab periode (Hari ini / Minggu ini / Bulan ini / Tahun ini / Custom / Semua) dirender oleh komponen bersama src/components/dokupro/riwayat-period-filter.tsx (RiwayatPeriodFilter). Container memakai `flex flex-nowrap ... overflow-x-auto` → 6 tombol + kotak Cari dalam SATU baris dgn scroll horizontal (model geser). Di mobile 390px, scrollWidth=845 vs groupWidth=340 → SEMUA tab tidak terlihat sekaligus, harus digeser. Owner minta: tab jadi 2 BARIS, tanpa geser.
+- FIX (src/components/dokupro/riwayat-period-filter.tsx — 1 blok className):
+  - Container: `flex flex-nowrap items-center gap-1.5 overflow-x-auto scrollbar-thin -mx-1 px-1 pb-1 md:...` → `flex flex-wrap items-center gap-1.5 md:flex-nowrap md:overflow-x-auto md:scrollbar-thin md:-mx-1 md:px-1 md:pb-1`. Mobile: flex-wrap (tab wrap jadi 2 baris, tanpa overflow-x-auto). Desktop: flex-nowrap + overflow-x-auto fallback (1 baris, search di ujung kanan — tidak berubah).
+  - rightSlot wrapper (kotak Cari): `shrink-0 ml-1 md:ml-auto` → `w-full pt-1 md:w-auto md:pt-0 md:ml-auto md:shrink-0`. Mobile: w-full (menempati baris penuh sendiri di bawah 2 baris tab). Desktop: w-auto + ml-auto (inline di ujung kanan, tidak berubah).
+  - Tombol periode tetap `shrink-0` (tidak menyusut, wrap自然) + px-4 min-h-[44px].
+- LINGKUP: komponen RiwayatPeriodFilter BERSAMA dipakai halaman riwayat invoice (+ halaman riwayat lain). Fix berlaku konsisten ke semua halaman yg memakai filter periode ini (mobile: 2 baris, desktop: 1 baris) — sesuai spirit "tidak usah pake model geser". Tab utama Riwayat Invoice (Invoice/Pembayaran/Sampah, 3 tab dgn label pendek mobile) SUDAH muat 1 baris tanpa geser (comment line 1930: "agar KETIGA tab selalu muat tanpa scroll horizontal") — tidak diubah.
+- VERSION BUMP: changelog.ts CURRENT_VERSION 2026-12-16-v302 -> 2026-12-16-v303 + entry bilingual 1 butir "Tab Periode Riwayat: 2 Baris di Mobile (Tanpa Geser)"; sw.js CACHE_NAME darrell-soft-v302 -> darrell-soft-v303.
+- VERIFIKASI E2E (agent-browser via gateway :81, superadmin forceTakeover):
+  - BEFORE (mobile 390x844): role=group "Mode periode riwayat" — groupWidth=340, scrollWidth=845, hasScroll=true, rowCount=1, 6 tombol. (model geser aktif)
+  - AFTER (mobile 390x844): groupWidth=332, scrollWidth=332, hasScroll=false, rowCount=2, 6 tombol (Hari ini/Minggu ini/Bulan ini/Tahun ini/Custom/Semua). 6 tab wrap jadi 2 baris, kotak Cari di baris penuh bawah. ✓ TANPA GESER, 2 BARIS.
+  - DESKTOP (1280x800): rowCount=1, scrollWidth=groupWidth=1175 (no scroll). ✓ 1 baris, search di ujung kanan — tidak berubah.
+  - Popup "Versi Baru v303" muncul (bump terdeteksi), di-dismiss. LINT: 0 error. dev.log: semua API 200.
+
+Stage Summary:
+- Sebelum: tab periode (6 tombol) di halaman riwayat invoice mobile dalam 1 baris scroll horizontal (model geser) — tidak semua tab terlihat sekaligus.
+- Sesudah: tab periode WRAP jadi 2 baris di mobile (semua tab langsung terlihat, tanpa geser), kotak Cari menempati baris penuh di bawahnya. Desktop tetap 1 baris (search di ujung kanan). Versi v303 siap — BELUM dideploy (produksi masih v299/v300; owner belum perintahkan deploy).
+
+---
 Task ID: 134
 Agent: Main
 Task: "buat nomorator invoice berlanjut terus walaupun ganti bulan. tapi kalau beda tahun dimulai dari 0 (nol) lagi. fix"
