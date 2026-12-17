@@ -1,4 +1,20 @@
 ---
+Task ID: 142
+Agent: Main
+Task: "ditampilan mobile, halaman riwayat invoice. di tab invoice nama pelanggan disamakan ukurannya dengan nama pelanggan yang ada di tab pembayaran. check and fix"
+
+Work Log:
+- DIAGNOSA: di /invoice tab Invoice (Riwayat Invoice), kartu mobile menampilkan nama pelanggan dgn `text-base` (16px) text-muted-foreground (hasil Task 138, NON-bold). Tab Pembayaran kartu DP = `text-[19px] font-bold` (19px, hasil Task 140 + 141). Owner minta UKURAN disamakan. Owner bilang "ukurannya" saja (TIDAK minta bold) — pola komunikasi owner: minta bold selalu eksplisit dgn "dan di bold" (lihat Task 140). -> cukup ubah size 16px -> 19px, style muted non-bold tetap.
+- FIX (src/app/invoice/page.tsx, line ~2342, 1 edit): `<p className="text-base text-muted-foreground truncate">` -> `<p className="text-[19px] text-muted-foreground truncate">`. 16px -> 19px (samakan dgn tab Pembayaran). Tetap text-muted-foreground, non-bold (weight 400), truncate. Komentar ditambah di atas elemen.
+- LINGKUP: HANYA nama pelanggan kartu mobile tab Invoice (elemen entry.pihakKedua). Desktop table Invoice tidak diubah (nama di TableCell). Kartu PEL child tidak menampilkan nama pelanggan (terimplisit parent). Tab Pembayaran & Sampah tidak diubah.
+- VERSION BUMP: changelog.ts CURRENT_VERSION 2026-12-17-v307 -> 2026-12-17-v308 + entry bilingual 1 butir "Riwayat Invoice Mobile: Nama Pelanggan Disamakan dgn Tab Pembayaran (16px->19px)"; sw.js CACHE_NAME darrell-soft-v307 -> darrell-soft-v308.
+- VERIFIKASI E2E (agent-browser via gateway :81, superadmin forceTakeover, mobile 390x844): reload /invoice -> popup "Versi Baru v308" muncul (bump ✓) -> tutup. Tab Invoice: 3 kartu (INV/09/26/0003 dst); kartu pertama nama "Budi Susanto" className=`text-[19px] text-muted-foreground truncate`, computedStyle fontSize=19px fontWeight=400 (non-bold, sesuai permintaan HANYA ukuran). Tab Pembayaran: kartu DP nama "Budi Susanto" className=`text-[19px] font-bold truncate`, fontSize=19px fontWeight=700. -> Kedua tab nama pelanggan = 19px (UKURAN SAMA ✓; style berbeda: Invoice muted non-bold, Pembayaran bold — masing2 sesuai permintaan terpisah owner). Catatan teknis: kartu tab Invoice adalah `<div role=button>` (bukan `<button>`), selector query harus `[role=button][aria-label]` bukan `button[aria-label]`. 0 page error. LINT (eslint page.tsx + changelog.ts): 0 error.
+
+Stage Summary:
+- Sebelum: tab Invoice nama pelanggan mobile = 16px muted non-bold; tab Pembayaran = 19px bold. Ukuran berbeda (16 vs 19).
+- Sesudah: tab Invoice = 19px muted non-bold; tab Pembayaran = 19px bold. Ukuran SAMA (19px) sesuai permintaan. Versi v308 siap — BELUM dideploy (produksi masih v305; v306, v307, v308 menumpuk belum deploy, owner belum perintah deploy).
+
+---
 Task ID: 141
 Agent: Main
 Task: "tambahkan 2 pt lagi nama pelanggan"

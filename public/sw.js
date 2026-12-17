@@ -1,4 +1,4 @@
-const CACHE_NAME = 'darrell-soft-v307';
+const CACHE_NAME = 'darrell-soft-v308';
 // Cache data API TIDAK ikut versi deploy → data yang pernah dibuka
 // tetap tersedia offline meskipun aplikasi baru di-deploy.
 // v2: kunci cache kini PER-USER (lihat apiCacheKeyRequest) — cache lama
