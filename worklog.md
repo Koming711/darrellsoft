@@ -1,4 +1,22 @@
 ---
+Task ID: 144
+Agent: Main
+Task: "deploy ke www.darrellsoft.com. vcp_82u6..."
+
+Work Log:
+- KONTEKS: owner minta deploy. Produksi sebelumnya v305 (Task 139 deploy). Yang menumpuk belum dideploy: v306 (Task 140: tab Pembayaran nama pelanggan +3pt & bold), v307 (Task 141: tab Pembayaran nama +2pt lagi -> 19px), v308 (Task 142: tab Invoice nama samakan ukuran dgn tab Pembayaran -> 19px), v309 (Task 143: tab Invoice nama di-bold). Deploy ini membawa v305 -> v309 (4 versi kumulatif). Tanpa schema change -> skip db push.
+- EKSEKUSI: deploy via `bunx vercel deploy --prod --yes --project darrellsoft -t <token>` dgn retry loop (max 8 attempt, timeout 150s/attempt, cooldown 30s antar attempt). Script jalan di background (nohup) lalu poll production sw.js tiap interval.
+  - Attempt 1 (01:24:40 UTC): deployment `darrellsoft-libs9ugr6` tercipta (build OK, view logs available) TAPI produksi sw.js tetap v305 -> promote ke prod tidak sempurna (kemungkinan WAF challenge pada step promote). URL regex script (`darrellsoft-[a-z0-9]+\.vercel\.app`) tidak match URL dgn suffix `-koming711s-projects` -> script anggap gagal, lanjut retry.
+  - Attempt 2 (01:26:55 UTC): deployment `darrellsoft-2k9rvcmi1` tercipta DAN produksi sw.js = darrell-soft-v309 -> PROD_V309_OK. Deploy sukses server-side.
+- PELAJARAN: (a) regex URL deploy script harus akomodasi suffix org (`-koming711s-projects`) agar deteksi URL match; TAPI deteksi sukses via production sw.js tetap andal sbg sinyal sekunder (sesuai pelajaran Task 139: cek sw.js sebelum deploy ulang). (b) kadang deployment tercipta tapi promote prod gagal (attempt 1) -> retry loop menyelesaikan (attempt 2).
+- VERIFIKASI PASCA DEPLOY (semua hijau): / -> 200; /sw.js -> darrell-soft-v309; /api/health -> 200 {"status":"ok","bootedAt":"2026-12-17T01:30:17Z","uptimeSec":37,"instanceId":"fg2zzzdp","region":"sin1"} (instance baru = deployment baru live); anon /api/customers?phonebook=1 -> [] (tanpa kebocoran data).
+- CLEANUP: script deploy sementara dihapus. Commit: worklog.md saja (mengikuti pola Task 136/139).
+
+Stage Summary:
+- Produksi www.darrellsoft.com kini v309 (sebelumnya v305). LIVE: (1) tab Pembayaran — nama pelanggan kartu DP mobile 19px bold (dark foreground); (2) tab Invoice — nama pelanggan kartu mobile 19px bold (muted). Kedua tab kini sama-sama 19px bold (perbedaan tersisa: warna muted vs dark — owner belum minta samakan warna).
+- Nol-downtime: vercel redeploy mulus, health hijau, instance baru boot bersih, monitor senyap.
+
+---
 Task ID: 143
 Agent: Main
 Task: "nama pelanggan dibuat bold"
