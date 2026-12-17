@@ -1,4 +1,20 @@
 ---
+Task ID: 140
+Agent: Main
+Task: "di tampilan mobile, halaman riwayat invoice tab pembayaran. nama pelanggan dibesarin 3pt dari sekarang dan di bold. fix"
+
+Work Log:
+- DIAGNOSA: di /invoice tab Pembayaran, kartu mobile "Daftar Invoice DP" menampilkan nama pelanggan dgn `text-xs` (12px) text-muted-foreground, sebaris dgn tanggal ("Budi Susanto · 29/9/26"). Owner minta nama pelanggan +3pt DAN bold. Kartu "Transaksi Pelunasan" (mobile & desktop) TIDAK menampilkan nama pelanggan (hanya nomor parent invoice DP) -> tidak diubah.
+- FIX (src/app/invoice/page.tsx — tab Pembayaran, Bagian "Daftar Invoice DP", mobile card, 1 edit line ~2572): `<p className="text-xs text-muted-foreground truncate">{inv.customerName} · {tanggal}</p>` dipecah jadi 2 baris dalam `<div className="min-w-0 space-y-0.5">`: (a) `<p className="text-base font-bold truncate">{inv.customerName}</p>` — 16px (text-base, +4px dari 12px = +3pt; 1pt=1.333px) & font-bold (weight 700); (b) `<p className="text-xs text-muted-foreground">{tanggal}</p>` — tanggal tetap 12px muted di baris bawah. Warna nama = foreground default (dark) supaya bold terbaca tegas. Hierarki kartu: nomor 14px semibold (600) vs nama 16px bold (700) — nama kini menonjol sesuai permintaan owner.
+- LINGKUP: HANYA kartu mobile DP tab Pembayaran. Desktop table DP tidak diubah (nama di TableCell biasa). Transaksi Pelunasan mobile/desktop tidak diubah (tanpa nama pelanggan). Tab Riwayat Invoice & Sampah tidak diubah.
+- VERSION BUMP: changelog.ts CURRENT_VERSION 2026-12-17-v305 -> 2026-12-17-v306 + entry bilingual 1 butir "Riwayat Pembayaran Mobile: Nama Pelanggan Diperbesar & Tebal"; sw.js CACHE_NAME darrell-soft-v305 -> darrell-soft-v306.
+- VERIFIKASI E2E (agent-browser via gateway :81, superadmin forceTakeover, mobile 390x844): buka /invoice -> klik tab Pembayaran -> popup "Versi Baru! v306" muncul (bump ✓) -> tutup. Kartu DP INV/09/26/0002 (Budi Susanto): nama className=`text-base font-bold truncate`, computedStyle fontSize=16px fontWeight=700 (bold ✓, +3pt dari 12px); tanggal "29/9/26" className=`text-xs text-muted-foreground` fontSize=12px di baris terpisah; nomor "INV/09/26/0002" text-sm font-semibold 14px/600 (tidak berubah); grid Total/DP/Sisa utuh. 0 page error, console bersih (hanya HMR log). LINT (eslint page.tsx + changelog.ts): 0 error.
+
+Stage Summary:
+- Sebelum: nama pelanggan kartu DP tab Pembayaran mobile = 12px muted, sebaris dgn tanggal.
+- Sesudah: nama pelanggan = 16px bold (dark) di baris sendiri; tanggal di baris bawah 12px muted. Versi v306 siap — BELUM dideploy (produksi masih v305; owner belum perintah deploy).
+
+---
 Task ID: 139
 Agent: Main
 Task: "deploy ke www.darrellsoft.com. vcp_82u6..."
