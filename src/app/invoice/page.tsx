@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef, Fragment, type ChangeEvent } from 'react'
+import { Suspense, useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef, Fragment, type ChangeEvent, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { DashboardLayout } from '@/components/dashboard-layout'
 import { InvoiceEditor } from '@/components/dokupro/invoice-editor'
@@ -41,6 +41,7 @@ import {
   TrendingUp,
   Users,
   SquarePen,
+  Download,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -79,7 +80,7 @@ import { InvoicePreview } from '@/components/dokupro/invoice-preview'
 import { captureDocumentPaperJpg, resolveDocumentPreviewEl } from '@/lib/capture-jpg'
 import { printBlobHiRes } from '@/lib/print-hi-res'
 import { shareJpgToWhatsApp } from '@/lib/share-jpg'
-import { compressImageToJpegDataUrl, PAYMENT_PROOF_MAX_BYTES } from '@/lib/image-compress'
+import { compressImageToJpegDataUrl, INVOICE_BUKTI_MAX_BYTES } from '@/lib/image-compress'
 import { useDokuproStore } from '@/lib/store'
 import type { InvoiceData, CompanyInfo, CaraPembayaran } from '@/lib/types'
 import { DEFAULT_COMPANY } from '@/lib/types'
@@ -218,6 +219,7 @@ function parseInvoiceData(entry: HistoryEntry): InvoiceData {
       tanggalGiro: parsed.tanggalGiro || '',
       tanggalPembayaran: parsed.tanggalPembayaran || '',
       buktiPembayaran: parsed.buktiPembayaran || '',
+      buktiPembayaran2: parsed.buktiPembayaran2 || '',
       lunas: parsed.lunas === true,
       tanggalPelunasan: parsed.tanggalPelunasan || '',
       referensiInvoiceId: parsed.referensiInvoiceId || '',
@@ -243,6 +245,7 @@ function parseInvoiceData(entry: HistoryEntry): InvoiceData {
       tanggalGiro: '',
       tanggalPembayaran: '',
       buktiPembayaran: '',
+      buktiPembayaran2: '',
       lunas: false,
       tanggalPelunasan: '',
       referensiInvoiceId: '',
@@ -265,11 +268,29 @@ function todayLocalIso(): string {
 // lunas. Return true bila invoice utamanya berhasil disimpan.
 async function tandaiLunasEntry(entry: HistoryEntry): Promise<boolean> {
   try {
-    const parsed = JSON.parse(entry.dataJson)
+    // Selalu mutasi di atas dataJson PENUH dari server (GET by id). Payload
+    // daftar riwayat kini RINGAN (logo/bukti base64 di-strip server) — menulis
+    // balik dataJson dari daftar akan MENGHAPUS logo & bukti di dokumen.
+    let full: HistoryEntry = entry
+    try {
+      const fres = await fetcher(`/api/history/${entry.id}`, { headers: getAuthHeaders() })
+      if (fres.ok) {
+        const fjson = await fres.json()
+        if (fjson?.data?.dataJson) full = fjson.data
+      }
+    } catch { /* offline: pakai data entry yang ada */ }
+    const parsed = JSON.parse(full.dataJson)
+    const wasLunas = parsed.lunas === true
     parsed.lunas = true
     parsed.tanggalPelunasan = getTodayStr()
+    // Tanggal dokumen invoice pelunasan = tanggal pelunasan dibuat (hari ini),
+    // BUKAN tanggal invoice DP pemiliknya (paritas dgn alur offline). PEL yang
+    // sudah lunas mempertahankan tanggal dokumennya sendiri.
+    const isPel = full.docType === 'invoice-pelunasan' || parsed.type === 'invoice-pelunasan'
+    if (isPel && !wasLunas) {
+      parsed.tanggal = getTodayStr()
+    }
     delete parsed.statusPembayaran
-    const isPel = entry.docType === 'invoice-pelunasan' || parsed.type === 'invoice-pelunasan'
     if ((parsed.dp || 0) > 0) {
       const sub = (parsed.items || []).reduce((s: number, it: { qty: number; harga: number }) => s + it.qty * it.harga, 0)
       const totalHarga = sub + (sub * (parsed.ppn || 0) / 100)
@@ -278,10 +299,15 @@ async function tandaiLunasEntry(entry: HistoryEntry): Promise<boolean> {
       const storedDp = Number(parsed.dpAmount ?? 0)
       if (!(storedDp > 0)) parsed.dpAmount = parsed.originalTotal * (parsed.dp / 100)
     }
-    const res = await fetcher(`/api/history/${entry.id}`, {
+    const res = await fetcher(`/api/history/${full.id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
-      body: JSON.stringify({ dataJson: JSON.stringify(parsed) }),
+      body: JSON.stringify({
+        dataJson: JSON.stringify(parsed),
+        // Sinkronkan kolom tanggal baris riwayat dengan tanggal dokumen (bila
+        // berubah) agar daftar riwayat menampilkan tanggal pelunasan yang benar.
+        ...(parsed.tanggal && parsed.tanggal !== full.tanggal ? { tanggal: parsed.tanggal } : {}),
+      }),
     })
     if (!res.ok) return false
     if (isPel) {
@@ -293,12 +319,20 @@ async function tandaiLunasEntry(entry: HistoryEntry): Promise<boolean> {
           if (invRes.ok) invEntry = (await invRes.json())?.data
         }
         if (!invEntry?.dataJson && parsed.referensiInvoiceNomor) {
-          // Data lama tanpa referensiInvoiceId — cari invoice DP by nomor
+          // Data lama tanpa referensiInvoiceId — cari invoice DP by nomor.
+          // Payload daftar ringan (logo/bukti di-strip) → wajib muat dokumen
+          // penuh by ID sebelum ditulis balik.
           const invRes = await fetch('/api/history?docType=invoice', { headers: getAuthHeaders() })
           const invJson = invRes.ok ? await invRes.json() : { data: [] }
-          invEntry = ((invJson.data || []) as Array<{ id: string; nomor: string; dataJson: string }>).find(
+          const found = ((invJson.data || []) as Array<{ id: string; nomor: string; dataJson: string }>).find(
             (e) => e.nomor === parsed.referensiInvoiceNomor
           )
+          if (found) {
+            try {
+              const fRes = await fetch(`/api/history/${found.id}`, { headers: getAuthHeaders() })
+              if (fRes.ok) invEntry = (await fRes.json())?.data
+            } catch { /* fallback: biarkan invEntry kosong */ }
+          }
         }
         if (invEntry?.dataJson) {
           const ip = JSON.parse(invEntry.dataJson)
@@ -319,21 +353,40 @@ async function tandaiLunasEntry(entry: HistoryEntry): Promise<boolean> {
       try {
         const pelRes = await fetch('/api/history?docType=invoice-pelunasan', { headers: getAuthHeaders() })
         const pelJson = pelRes.ok ? await pelRes.json() : { data: [] }
-        const linked = ((pelJson.data || []) as Array<{ id: string; dataJson: string }>).find((e) => {
+        const linked = ((pelJson.data || []) as Array<{ id: string; tanggal: string; dataJson: string }>).find((e) => {
           try {
             const p = JSON.parse(e.dataJson)
             return String(p.referensiInvoiceId) === String(entry.id) || p.referensiInvoiceNomor === (parsed.nomor || entry.nomor)
           } catch { return false }
         })
         if (linked) {
-          const lp = JSON.parse(linked.dataJson)
+          // Payload daftar ringan (logo/bukti di-strip) → muat dokumen penuh
+          // by ID dulu, baru ditulis balik.
+          let pelFull = linked
+          try {
+            const lres = await fetch(`/api/history/${linked.id}`, { headers: getAuthHeaders() })
+            if (lres.ok) {
+              const ljson = await lres.json()
+              if (ljson?.data?.dataJson) pelFull = ljson.data
+            }
+          } catch { /* offline: pakai data daftar */ }
+          const lp = JSON.parse(pelFull.dataJson)
+          const pelWasLunas = lp.lunas === true
           lp.lunas = true
           lp.tanggalPelunasan = getTodayStr()
+          // PEL draft lama (belum lunas) masih memakai tanggal invoice DP —
+          // saat difinalisasi lewat Tandai Lunas, tanggal dokumen = hari ini.
+          if (!pelWasLunas) {
+            lp.tanggal = getTodayStr()
+          }
           delete lp.statusPembayaran
-          await fetch(`/api/history/${linked.id}`, {
+          await fetch(`/api/history/${pelFull.id}`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
-            body: JSON.stringify({ dataJson: JSON.stringify(lp) }),
+            body: JSON.stringify({
+              dataJson: JSON.stringify(lp),
+              ...(lp.tanggal && lp.tanggal !== pelFull.tanggal ? { tanggal: lp.tanggal } : {}),
+            }),
           })
         }
       } catch { /* sinkron non-kritikal */ }
@@ -410,6 +463,100 @@ function EmptyState({ filtered, title, desc }: { filtered: boolean; title?: stri
 }
 
 // ============================================================
+// BuktiSlotsCard — kartu bukti pembayaran dengan 2 slot (maks 2 bukti).
+// Foto dikompres otomatis ≤20KB (INVOICE_BUKTI_MAX_BYTES). Upload/Ganti/
+// Hapus LANGSUNG tersimpan ke server (auto-save, tanpa tombol Simpan —
+// permintaan owner). Slot terisi punya tombol Unduh utk download foto.
+// Dipakai kartu "Bukti Pembayaran" (invoice) & kartu "Bukti Pembayaran
+// Pelunasan" (invoice PEL tertaut di detail invoice DP).
+// ============================================================
+function BuktiSlotsCard({
+  title,
+  extra,
+  eff1,
+  eff2,
+  saving,
+  onPick,
+  onRemove,
+  onZoom,
+  onDownload,
+  footer,
+}: {
+  title: string
+  extra?: ReactNode
+  eff1: string
+  eff2: string
+  saving: boolean
+  onPick: (slot: 1 | 2, file: File) => void
+  onRemove: (slot: 1 | 2) => void
+  onZoom: (slot: 1 | 2) => void
+  onDownload: (slot: 1 | 2) => void
+  footer: string
+}) {
+  const input1Ref = useRef<HTMLInputElement>(null)
+  const input2Ref = useRef<HTMLInputElement>(null)
+
+  const slot = (idx: 1 | 2, eff: string) => {
+    const inputRef = idx === 1 ? input1Ref : input2Ref
+    if (eff) {
+      return (
+        <div className="flex items-start gap-2">
+          <button
+            type="button"
+            onClick={() => onZoom(idx)}
+            className="group relative rounded-lg overflow-hidden border border-stone-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500"
+            aria-label={`Perbesar ${title} ${idx}`}
+            title="Klik untuk memperbesar"
+          >
+            <img src={eff} alt={`${title} ${idx}`} className="h-16 w-16 object-cover" />
+            <span className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors" />
+          </button>
+          <div className="flex flex-col gap-1.5">
+            <Button size="sm" variant="outline" onClick={() => inputRef.current?.click()} disabled={saving} className="min-h-[32px]">
+              {saving ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Upload className="mr-1.5 h-3.5 w-3.5" />} Ganti
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => onDownload(idx)} className="min-h-[32px]" title="Download foto bukti">
+              <Download className="mr-1.5 h-3.5 w-3.5" /> Unduh
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => onRemove(idx)} disabled={saving} className="border-red-200 text-destructive hover:bg-red-50 hover:text-destructive min-h-[32px]">
+              <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Hapus
+            </Button>
+          </div>
+        </div>
+      )
+    }
+    return (
+      <button
+        type="button"
+        onClick={() => inputRef.current?.click()}
+        disabled={saving}
+        className="flex h-16 w-16 flex-col items-center justify-center gap-0.5 rounded-lg border-2 border-dashed border-stone-300 text-stone-400 hover:border-violet-300 hover:text-violet-500 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500"
+        aria-label={`Upload ${title} ${idx}`}
+      >
+        <Upload className="h-4 w-4" />
+        <span className="text-[10px] font-medium">Bukti {idx}</span>
+      </button>
+    )
+  }
+
+  return (
+    <div className="sm:col-span-2 border-t border-stone-100 pt-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <p className="text-xs font-medium text-foreground shrink-0">{title}</p>
+        {extra}
+      </div>
+      <div className="mt-2 flex flex-wrap items-start gap-x-10 gap-y-3">
+        {slot(1, eff1)}
+        {slot(2, eff2)}
+      </div>
+      <p className="text-[11px] text-muted-foreground mt-1.5">{footer}</p>
+      <input ref={input1Ref} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onPick(1, f) }} />
+      <input ref={input2Ref} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onPick(2, f) }} />
+    </div>
+  )
+}
+
+// ============================================================
 // DetailInvoiceView — "halaman pratinjau" setelah Simpan di Buat
 // Invoice & halaman detail saat baris riwayat diklik.
 // Tombol Cetak / JPG / Surat Jalan / Tandai Lunas / Hapus / Batal
@@ -438,19 +585,20 @@ function DetailInvoiceView({ id, onBack, onCreatePelunasan }: { id: string; onBa
   const [zoomDoc, setZoomDoc] = useState<'main' | 'pel' | null>(null)
   const zoomOpen = zoomDoc !== null
 
-  // Lightbox bukti pembayaran (foto diperbesar) — invoice utama & pelunasan
-  const [buktiZoom, setBuktiZoom] = useState(false)
-  const [pelBuktiZoom, setPelBuktiZoom] = useState(false)
+  // Lightbox bukti pembayaran (foto diperbesar) — invoice utama & pelunasan.
+  // Value: index slot (0 = Bukti 1, 1 = Bukti 2), null = tertutup.
+  const [buktiZoom, setBuktiZoom] = useState<0 | 1 | null>(null)
+  const [pelBuktiZoom, setPelBuktiZoom] = useState<0 | 1 | null>(null)
 
-  // ===== PEMBAYARAN (cara pembayaran + bukti) — disimpan di dataJson invoice
+  // ===== PEMBAYARAN (cara pembayaran + bukti) — disimpan di dataJson invoice.
+  // Bukti (maks 2 slot) AUTO-SAVE: upload/ganti/hapus langsung PUT ke server
+  // tanpa tombol Simpan (permintaan owner).
   const [savingPayment, setSavingPayment] = useState(false)
-  const buktiFileRef = useRef<HTMLInputElement>(null)
 
   // ===== PEMBAYARAN PELUNASAN (bukti) — disimpan di dataJson invoice PELUNASAN
   // tertaut (hanya utk invoice DP; permintaan owner: upload bukti pelunasan
-  // langsung dr halaman detail invoice DP)
+  // langsung dr halaman detail invoice DP). Pola auto-save sama dgn bukti utama.
   const [savingPelBukti, setSavingPelBukti] = useState(false)
-  const pelBuktiFileRef = useRef<HTMLInputElement>(null)
 
   // Invoice PELUNASAN tertaut (untuk invoice DP) — pratinjau-nya tampil DI
   // SAMPING pratinjau invoice di halaman detail (permintaan owner).
@@ -509,7 +657,22 @@ function DetailInvoiceView({ id, onBack, onCreatePelunasan }: { id: string; onBa
             return String(p.referensiInvoiceId || '') === String(entry.id) || (!!nomor && p.referensiInvoiceNomor === nomor)
           } catch { return false }
         })
-        if (!cancelled) setPelEntry(linked || null)
+        if (!linked) { if (!cancelled) setPelEntry(null); return }
+        // Payload daftar ringan (logo/bukti base64 di-strip server) — Detail
+        // menampilkan pratinjau & bukti PEL tertaut + bisa upload/download
+        // (kartu Bukti Pembayaran Pelunasan / putPelPaymentData), jadi
+        // wajib pakai dokumen PENUH by ID.
+        try {
+          const fres = await fetch(`/api/history/${linked.id}`, { headers: getAuthHeaders(), cache: 'no-store' })
+          if (fres.ok) {
+            const fjson = await fres.json()
+            if (fjson?.data?.dataJson) {
+              if (!cancelled) setPelEntry(fjson.data)
+              return
+            }
+          }
+        } catch { /* offline: fallback ke data daftar */ }
+        if (!cancelled) setPelEntry(linked)
       } catch {
         if (!cancelled) setPelEntry(null)
       }
@@ -522,9 +685,12 @@ function DetailInvoiceView({ id, onBack, onCreatePelunasan }: { id: string; onBa
   const zoomData = zoomDoc === 'pel' && pelData ? pelData : data
   // Bukti pembayaran (data URL foto) — diisi lewat kartu Pembayaran di halaman detail
   const buktiPembayaran = data?.buktiPembayaran || ''
+  // Bukti pembayaran KE-2 (maks 2 bukti per invoice)
+  const buktiPembayaran2 = data?.buktiPembayaran2 || ''
   // Bukti pembayaran INVOICE PELUNASAN tertaut — diisi lewat baris
   // "Bukti Pembayaran Pelunasan" di kartu Pembayaran halaman detail invoice DP
   const pelBuktiPembayaran = pelData?.buktiPembayaran || ''
+  const pelBuktiPembayaran2 = pelData?.buktiPembayaran2 || ''
 
   // Scale pratinjau A5 agar pas dengan container-nya masing-masing (desktop
   // ~+20% dari ukuran asli 148mm, mobile full-width). Mencakup SEMUA pratinjau
@@ -709,10 +875,20 @@ function DetailInvoiceView({ id, onBack, onCreatePelunasan }: { id: string; onBa
               } catch { return false }
             })
             if (linked) {
-              const lp = JSON.parse(linked.dataJson)
+              // Payload daftar ringan (logo/bukti di-strip) → muat dokumen
+              // penuh by ID dulu, baru ditulis balik.
+              let pelFull = linked
+              try {
+                const lres = await fetch(`/api/history/${linked.id}`, { headers: getAuthHeaders() })
+                if (lres.ok) {
+                  const ljson = await lres.json()
+                  if (ljson?.data?.dataJson) pelFull = ljson.data
+                }
+              } catch { /* offline: pakai data daftar */ }
+              const lp = JSON.parse(pelFull.dataJson)
               lp.lunas = false
               lp.tanggalPelunasan = ''
-              await fetch(`/api/history/${linked.id}`, {
+              await fetch(`/api/history/${pelFull.id}`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
                 body: JSON.stringify({ dataJson: JSON.stringify(lp) }),
@@ -854,26 +1030,39 @@ function DetailInvoiceView({ id, onBack, onCreatePelunasan }: { id: string; onBa
     }
   }
 
-  // Upload bukti pembayaran — gambar otomatis dikompres ≤350KB (pola sama
-  // dengan bukti pembayaran langganan) sebelum disimpan sebagai data URL.
-  const handleBuktiFile = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    e.target.value = ''
-    if (!file) return
+  // ===== BUKTI PEMBAYARAN (2 slot, ≤20KB/foto, kompresi otomatis).
+  // Upload/Ganti/Hapus LANGSUNG tersimpan ke dataJson invoice (auto-save —
+  // permintaan owner, tanpa tombol Simpan). Slot terisi punya tombol Unduh.
+  const handlePickBukti = async (slot: 1 | 2, file: File) => {
     try {
-      const dataUrl = await compressImageToJpegDataUrl(file, PAYMENT_PROOF_MAX_BYTES)
-      await putPaymentData((p) => { p.buktiPembayaran = dataUrl }, 'Bukti pembayaran tersimpan')
+      const dataUrl = await compressImageToJpegDataUrl(file, INVOICE_BUKTI_MAX_BYTES)
+      void putPaymentData((p) => { p[slot === 1 ? 'buktiPembayaran' : 'buktiPembayaran2'] = dataUrl }, `Bukti pembayaran ${slot} tersimpan`)
     } catch {
       toast.error('Gagal memproses gambar. Gunakan file JPG/PNG.')
     }
   }
 
-  const handleHapusBukti = () => putPaymentData((p) => { delete p.buktiPembayaran }, 'Bukti pembayaran dihapus')
+  const handleHapusBukti = (slot: 1 | 2) => {
+    void putPaymentData((p) => { delete p[slot === 1 ? 'buktiPembayaran' : 'buktiPembayaran2'] }, `Bukti pembayaran ${slot} dihapus`)
+  }
 
-  // ===== PELUNASAN: simpan/hapus bukti pembayaran di dataJson invoice
-  // PELUNASAN tertaut (PUT /api/history/[id] milik pelEntry; pola sama dgn
-  // putPaymentData — target & pesan toast-nya saja yang berbeda).
-  const putPelPaymentData = useCallback(async (mutate: (p: Record<string, unknown>) => void, successMsg: string) => {
+  // Download bukti pembayaran — data URL → anchor download; nama file dari
+  // nomor invoice (mis. bukti-pembayaran-INV-12-2026-0001-1.jpg).
+  const handleDownloadBukti = (slot: 1 | 2) => {
+    const url = slot === 1 ? buktiPembayaran : buktiPembayaran2
+    if (!url) return
+    const a = document.createElement('a')
+    a.href = url
+    const nomor = (data?.nomor || entry?.nomor || 'invoice').replace(/[^a-zA-Z0-9._-]+/g, '-')
+    a.download = `bukti-pembayaran-${nomor}-${slot}.jpg`
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+  }
+
+  // ===== BUKTI PEMBAYARAN PELUNASAN (2 slot) — pola auto-save sama dgn
+  // bukti utama, target-nya dataJson invoice PELUNASAN tertaut (pelEntry).
+  const putPelPaymentData = async (mutate: (p: Record<string, unknown>) => void, successMsg: string) => {
     if (!pelEntry) return
     setSavingPelBukti(true)
     try {
@@ -888,7 +1077,7 @@ function DetailInvoiceView({ id, onBack, onCreatePelunasan }: { id: string; onBa
         toast.success(successMsg)
         window.dispatchEvent(new CustomEvent('dokupro:history-updated'))
         notifyDataChange('invoice')
-        // Refresh state lokal — pratinjau pelunasan & baris bukti langsung update
+        // Refresh state lokal — pratinjau pelunasan & kartu bukti langsung update
         setPelEntry((prev) => (prev ? { ...prev, dataJson: JSON.stringify(parsed) } : prev))
       } else {
         toast.error('Gagal menyimpan bukti pembayaran pelunasan')
@@ -898,22 +1087,32 @@ function DetailInvoiceView({ id, onBack, onCreatePelunasan }: { id: string; onBa
     } finally {
       setSavingPelBukti(false)
     }
-  }, [pelEntry])
+  }
 
-  // Upload bukti pembayaran PELUNASAN — kompresi ≤350KB, pola sama dgn bukti DP
-  const handlePelBuktiFile = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    e.target.value = ''
-    if (!file) return
+  const handlePickPelBukti = async (slot: 1 | 2, file: File) => {
     try {
-      const dataUrl = await compressImageToJpegDataUrl(file, PAYMENT_PROOF_MAX_BYTES)
-      await putPelPaymentData((p) => { p.buktiPembayaran = dataUrl }, 'Bukti pembayaran pelunasan tersimpan')
+      const dataUrl = await compressImageToJpegDataUrl(file, INVOICE_BUKTI_MAX_BYTES)
+      void putPelPaymentData((p) => { p[slot === 1 ? 'buktiPembayaran' : 'buktiPembayaran2'] = dataUrl }, `Bukti pelunasan ${slot} tersimpan`)
     } catch {
       toast.error('Gagal memproses gambar. Gunakan file JPG/PNG.')
     }
   }
 
-  const handleHapusPelBukti = () => putPelPaymentData((p) => { delete p.buktiPembayaran }, 'Bukti pembayaran pelunasan dihapus')
+  const handleHapusPelBukti = (slot: 1 | 2) => {
+    void putPelPaymentData((p) => { delete p[slot === 1 ? 'buktiPembayaran' : 'buktiPembayaran2'] }, `Bukti pelunasan ${slot} dihapus`)
+  }
+
+  const handleDownloadPelBukti = (slot: 1 | 2) => {
+    const url = slot === 1 ? pelBuktiPembayaran : pelBuktiPembayaran2
+    if (!url) return
+    const a = document.createElement('a')
+    a.href = url
+    const nomor = (pelData?.nomor || 'invoice').replace(/[^a-zA-Z0-9._-]+/g, '-')
+    a.download = `bukti-pelunasan-${nomor}-${slot}.jpg`
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+  }
 
   const actionButtons = (
     <div className="flex flex-wrap gap-2 print:hidden">
@@ -1108,88 +1307,39 @@ function DetailInvoiceView({ id, onBack, onCreatePelunasan }: { id: string; onBa
                   </p>
                 </div>
 
-                {/* Full width — Bukti pembayaran — upload foto, tersimpan di invoice ini */}
-                <div className="sm:col-span-2 border-t border-stone-100 pt-3">
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                    <p className="text-xs font-medium text-foreground shrink-0">Bukti Pembayaran</p>
-                    {buktiPembayaran ? (
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <button
-                          type="button"
-                          onClick={() => setBuktiZoom(true)}
-                          className="group relative rounded-lg overflow-hidden border border-stone-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500"
-                          aria-label="Perbesar bukti pembayaran"
-                          title="Klik untuk memperbesar"
-                        >
-                          <img src={buktiPembayaran} alt="Bukti pembayaran" className="h-16 w-16 object-cover" />
-                          <span className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors" />
-                        </button>
-                        <div className="flex gap-2">
-                          <Button size="sm" variant="outline" onClick={() => buktiFileRef.current?.click()} disabled={savingPayment} className="min-h-[32px]">
-                            {savingPayment ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Upload className="mr-1.5 h-3.5 w-3.5" />} Ganti
-                          </Button>
-                          <Button size="sm" variant="outline" onClick={handleHapusBukti} disabled={savingPayment} className="border-red-200 text-destructive hover:bg-red-50 hover:text-destructive min-h-[32px]">
-                            <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Hapus
-                          </Button>
-                        </div>
-                      </div>
-                    ) : (
-                      <Button size="sm" variant="outline" onClick={() => buktiFileRef.current?.click()} disabled={savingPayment} className="min-h-[32px]">
-                        {savingPayment ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Upload className="mr-1.5 h-3.5 w-3.5" />}
-                        Upload Bukti Pembayaran
-                      </Button>
-                    )}
-                    <input ref={buktiFileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { void handleBuktiFile(e) }} />
-                  </div>
-                  <p className="text-[11px] text-muted-foreground mt-1.5">
-                    Foto bukti transfer / cash (JPG/PNG) — otomatis dikompres, tersimpan di invoice ini.
-                  </p>
-                </div>
+                {/* Full width — Bukti Pembayaran — 2 slot (maks 2 bukti), foto
+                    dikompres otomatis ≤20KB; upload/ganti/hapus LANGSUNG
+                    tersimpan (auto-save); slot terisi ada tombol Unduh */}
+                <BuktiSlotsCard
+                  title="Bukti Pembayaran"
+                  eff1={buktiPembayaran}
+                  eff2={buktiPembayaran2}
+                  saving={savingPayment}
+                  onPick={(slot, file) => { void handlePickBukti(slot, file) }}
+                  onRemove={(slot) => { void handleHapusBukti(slot) }}
+                  onZoom={(slot) => setBuktiZoom(slot === 1 ? 0 : 1)}
+                  onDownload={handleDownloadBukti}
+                  footer="Foto bukti transfer / cash (JPG/PNG) — otomatis dikompres ≤20KB per foto, maks 2 bukti; langsung tersimpan saat di-upload."
+                />
 
-                {/* Full width — Bukti pembayaran PELUNASAN — hanya utk invoice DP
+                {/* Full width — Bukti Pembayaran PELUNASAN — hanya utk invoice DP
                     yang sudah punya Invoice Pelunasan tertaut (permintaan owner:
                     upload bukti pelunasan langsung dr detail invoice DP). Bukti
-                    tersimpan di dataJson invoice PELUNASAN-nya. */}
+                    tersimpan di dataJson invoice PELUNASAN-nya; 2 slot auto-save
+                    + Unduh, pola sama dgn kartu bukti utama. */}
                 {isDpInvoice && pelEntry && (
-                  <div className="sm:col-span-2 border-t border-stone-100 pt-3">
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                      <p className="text-xs font-medium text-foreground shrink-0">Bukti Pembayaran Pelunasan</p>
-                      {pelData?.nomor && (
-                        <span className="text-[11px] text-muted-foreground truncate">{pelData.nomor}</span>
-                      )}
-                      {pelBuktiPembayaran ? (
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <button
-                            type="button"
-                            onClick={() => setPelBuktiZoom(true)}
-                            className="group relative rounded-lg overflow-hidden border border-stone-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500"
-                            aria-label="Perbesar bukti pembayaran pelunasan"
-                            title="Klik untuk memperbesar"
-                          >
-                            <img src={pelBuktiPembayaran} alt="Bukti pembayaran pelunasan" className="h-16 w-16 object-cover" />
-                            <span className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors" />
-                          </button>
-                          <div className="flex gap-2">
-                            <Button size="sm" variant="outline" onClick={() => pelBuktiFileRef.current?.click()} disabled={savingPelBukti} className="min-h-[32px]">
-                              {savingPelBukti ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Upload className="mr-1.5 h-3.5 w-3.5" />} Ganti
-                            </Button>
-                            <Button size="sm" variant="outline" onClick={handleHapusPelBukti} disabled={savingPelBukti} className="border-red-200 text-destructive hover:bg-red-50 hover:text-destructive min-h-[32px]">
-                              <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Hapus
-                            </Button>
-                          </div>
-                        </div>
-                      ) : (
-                        <Button size="sm" variant="outline" onClick={() => pelBuktiFileRef.current?.click()} disabled={savingPelBukti} className="min-h-[32px]">
-                          {savingPelBukti ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Upload className="mr-1.5 h-3.5 w-3.5" />}
-                          Upload Bukti Pembayaran Pelunasan
-                        </Button>
-                      )}
-                      <input ref={pelBuktiFileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { void handlePelBuktiFile(e) }} />
-                    </div>
-                    <p className="text-[11px] text-muted-foreground mt-1.5">
-                      Foto bukti pembayaran sisa (JPG/PNG) — otomatis dikompres, tersimpan di invoice pelunasan ini.
-                    </p>
-                  </div>
+                  <BuktiSlotsCard
+                    title="Bukti Pembayaran Pelunasan"
+                    extra={pelData?.nomor ? <span className="text-[11px] text-muted-foreground truncate">{pelData.nomor}</span> : undefined}
+                    eff1={pelBuktiPembayaran}
+                    eff2={pelBuktiPembayaran2}
+                    saving={savingPelBukti}
+                    onPick={(slot, file) => { void handlePickPelBukti(slot, file) }}
+                    onRemove={(slot) => { void handleHapusPelBukti(slot) }}
+                    onZoom={(slot) => setPelBuktiZoom(slot === 1 ? 0 : 1)}
+                    onDownload={handleDownloadPelBukti}
+                    footer="Foto bukti pembayaran sisa (JPG/PNG) — otomatis dikompres ≤20KB per foto, maks 2 bukti; langsung tersimpan di invoice pelunasan saat di-upload."
+                  />
                 )}
               </div>
             </div>
@@ -1323,7 +1473,7 @@ function DetailInvoiceView({ id, onBack, onCreatePelunasan }: { id: string; onBa
               Latar BELAKANG TETAP TERLIHAT (overlay semi-transparan tanpa
               panel gelap pekal) — halaman detail invoice tetap tampak di
               belakang popup (permintaan owner). */}
-          <Dialog open={buktiZoom} onOpenChange={setBuktiZoom}>
+          <Dialog open={buktiZoom !== null} onOpenChange={(o) => { if (!o) setBuktiZoom(null) }}>
             <DialogContent
               showCloseButton={false}
               aria-label="Bukti pembayaran diperbesar"
@@ -1334,7 +1484,7 @@ function DetailInvoiceView({ id, onBack, onCreatePelunasan }: { id: string; onBa
             >
               <button
                 type="button"
-                onClick={() => setBuktiZoom(false)}
+                onClick={() => setBuktiZoom(null)}
                 aria-label="Tutup bukti pembayaran"
                 className="absolute right-3 top-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/40 bg-black/55 text-white shadow-lg transition-colors hover:bg-black/80"
               >
@@ -1345,9 +1495,9 @@ function DetailInvoiceView({ id, onBack, onCreatePelunasan }: { id: string; onBa
                   tidak pernah terpicu; tangani manual di backdrop. */}
               <div
                 className="absolute inset-0 flex items-center justify-center p-4 sm:p-8"
-                onClick={(e) => { if (e.target === e.currentTarget) setBuktiZoom(false) }}
+                onClick={(e) => { if (e.target === e.currentTarget) setBuktiZoom(null) }}
               >
-                <img src={buktiPembayaran} alt="Bukti pembayaran" className="max-h-full max-w-full object-contain rounded-lg bg-white shadow-2xl ring-1 ring-black/10" onClick={(e) => e.stopPropagation()} />
+                <img src={buktiZoom === 1 ? buktiPembayaran2 : buktiPembayaran} alt={`Bukti pembayaran ${(buktiZoom || 0) + 1}`} className="max-h-full max-w-full object-contain rounded-lg bg-white shadow-2xl ring-1 ring-black/10" onClick={(e) => e.stopPropagation()} />
               </div>
             </DialogContent>
           </Dialog>
@@ -1355,7 +1505,7 @@ function DetailInvoiceView({ id, onBack, onCreatePelunasan }: { id: string; onBa
           {/* Lightbox bukti pembayaran PELUNASAN — pola sama dgn lightbox bukti
               utama: overlay semi-transparan, halaman detail tetap terlihat di
               belakang popup; tutup via ✕ / Esc / klik area latar. */}
-          <Dialog open={pelBuktiZoom} onOpenChange={setPelBuktiZoom}>
+          <Dialog open={pelBuktiZoom !== null} onOpenChange={(o) => { if (!o) setPelBuktiZoom(null) }}>
             <DialogContent
               showCloseButton={false}
               aria-label="Bukti pembayaran pelunasan diperbesar"
@@ -1366,7 +1516,7 @@ function DetailInvoiceView({ id, onBack, onCreatePelunasan }: { id: string; onBa
             >
               <button
                 type="button"
-                onClick={() => setPelBuktiZoom(false)}
+                onClick={() => setPelBuktiZoom(null)}
                 aria-label="Tutup bukti pembayaran pelunasan"
                 className="absolute right-3 top-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/40 bg-black/55 text-white shadow-lg transition-colors hover:bg-black/80"
               >
@@ -1374,9 +1524,9 @@ function DetailInvoiceView({ id, onBack, onCreatePelunasan }: { id: string; onBa
               </button>
               <div
                 className="absolute inset-0 flex items-center justify-center p-4 sm:p-8"
-                onClick={(e) => { if (e.target === e.currentTarget) setPelBuktiZoom(false) }}
+                onClick={(e) => { if (e.target === e.currentTarget) setPelBuktiZoom(null) }}
               >
-                <img src={pelBuktiPembayaran} alt="Bukti pembayaran pelunasan" className="max-h-full max-w-full object-contain rounded-lg bg-white shadow-2xl ring-1 ring-black/10" onClick={(e) => e.stopPropagation()} />
+                <img src={pelBuktiZoom === 1 ? pelBuktiPembayaran2 : pelBuktiPembayaran} alt={`Bukti pembayaran pelunasan ${(pelBuktiZoom || 0) + 1}`} className="max-h-full max-w-full object-contain rounded-lg bg-white shadow-2xl ring-1 ring-black/10" onClick={(e) => e.stopPropagation()} />
               </div>
             </DialogContent>
           </Dialog>
@@ -1468,11 +1618,24 @@ function DetailInvoiceView({ id, onBack, onCreatePelunasan }: { id: string; onBa
 // InvoiceRiwayatView — daftar invoice dengan tab:
 //   Riwayat Invoice | Riwayat Pembayaran | Sampah
 // ============================================================
+// Cache modul-level (stale-while-revalidate) — owner: "isi riwayat selalu ada,
+// jangan hilang-muncul lagi saat pindah halaman". Saat komponen remount
+// (client-side nav antar halaman), state diinisialisasi dari cache -> konten
+// tampil INSTAN tanpa flash skeleton, lalu fetch background menyegarkan data.
+// Skeleton hanya muncul bila belum ada cache sama sekali (kunjungan pertama).
+// Aman lintas-user: logout = window.location.href (full reload) -> modul
+// cache ikut terbuang (dashboard-layout.tsx handleLogout).
+let riwayatCache: {
+  invoice: HistoryEntry[]
+  pelunasan: HistoryEntry[]
+  sampah: HistoryEntry[] | null // null = belum pernah di-fetch
+} | null = null
+
 function InvoiceRiwayatView({ onOpenDetail, onEdit, onCreate }: { onOpenDetail: (id: string) => void; onEdit?: (id: string, isDp: boolean) => void; onCreate: () => void }) {
-  const [invoiceHistory, setInvoiceHistory] = useState<HistoryEntry[]>([])
-  const [pelunasanHistory, setPelunasanHistory] = useState<HistoryEntry[]>([])
-  const [sampahList, setSampahList] = useState<HistoryEntry[]>([])
-  const [loading, setLoading] = useState(true)
+  const [invoiceHistory, setInvoiceHistory] = useState<HistoryEntry[]>(() => riwayatCache?.invoice || [])
+  const [pelunasanHistory, setPelunasanHistory] = useState<HistoryEntry[]>(() => riwayatCache?.pelunasan || [])
+  const [sampahList, setSampahList] = useState<HistoryEntry[]>(() => riwayatCache?.sampah || [])
+  const [loading, setLoading] = useState(() => !riwayatCache)
   const [sampahLoading, setSampahLoading] = useState(false)
   const [sampahActionId, setSampahActionId] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<RiwayatTab>('invoice')
@@ -1528,7 +1691,9 @@ function InvoiceRiwayatView({ onOpenDetail, onEdit, onCreate }: { onOpenDetail: 
 
   const fetchHistory = useCallback(async () => {
     try {
-      setLoading(true)
+      // Dengan cache: JANGAN setLoading(true) — konten lama tetap tampil
+      // (tanpa flash skeleton) sambil data segar di-fetch background.
+      if (!riwayatCache) setLoading(true)
       const headers = getAuthHeaders()
       // cache: 'no-store' MANDATORY — hindari stale cache setelah PUT/DELETE.
       const [invRes, pelRes] = await Promise.all([
@@ -1539,6 +1704,7 @@ function InvoiceRiwayatView({ onOpenDetail, onEdit, onCreate }: { onOpenDetail: 
       const pelData = pelRes.ok ? (await pelRes.json()).data || [] : []
       setInvoiceHistory(invData)
       setPelunasanHistory(pelData)
+      riwayatCache = { invoice: invData, pelunasan: pelData, sampah: riwayatCache?.sampah ?? null }
     } catch (err) {
       console.error('Failed to fetch invoice history:', err)
     } finally {
@@ -1548,12 +1714,17 @@ function InvoiceRiwayatView({ onOpenDetail, onEdit, onCreate }: { onOpenDetail: 
 
   const fetchSampah = useCallback(async () => {
     try {
-      setSampahLoading(true)
+      // Dengan cache sampah: tanpa skeleton — konten lama tampil, refresh background.
+      if (riwayatCache?.sampah == null) setSampahLoading(true)
       const res = await fetch('/api/history?deleted=1', { headers: getAuthHeaders(), cache: 'no-store' })
       const json = res.ok ? await res.json() : { data: [] }
-      setSampahList(json.data || [])
+      const data: HistoryEntry[] = json.data || []
+      setSampahList(data)
+      if (riwayatCache) riwayatCache.sampah = data
+      else riwayatCache = { invoice: [], pelunasan: [], sampah: data }
     } catch {
-      setSampahList([])
+      // Gagal fetch: pertahankan isi cache lama (jangan kosongkan tampilan)
+      if (riwayatCache?.sampah == null) setSampahList([])
     } finally {
       setSampahLoading(false)
     }

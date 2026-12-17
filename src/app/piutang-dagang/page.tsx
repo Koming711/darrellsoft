@@ -220,12 +220,20 @@ export default function PiutangDagangPage() {
     try {
       const headers = { 'Content-Type': 'application/json', ...getAuthHeaders() }
       // 1) Tandai invoice lunas (invoice = sumber utama status, pola sama
-      //    dengan editor invoice pelunasan)
+      //    dengan editor invoice pelunasan). Payload daftar ringan (logo/bukti
+      //    base64 di-strip server) → muat dokumen PENUH by ID dulu, baru
+      //    ditulis balik — tanpa ini logo & bukti di dokumen hilang.
+      const fullRes = await authFetch(`/api/history/${confirmRow.id}`, { headers: getAuthHeaders() })
+      if (!fullRes.ok) throw new Error('Gagal memuat invoice')
+      const fullJson = await fullRes.json()
+      const invFull = (fullJson?.data?.dataJson
+        ? (JSON.parse(fullJson.data.dataJson) as Record<string, unknown>)
+        : { ...confirmRow.raw })
       const res = await authFetch(`/api/history/${confirmRow.id}`, {
         method: 'PUT',
         headers,
         body: JSON.stringify({
-          dataJson: JSON.stringify({ ...confirmRow.raw, lunas: true, tanggalPelunasan: todayStr() }),
+          dataJson: JSON.stringify({ ...invFull, lunas: true, tanggalPelunasan: todayStr() }),
         }),
       })
       if (!res.ok) throw new Error('Gagal menandai lunas')
@@ -245,11 +253,25 @@ export default function PiutangDagangPage() {
                 String(p.referensiInvoiceId ?? '') === confirmRow.id ||
                 String(p.referensiInvoiceNomor ?? '') === confirmRow.nomor
               if (linked && p.lunas !== true) {
+                // Payload daftar ringan (logo/bukti di-strip) → muat dokumen
+                // penuh by ID dulu, baru ditulis balik.
+                let pelFull = p
+                try {
+                  const fRes = await authFetch(`/api/history/${pel.id}`, { headers: getAuthHeaders() })
+                  if (fRes.ok) {
+                    const fJson = await fRes.json()
+                    if (fJson?.data?.dataJson) pelFull = JSON.parse(fJson.data.dataJson) as Record<string, unknown>
+                  }
+                } catch { /* offline: pakai data daftar */ }
                 await authFetch(`/api/history/${pel.id}`, {
                   method: 'PUT',
                   headers,
                   body: JSON.stringify({
-                    dataJson: JSON.stringify({ ...p, lunas: true, tanggalPelunasan: todayStr() }),
+                    // PEL draft lama (belum lunas) masih memakai tanggal invoice
+                    // DP — saat difinalisasi, tanggal dokumen pelunasan = hari ini
+                    // (paritas dgn alur offline & Tandai Lunas halaman Invoice).
+                    dataJson: JSON.stringify({ ...pelFull, lunas: true, tanggalPelunasan: todayStr(), tanggal: todayStr() }),
+                    tanggal: todayStr(),
                   }),
                 })
               }

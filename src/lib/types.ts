@@ -60,6 +60,7 @@ export interface InvoiceData {
   tanggalGiro: string; // giro date (only used when caraPembayaran === 'giro')
   tanggalPembayaran?: string; // payment date (diisi di halaman Detail Invoice, ikut tercetak "Tgl Bayar:")
   buktiPembayaran?: string; // data URL foto bukti pembayaran (diisi di halaman Detail Invoice)
+  buktiPembayaran2?: string; // data URL foto bukti pembayaran KE-2 (maks 2 bukti, slot di halaman Detail Invoice)
   uangCapek?: number; // profit amount, editable
   lunas?: boolean; // whether final payment has been made
   tanggalPelunasan?: string; // date of final payment

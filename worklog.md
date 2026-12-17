@@ -1,4 +1,144 @@
 ---
+Task ID: 151
+Agent: Main
+Task: "di halaman detail invoice, upload bukti pembayaran otomatis dikompress menjadi max 20kb dan bisa ditambah max 2 bukti dan tambahkan tombol download untuk download bukti pembayaran. delete tombol simpan bukti. apabila bukti pembayaran di upload, maka otomatis gambar di simpan, fix and deploy ke www.darrellsoft.com."
+
+Work Log:
+- KONTEKS: permintaan ini menyempurnakan Task 150 yang diberhentikan owner (pola staging + tombol "Simpan Bukti"; basis 2 slot + 20KB-nya sudah ter-commit di d5a6308). Rework penuh pola interaksi: tanpa tombol Simpan, tanpa state pending — upload/ganti/hapus LANGSUNG tersimpan (auto-save), plus tombol Unduh per bukti.
+- FIX (src/app/invoice/page.tsx):
+  (1) BuktiSlotsCard disederhanakan: props changed1/changed2/onSimpan & indikator "Belum disimpan / akan dihapus saat disimpan" dihapus; props baru onRemove + onDownload; slot terisi kini 3 tombol (Ganti/Unduh/Hapus), slot kosong tetap tombol dashed "Bukti 1/2".
+  (2) Auto-save bukti utama: buktiPending + handleSimpanBukti dihapus; handlePickBukti = kompres (INVOICE_BUKTI_MAX_BYTES 20KB) lalu langsung putPaymentData (pola sama dgn cara/tanggal pembayaran: PUT dataJson penuh, toast, event dokupro:history-updated, notifyDataChange, loadEntry); handleHapusBukti = PUT delete field.
+  (3) Auto-save bukti pelunasan: pelBuktiPending + handleSimpanPelBukti diganti putPelPaymentData (target dataJson invoice PEL tertaut; refresh lokal setPelEntry agar pratinjau & kartu langsung update tanpa loading flash) + handlePickPelBukti/handleHapusPelBukti.
+  (4) Unduh: handleDownloadBukti/handleDownloadPelBukti — data URL -> anchor.download; nama file dari nomor dokumen disanitasi (mis. bukti-pembayaran-INV-12-26-0010-1.jpg / bukti-pelunasan-...-2.jpg; karakter di luar [a-zA-Z0-9._-] -> '-').
+  (5) Lightbox (buktiZoom/pelBuktiZoom per slot) kini baca langsung buktiPembayaran/buktiPembayaran2 (& PEL); derivasi *Eff dihapus.
+  (6) Footer kartu: "otomatis dikompres ≤20KB per foto, maks 2 bukti; langsung tersimpan saat di-upload".
+- CHANGELOG: entry v314 (masih mendeskripsikan tombol Simpan Bukti warisan Task 150) diperbarui menjadi "Bukti Pembayaran: Maks 20KB, 2 Bukti, Auto-Simpan & Unduh"; CURRENT_VERSION tetap 2026-12-18-v314 dan sw.js CACHE_NAME tetap darrell-soft-v314 (rilis v314 pertama baru ter-deploy beberapa menit, belum dipakai user).
+- LINT: eslint src/app/invoice/page.tsx & src/lib/changelog.ts — 0 error.
+- VERIFIKASI E2E (agent-browser via gateway :81, superadmin, invoice eksisting INV/12/26/0010, mobile 390x844 + desktop 1280x800):
+  (1) Kartu Bukti: tombol "Simpan Bukti" TIDAK ADA; 2 hidden input; slot terisi = Ganti/Unduh/Hapus semua enabled; slot kosong = dashed "Bukti 2".
+  (2) Ganti slot 1 dgn noise JPEG 1.734.959 byte: toast "Bukti pembayaran 1 tersimpan"; GET /api/history/[id] -> buktiPembayaran 15.151 byte (<= 20.480) tersimpan otomatis tanpa tombol.
+  (3) Hapus slot 2: toast "... dihapus"; server buktiPembayaran2 hilang; slot 2 kembali dashed "Bukti 2".
+  (4) Upload slot 2 dari kosong (suntik file via DataTransfer -> event change): server buktiPembayaran2 = 15.151 byte; thumbnail + Unduh muncul.
+  (5) Unduh (slot 1): anchor.download = "bukti-pembayaran-INV-12-26-0010-1.jpg", href = data:image/jpeg penuh — terverifikasi via monkey-patch HTMLAnchorElement.click.
+  (6) Lightbox per slot ok; reload bersih tanpa page error (ReferenceError awal = chunk HMR basi saat hot-edit, hilang setelah reload).
+  (7) State awal invoice uji dipulihkan persis (PUT dataJson awal) — data uji bersih; public/bukti-test.jpg & semua file temp dihapus.
+- DEPLOY: attempt-1 sukses https://darrellsoft-efp0wae3y-koming711s-projects.vercel.app (sw.js=v314); temuan pasca-deploy: chunk changelog masih memuat teks "Simpan Bukti" -> entry v314 diperbarui -> redeploy sukses https://darrellsoft-r5jzjpnyg-koming711s-projects.vercel.app . Verifikasi akhir: / 200; /api/health instance baru (bootedAt 2026-12-18T15:33:39Z, instance xkaqpv1k); sw.js darrell-soft-v314; /api/customers?phonebook=1 anonim = []; grep seluruh chunk halaman /invoice: marker "langsung tersimpan saat di-upload" ADA & "Simpan Bukti" 0.
+
+Stage Summary: Bukti pembayaran di halaman Detail Invoice (utama + pelunasan) kini maks 20KB/foto, maks 2 bukti, AUTO-SIMPAN saat upload/ganti/hapus (tombol Simpan Bukti dihapus), dan tiap bukti punya tombol Unduh (nama file dari nomor invoice); E2E penuh pass; live di www.darrellsoft.com sebagai v314.
+---
+
+---
+Task ID: 149
+Agent: Main
+Task: "dihalaman detail invoice. apabila upload bukti pembayaran , maka otomatis di kompress menjadi max 25kb. fix"
+
+Work Log:
+- BASELINE: upload bukti pembayaran di halaman Detail Invoice (src/app/invoice/page.tsx) sudah mengompres via compressImageToJpegDataUrl() (src/lib/image-compress.ts) tapi dengan target PAYMENT_PROOF_MAX_BYTES = 350KB — konstanta yang sama dipakai bukti langganan (halaman /langganan/pembayaran). Permintaan owner: bukti di halaman detail invoice dikompres maks 25KB (dataJson invoice tetap ringan, nyambung dgn optimasi muat mobile Task 148).
+- FIX (src/lib/image-compress.ts): tambah konstanta INVOICE_BUKTI_MAX_BYTES = 25 * 1024 (khusus bukti invoice; PAYMENT_PROOF_MAX_BYTES 350KB utk bukti langganan TIDAK diubah). Naikkan iterasi loop kompresi 14 -> 24 attempt (4 langkah quality 0.85->0.45 + 20 langkah skala sisi terpanjang x0.85, s.d. ~62px) — tanpa ini target 25KB tidak selalu tercapai utk gambar "berisik" (hasil uji: noise JPEG 1.6MB butuh >14 attempt utk turun <=25KB); caller dgn target besar tetap early-return, tidak terpengaruh.
+- FIX (src/app/invoice/page.tsx): kedua titik upload di Detail Invoice kini pakai INVOICE_BUKTI_MAX_BYTES — (1) handleBuktiFile (kartu Bukti Pembayaran invoice DP/reguler), (2) handlePelBuktiFile (kartu Bukti Pembayaran Pelunasan di detail invoice DP, tersimpan di dataJson invoice PEL tertaut); import PAYMENT_PROOF_MAX_BYTES diganti; teks bantu kedua kartu kini "otomatis dikompres ≤25KB".
+- VERIFIKASI E2E (agent-browser via gateway :81, superadmin, mobile 390x844): invoice uji INV/12/26/0009 dibuat via POST /api/history; dr Detail Invoice, gambar noise JPEG 1.681.143 byte (1.6MB) disuntik ke input file asli (DataTransfer -> event change -> handler compressImageToJpegDataUrl dgn INVOICE_BUKTI_MAX_BYTES) -> PUT tersimpan; GET /api/history/[id]: buktiPembayaran = data:image/jpeg 19.635 byte (<= 25.600) PASS; thumbnail 16x16 tampil, tombol berganti Ganti/Hapus, lightbox (Perbesar bukti) menampilkan gambar terkompres; popup What's New v313 muncul di awal sesi (bump terbaca). dev.log bersih (semua 200, tanpa error).
+- CLEANUP: invoice uji dihapus via DELETE /api/history/[id]; script/screenshot temp di /tmp dihapus.
+- VERSION BUMP: changelog.ts CURRENT_VERSION -> 2026-12-18-v313 + entry bilingual "Bukti Pembayaran Invoice Kini Otomatis Dikompres Maks 25KB"; sw.js CACHE_NAME darrell-soft-v312 -> darrell-soft-v313.
+- LINT (eslint src/lib/image-compress.ts src/app/invoice/page.tsx src/lib/changelog.ts): 0 error.
+
+Stage Summary: Bukti pembayaran di halaman Detail Invoice (bukti DP/reguler + bukti pelunasan) kini otomatis dikompres maks 25KB (sebelumnya 350KB) — 1.6MB -> 19.6KB terverifikasi E2E; dataJson invoice tetap ringan utk muat/cetak mobile; loop kompresi diperkuat 24 attempt agar target kecil selalu tercapai; siap deploy sebagai v313.
+---
+
+---
+Task ID: 148
+Agent: Main
+Task: "di mobile online, di halaman riwayat invoice. memuat data (data invoice) kenapa lama? check and fix."
+
+Work Log:
+- DIAGNOSA (root cause payload daftar berat): GET /api/history (daftar riwayat) mengirim dataJson PENUH hingga 100 dokumen. dataJson tiap dokumen menyimpan snapshot company termasuk LOGO base64 (upload-logo: file s.d. 500KB -> data URL s.d. ~680rb karakter) dan buktiPembayaran (foto kompresi <=300KB -> data URL s.d. ~700rb karakter). Satu dokumen bermedia = ~600KB teks; daftar 100 dokumen bisa puluhan MB -> di jaringan mobile halaman riwayat invoice terasa sangat lama "Memuat data...". Sitemap konsumen list luas (riwayat invoice, tab Pembayaran, piutang/hutang dagang, rekap tagihan, laporan penjualan, riwayat pembayaran/penjualan, pemilih invoice di editor SJ/PO/pelunasan, dsb) dan TIDAK SATU PUN menampilkan gambar dari data list; gambar hanya dibutuhkan halaman Detail/Editor yang selalu memuat dokumen penuh via GET /api/history/[id].
+- FIX SERVER (src/app/api/history/route.ts): helper stripHeavyMedia() (rekursif, depth<=4) mengganti SEMUA string data URL panjang (>1.000 karakter, prefix "data:") menjadi "" pada payload GET list — mencakup buktiPembayaran, company.logo, dan media base64 lain masa depan; diterapkan via lightenHistoryRow() pada respons daftar (docType list & sampah deleted=1). GET /api/history/[id] (detail/editor) TETAP mengirim dokumen penuh. PENTING (dikomentari di kode): payload list TIDAK BOLEH ditulis balik utuh — konsumen yang memutasi wajib muat ulang by ID.
+- FIX CLIENT (5 titik yang semula menyalin dataJson dari LIST lalu PUT balik — tanpa ini logo/bukti akan hilang saat disimpan ulang):
+  (1) src/app/invoice/page.tsx — tandaiLunasEntry: fetch penuh by ID dulu (fallback data list utk offline) sebelum mutasi+PUT; fallback PEL->DP "cari by nomor" kini fetch penuh by ID setelah ketemu; sinkron DP->PEL (Tandai Lunas) fetch penuh PEL by ID dulu; handleBatalLunas sinkron DP->PEL sama; loader PEL tertaut di Detail Invoice (dipakai pratinjau, kartu bukti & putPelPaymentData) kini fetch dokumen penuh by ID setelah linked ditemukan di list.
+  (2) src/app/piutang-dagang/page.tsx — handleConfirmLunas: muat invoice penuh by ID sebelum PUT lunas; sinkron PEL tertaut muat penuh by ID dulu.
+  (3) src/app/hutang-dagang/page.tsx — handleConfirmLunas (PO): muat PO penuh by ID sebelum PUT.
+  (4) src/app/laporan/penjualan/page.tsx — saveEdit: muat dokumen penuh by ID dulu, merge perubahan (tanggal/catatan/tempo/status) di atas data penuh, baru PUT.
+  (5) src/components/dokupro/invoice-pelunasan-editor.tsx — selectInvoice kini async: fetch penuh invoice DP + PEL tertaut (paralel) sebelum mengisi form; fallback ke data list saat offline. Pemanggil (dropdown, kartu, preselect) di-adjust void selectInvoice(...).
+- AUDIT LINGKUP: semua call site PUT /api/history dipetakan; yang menulis balik dataJson dari list hanya 5 titik di atas + document-action-buttons (store editor, dimuat by ID -> aman). Komponen lama (payment-history-view, invoices-view, invoice-pelunasan-create, sync-pelunasan) terbukti DEAD CODE (tidak di-import) — tidak disentuh. Backup/restore xlsx & Export Excel lewat API server (backup-master / export/invoices) — tidak terpengaruh. sw.js API cache offline hanya menyimpan payload list ringan (degradasi halus: bukti tak tampil saat offline, detail tetap full saat online).
+- VERSION BUMP: changelog.ts CURRENT_VERSION 2026-12-18-v311 -> 2026-12-18-v312 + entry bilingual "Riwayat Invoice Kini Jauh Lebih Cepat Dimuat di Mobile"; sw.js CACHE_NAME darrell-soft-v311 -> darrell-soft-v312.
+- VERIFIKASI API: doc uji dgn bukti 400.023 char + logo 200.022 char -> GET list: kedua field = "" (list 5 rows = 4.4KB; tanpa fix ~600KB untuk 1 doc saja, skala 100 doc = puluhan MB); GET by ID: bukti+logo utuh.
+- VERIFIKASI E2E (agent-browser via gateway :81, superadmin forceTakeover, mobile 390x844, 3 pasang DP+PEL + PO + invoice uji, semua berbukti+logo):
+  (1) /invoice riwayat termuat cepat, tidak ada "Memuat data" menggantung.
+  (2) Detail Invoice QA-A: kartu Bukti Pembayaran tampil (img 400.023 char) + logo dokumen (200.022 char) -> payload penuh by ID bekerja.
+  (3) Tandai Lunas cepat dari baris riwayat (QA-A, dgn PEL draft tertaut): DP-A lunas=true, tanggal DP tetap 2026-12-10, bukti+logo utuh; PEL-A ikut lunas, tanggal dokumen 2026-12-18 (paritas Task 146), bukti+logo utuh.
+  (4) Tandai Lunas halaman Piutang Dagang (QA-B): DP-B & PEL-B lunas, bukti+logo utuh.
+  (5) Editor Pelunasan (QA-C via /invoice?pelunasan=<id>): preselect jalan, pratinjau logo tampil, toggle lunas -> Simpan Pelunasan -> PEL-C lunas, tanggal 2026-12-18, bukti+logo utuh; DP-C ikut lunas dgn bukti+logo utuh (membuktikan selectInvoice full-fetch).
+  (6) Tandai Lunas PO halaman Hutang Dagang: lunas=true, logo PO utuh.
+  (7) Laporan Penjualan edit (saveEdit): dialog tidak bisa digerakkan di environment headless ini (klik native/keyboard/instrumented tidak pernah sampai ke handler tombol di portal — quirk E2E; dialog serupa di halaman lain terbukti jalan; textarea controlled pun tidak ter-update = event portal mati di sesi itu). Kontrak alur baru diverifikasi lewat simulasi node yang meniru persis saveEdit (GET penuh -> merge -> PUT): catatan berubah, bukti+logo utuh -> PASS.
+- dev.log: hanya 500 transien di jendela recompile HMR (compile >1.4s) + noise auto-seed "duplicate column kategoriId" (pre-existing) — bukan dr perubahan ini; seluruh alur E2E 200.
+- CLEANUP: seluruh data uji dipurge via API (DP 200; PEL 404 = cascade dgn DP-nya; termasuk doc QA sisa sesi lalu INV/12/26/0006 "QA Customer 148"); DB bersih; script temp di /tmp dihapus.
+- LINT (eslint 6 file berubah + changelog.ts): 0 error.
+
+Stage Summary: Payload daftar /api/history kini RINGAN (media base64 di-strip server) — membuka halaman riwayat invoice mobile online yang sebelumnya memindahkan puluhan MB kini hanya KB; gambar tetap penuh di Detail/editor via GET by ID. Lima alur yang menulis balik dataJson (Tandai Lunas riwayat, Tandai Lunas Piutang Dagang, Tandai Lunas Hutang Dagang, edit Laporan Penjualan, editor Pelunasan) sudah dijamin memuat dokumen penuh dulu agar logo/bukti tidak hilang; 5 alur terverifikasi E2E browser + 1 simulasi node; siap deploy sebagai v312.
+---
+
+---
+Task ID: 147
+Agent: Main
+Task: "deploy ke www.darrellsoft.com. vcp_82u6..."
+
+Work Log:
+- KONTEKS: owner minta deploy dgn token (via IM). Produksi sebelumnya v309 (Task 144). Yang menumpuk belum dideploy: v310 (Task 145: riwayat invoice stale-while-revalidate module cache — isi tidak hilang saat pindah halaman) dan v311 (Task 146: tanggal invoice pelunasan online = tanggal dibuat, bukan tanggal invoice DP). Deploy ini membawa v309 -> v311 (2 versi kumulatif). Tanpa schema change -> skip db push.
+- PRA-CHECK: lokal sw.js = darrell-soft-v311 + CURRENT_VERSION 2026-12-18-v311 ✓; produksi masih darrell-soft-v309 (health ok, instance lama) ✓; working tree bersih (hanya db-shm/wal runtime).
+- EKSEKUSI: pola Task 144 — script retry loop di /tmp (max 8 attempt, timeout 150s/attempt, cooldown 30s), nohup background, deteksi sukses via URL regex DENGAN suffix org (`darrellsoft-[a-z0-9]+-koming711s-projects.vercel.app`) + sinyal sekunder produksi sw.js.
+  - Attempt 1 (13:57 UTC): deployment `darrellsoft-8p0y6fav3` sukses (exit 0), URL match dgn suffix org (pelajaran Task 144 sudah diterapkan), tunggu 25s promote -> produksi sw.js = darrell-soft-v311 -> PROD_OK pada attempt pertama.
+- VERIFIKASI PASCA DEPLOY (semua hijau): / -> 200 (160KB); /sw.js -> darrell-soft-v311; /api/health -> 200 {"status":"ok","bootedAt":"2026-12-18T14:00:27Z","uptimeSec":52,"instanceId":"aobh24uh","region":"sin1"} (instance baru = deployment live); anon /api/customers?phonebook=1 -> [] (tanpa kebocoran data).
+- CLEANUP: script deploy + attempt logs dihapus dari /tmp (token tidak tertinggal di disk). Commit: worklog.md saja (pola Task 136/139/144).
+
+Stage Summary:
+- Produksi www.darrellsoft.com kini v311 (sebelumnya v309). LIVE kumulatif: (1) v310 — riwayat invoice isi selalu ada saat pindah halaman (stale-while-revalidate module cache); (2) v311 — tanggal invoice pelunasan online = tanggal pelunasan dibuat (hari ini), tidak lagi mengikuti tanggal invoice DP, berlaku di editor Pelunasan + Tandai Lunas (halaman Invoice & Piutang Dagang).
+- Zero-downtime: health hijau, instance baru boot bersih, monitor cron (00:15/00:25) akan tetap memonitor via /api/health.
+---
+Task ID: 146
+Agent: Main
+Task: "dionline apabila buat invoice pelunasan, tanggal pelunasan masih ikut tanggal invoice dp.  harusnya tanggal dibuat invoice pelunasan seperti di offline. fix"
+
+Work Log:
+- DIAGNOSA: alur "Buat Invoice Pelunasan" (editor InvoicePelunasanEditor di /invoice) untuk invoice DP yang masih punya dokumen PEL tertaut lama (auto-draft dari syncLinkedPelunasan versi lama, sisa data pra-v73) memuat PEL itu dgn tanggal = tanggal invoice DP; selectInvoice hanya mereset tanggal utk kasus TANPA PEL tertaut, dan handleSavePelunasan PUT hanya mengirim dataJson (kolom tanggal baris riwayat tidak ikut) -> invoice pelunasan tampil bertanggal DP, baik di dataJson maupun baris riwayat (tab Pembayaran menampilkan p.tanggal || entry.tanggal). Alur offline (invoice-pelunasan-create.tsx, portingan workspace referensi) selalu memakai tanggal hari ini — inilah perilaku yang diminta owner. Juga berlaku di jalur Tandai Lunas (tandaiLunasEntry halaman invoice & handleConfirmLunas halaman Piutang Dagang) yang memfinalisasi PEL draft tanpa menyentuh tanggal dokumen.
+- FIX 1 (src/components/dokupro/invoice-pelunasan-editor.tsx, 2 edit):
+  (a) selectInvoice — cabang baru `else if (!info.lunas)`: PEL tertaut yang MASIH DRAFT (belum lunas) di-reset tanggalnya ke hari ini saat dipilih (tanggal dokumen = tanggal pelunasan dibuat); PEL yang SUDAH lunas mempertahankan tanggal dokumennya sendiri (re-edit tidak menulis-ulang sejarah).
+  (b) handleSavePelunasan — PUT /api/history/[id] kini menyertakan `tanggal` bila parsed.tanggal beda dgn kolom tanggal baris (selectedEntry.tanggal) -> riwayat sinkron dgn tanggal dokumen; POST (PEL baru) sudah benar sejak awal.
+- FIX 2 (src/app/invoice/page.tsx — tandaiLunasEntry, 3 edit): capture wasLunas sebelum mutasi; PEL yang difinalisasi lewat Tandai Lunas (isPel && !wasLunas) dapat parsed.tanggal = hari ini; body PUT menyertakan tanggal bila parsed.tanggal && != entry.tanggal (sinkron kolom baris). Cabang sinkron DP->PEL: linked PEL yang belum lunas dapat lp.tanggal = hari ini + tanggal di body PUT (type Array ditambah field tanggal).
+- FIX 3 (src/app/piutang-dagang/page.tsx — handleConfirmLunas): sinkron PEL tertaut yang difinalisasi (p.lunas !== true) kini { ...p, lunas:true, tanggalPelunasan:today, tanggal:today } + `tanggal: today` di body PUT (paritas dgn alur Tandai Lunas halaman Invoice & editor).
+- CATATAN: invoice DP TIDAK tersentuh — tetap memakai tanggal aslinya; yang berubah hanya tanggal dokumen PEL saat difinalisasi. sync-pelunasan.ts terbukti DEAD CODE (tidak ada import) — tidak diubah.
+- VERSION BUMP: changelog.ts CURRENT_VERSION 2026-12-17-v310 -> 2026-12-18-v311 + entry bilingual 2 butir "Perbaikan: Tanggal Invoice Pelunasan Tidak Lagi Mengikuti Tanggal Invoice DP"; sw.js CACHE_NAME darrell-soft-v310 -> darrell-soft-v311.
+- VERIFIKASI E2E (agent-browser via gateway :81, superadmin forceTakeover, mobile 390x844):
+  - Data uji: INV/12/26/QA146 (tanggal 2026-12-01) + PEL/12/26/QA146 draft tertaut (tanggal 2026-12-01, lunas=false) — simulasi PEL auto-draft lama; dibuat via API POST /api/history.
+  - ALUR EDITOR: /invoice -> Buat Invoice -> tab Pelunasan -> pilih INV/12/26/QA146 -> input Tanggal menampilkan 2026-12-18 (HARI INI, bukan lagi 2026-12-01) -> toggle Tandai Lunas -> Simpan Pelunasan -> API: PEL row tanggal 2026-12-01 -> 2026-12-18, dataJson.tanggal 2026-12-18, lunas=true, tanggalPelunasan=2026-12-18; DP row/doc tanggal TETAP 2026-12-01, lunas ikut true. Tab Pembayaran: kartu "PEL/12/26/QA146 | PEL | Lunas | 18/12/26".
+  - ALUR TANDAI LUNAS: INV/12/26/QA146B + PEL draft (2026-12-05) -> riwayat Invoice tab -> kolom Aksi Tandai Lunas -> konfirmasi -> PEL2 row/doc tanggal -> 2026-12-18, DP2 tetap 2026-12-05. Tab Pembayaran: "PEL/12/26/QA146B ... 18/12/26".
+  - dev.log bersih; 0 page error; data uji 4 record dipurge via API (PEL 2x 404 = sudah ter-hapus cascade dgn DP-nya) -> DB bersih.
+- LINT (eslint invoice-pelunasan-editor.tsx, invoice/page.tsx, piutang-dagang/page.tsx, changelog.ts): 0 error. tsc: error hanya di backups/, examples/, mini-services/ (pre-existing, tidak terkait).
+
+Stage Summary: Tanggal invoice pelunasan online kini = tanggal pelunasan dibuat (hari ini), paritas dgn offline — diperbaiki di 3 titik finalisasi (editor Pelunasan, Tandai Lunas halaman Invoice, Tandai Lunas halaman Piutang Dagang) + sinkronisasi kolom tanggal baris riwayat; invoice DP tidak berubah; terverifikasi E2E dua alur; siap deploy sebagai v311.
+---
+Task ID: 145
+Agent: Main
+Task: "ditampilan mobile. di halaman riwayat invoice. apabila pindah ke halaman lain dan balik lagi pindah ke halaman riwayat invoice. isi riwayat invoice hilang dan muncul lagi tapi lama. buat isi riwayat selalu ada. check and fix"
+
+Work Log:
+- DIAGNOSA: InvoiceRiwayatView fetch data on-mount dgn loading=true initial -> setiap remount (client-side nav antar halaman: Next.js App Router unmount seluruh page tree; kembali = mount ulang) konten HILANG -> skeleton -> muncul lagi setelah fetch selesai (flash "hilang dan muncul lagi tapi lama"). Owner minta isi riwayat SELALU ada.
+- FIX (src/app/invoice/page.tsx — InvoiceRiwayatView, stale-while-revalidate module cache, 3 edit):
+  (1) Cache modul-level `riwayatCache` {invoice, pelunasan, sampah|null} dideklarasikan DI LUAR komponen (line ~1478) — state modul bertahan lintas navigasi client-side (Link/router.push). Aman lintas-user: logout = window.location.href '/' (full reload, dashboard-layout.tsx handleLogout) -> modul cache ikut terbuang, tidak ada kebocoran data antar akun.
+  (2) Initial state dari cache: `useState<HistoryEntry[]>(() => riwayatCache?.invoice || [])` (invoice, pelunasan, sampah) + `useState(() => !riwayatCache)` utk loading — skeleton HANYA muncul bila belum ada cache sama sekali (kunjungan pertama).
+  (3) fetchHistory: `setLoading(true)` HANYA bila `!riwayatCache` (dengan cache: konten lama tetap tampil tanpa flash, fetch background menyegarkan + menulis hasil ke cache); fetchSampah: `setSampahLoading(true)` HANYA bila cache sampah null; hasil ditulis ke cache; saat fetch GAGAL tampilan TIDAK dikosongkan (pertahankan cache lama).
+- LINGKUP: HANYA InvoiceRiwayatView (halaman /invoice: tab Riwayat Invoice, Riwayat Pembayaran, Sampah). Komponen lain tidak diubah. Refresh background tetap jalan di setiap mount + event dokupro:history-updated (data tetap segar; cache selalu diupdate tiap fetch sukses).
+- VERSION BUMP: changelog.ts CURRENT_VERSION 2026-12-17-v309 -> 2026-12-17-v310 + entry bilingual 1 butir "Riwayat Invoice: Isi Tidak Hilang Saat Pindah Halaman"; sw.js CACHE_NAME darrell-soft-v309 -> darrell-soft-v310.
+- VERIFIKASI E2E (agent-browser via gateway :81, superadmin forceTakeover, mobile 390x844):
+  - Setup: login ulang (sandbox restore menghapus localStorage) -> /invoice: 3 kartu riwayat, skeleton 0.
+  - Marker `window.__navMarker=123` diset sebelum navigasi -> masih 123 setelah pindah halaman (bukti client-side nav TANPA full reload — persis skenario owner "pindah halaman lain dan balik lagi").
+  - Tes berinstrumentasi: klik link /potong-kertas (Link) -> tunggu 1.6s -> klik link /invoice -> poll DOM tiap 80ms: observasi PERTAMA (i=0) url=/invoice, cards=3, skeleton=0 -> konten riwayat INSTAN dari cache, TANPA flash skeleton. (Sebelum fix: observasi pertama = skeleton, cards muncul belakangan.)
+  - Tab Sampah: skeleton=0 di semua observasi (tidak stuck), konten sampah tampil normal.
+  - 0 page error. LINT (eslint page.tsx + changelog.ts): 0 error.
+
+Stage Summary:
+- Sebelum: pindah ke halaman lain lalu kembali ke riwayat invoice -> isi riwayat hilang (skeleton) lalu muncul lagi setelah fetch selesai (flash/lama).
+- Sesudah: isi riwayat SELALU ada — render instan dari cache modul (stale-while-revalidate), refresh background tanpa flash; skeleton hanya di kunjungan pertama sebelum ada cache. Versi v310 siap — BELUM dideploy (produksi masih v309; owner belum perintah deploy).
+
+---
 Task ID: 144
 Agent: Main
 Task: "deploy ke www.darrellsoft.com. vcp_82u6..."

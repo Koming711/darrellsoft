@@ -449,6 +449,7 @@ export function InvoiceEditor({ dpDisabled = false, editInvoiceId, onSaved }: { 
           tanggalGiro?: string;
           tanggalPembayaran?: string;
           buktiPembayaran?: string;
+          buktiPembayaran2?: string;
           uangCapek?: number;
           originalTotal?: number;
           lunas?: boolean;
@@ -490,6 +491,7 @@ export function InvoiceEditor({ dpDisabled = false, editInvoiceId, onSaved }: { 
           tanggalGiro: p.tanggalGiro || '',
           tanggalPembayaran: p.tanggalPembayaran || '',
           buktiPembayaran: p.buktiPembayaran || '',
+          buktiPembayaran2: p.buktiPembayaran2 || '',
           uangCapek: p.uangCapek,
           originalTotal: p.originalTotal,
           lunas: p.lunas === true,

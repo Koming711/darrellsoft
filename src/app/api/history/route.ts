@@ -13,6 +13,50 @@ const DOC_PREFIX: Record<string, 'INV' | 'PEL' | 'PO' | 'SJ' | 'SPK'> = {
   'spk': 'SPK',
 };
 
+// ============================================================
+// Payload daftar RINGAN — buang media berat (base64) dari dataJson.
+//
+// dataJson tiap dokumen menyimpan snapshot company (termasuk LOGO base64,
+// file s.d. 500KB) dan buktiPembayaran (foto s.d. ~300KB). GET list mengirim
+// hingga 100 dokumen sekaligus → tanpa strip, satu kali buka riwayat bisa
+// memindahkan puluhan MB; di jaringan mobile halaman riwayat invoice terasa
+// sangat lama "Memuat data…". Daftar riwayat tidak pernah menampilkan gambar
+// — gambar hanya dibutuhkan halaman Detail/Editor yang selalu memuat dokumen
+// PENUH via GET /api/history/[id] (tanpa strip).
+//
+// PENTING untuk konsumen list: dataJson hasil GET list TIDAK boleh ditulis
+// balik utuh (PUT /api/history/[id]) — logo/bukti akan hilang. Alur yang
+// memutasi dokumen WAJIB memuat ulang dokumen penuh by ID dulu (lihat
+// tandaiLunasEntry & handleBatalLunas di halaman Invoice, Tandai Lunas
+// Piutang/Hutang Dagang, editor pelunasan, edit laporan penjualan).
+// ============================================================
+const HEAVY_DATA_URL_MIN_LENGTH = 1000
+
+function stripHeavyMedia(value: unknown, depth = 0): unknown {
+  if (typeof value === 'string') {
+    return value.startsWith('data:') && value.length > HEAVY_DATA_URL_MIN_LENGTH ? '' : value;
+  }
+  if (depth >= 4) return value;
+  if (Array.isArray(value)) return value.map((v) => stripHeavyMedia(v, depth + 1));
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      out[k] = stripHeavyMedia(v, depth + 1);
+    }
+    return out;
+  }
+  return value;
+}
+
+/** Terapkan strip ke dataJson satu row (toleran dataJson rusak). */
+function lightenHistoryRow<T extends { dataJson: string }>(row: T): T {
+  try {
+    return { ...row, dataJson: JSON.stringify(stripHeavyMedia(JSON.parse(row.dataJson))) };
+  } catch {
+    return row;
+  }
+}
+
 // POST /api/history — Save a document to history (per-user isolation)
 export async function POST(req: NextRequest) {
   try {
@@ -193,7 +237,9 @@ export async function GET(req: NextRequest) {
       take: 100,
     });
 
-    return NextResponse.json({ success: true, data: history });
+    // Payload daftar ringan: logo/bukti base64 di-strip (lihat catatan di atas).
+    // Dokumen penuh (dgn logo & bukti) hanya via GET /api/history/[id].
+    return NextResponse.json({ success: true, data: history.map(lightenHistoryRow) });
   } catch (error) {
     console.error('Error fetching document history:', error);
     return NextResponse.json({ error: 'Gagal mengambil data' }, { status: 500 });

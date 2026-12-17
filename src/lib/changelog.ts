@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-12-17-v309'
+export const CURRENT_VERSION = '2026-12-18-v314'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,80 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-12-18-v314',
+    date: { id: '18 Desember 2026', en: '18 December 2026' },
+    title: {
+      id: 'Bukti Pembayaran: Maks 20KB, 2 Bukti, Auto-Simpan & Unduh',
+      en: 'Payment Proof: Max 20KB, 2 Proofs, Auto-Save & Download',
+    },
+    items: [
+      {
+        id: 'Di halaman detail invoice, kompresi otomatis bukti pembayaran kini maks 20KB per foto (sebelumnya 25KB) dan bisa memasang maks 2 bukti per invoice — juga untuk bukti pembayaran pelunasan. Foto langsung tersimpan otomatis saat di-upload/ganti/dihapus (tanpa tombol Simpan), dan setiap bukti kini punya tombol Unduh untuk mengunduh fotonya.',
+        en: 'On the invoice detail page, payment proof auto-compression is now max 20KB per photo (previously 25KB) and up to 2 proofs can be attached per invoice — same for settlement payment proofs. Photos are saved automatically on upload/replace/remove (no save button), and each proof now has a Download button to download its photo.',
+      },
+    ],
+  },
+  {
+    version: '2026-12-18-v313',
+    date: { id: '18 Desember 2026', en: '18 December 2026' },
+    title: {
+      id: 'Bukti Pembayaran Invoice Kini Otomatis Dikompres Maks 25KB',
+      en: 'Invoice Payment Proof Now Auto-Compressed to Max 25KB',
+    },
+    items: [
+      {
+        id: 'Di halaman detail invoice, upload Bukti Pembayaran (termasuk bukti pembayaran pelunasan) kini otomatis dikompres menjadi maksimal 25KB — dataJson invoice jadi jauh lebih ringan sehingga dokumen dengan bukti tetap cepat dibuka & dicetak di mobile.',
+        en: 'On the invoice detail page, uploading a payment proof (including settlement payment proof) is now auto-compressed to max 25KB — the invoice dataJson stays far lighter so documents with proofs remain fast to open & print on mobile.',
+      },
+    ],
+  },
+  {
+    version: '2026-12-18-v312',
+    date: { id: '18 Desember 2026', en: '18 December 2026' },
+    title: {
+      id: 'Riwayat Invoice Kini Jauh Lebih Cepat Dimuat di Mobile',
+      en: 'Invoice History Now Loads Much Faster on Mobile',
+    },
+    items: [
+      {
+        id: 'Halaman riwayat invoice (dan menu lain yang membaca daftar dokumen) kini memuat data jauh lebih ringan: foto/logo base64 yang tersimpan di tiap dokumen tidak lagi ikut dikirim ke daftar — di jaringan mobile, muat yang sebelumnya bisa puluhan MB kini hanya beberapa KB. Foto bukti & logo tetap tampil penuh di halaman Detail dan editor.',
+        en: 'The invoice history page (and other menus reading document lists) now loads far lighter: base64 photos/logos stored in each document are no longer sent in list responses — on mobile networks, previously multi-MB loads are now just a few KB. Payment proof photos & logos still appear in full on the Detail page and editors.',
+      },
+    ],
+  },
+  {
+    version: '2026-12-18-v311',
+    date: { id: '18 Desember 2026', en: '18 December 2026' },
+    title: {
+      id: 'Perbaikan: Tanggal Invoice Pelunasan Tidak Lagi Mengikuti Tanggal Invoice DP',
+      en: 'Fix: Settlement Invoice Date No Longer Follows the DP Invoice Date',
+    },
+    items: [
+      {
+        id: 'Saat membuat invoice pelunasan (online), tanggal dokumen kini otomatis tanggal pembuatan pelunasan — sama seperti di offline — bukan lagi tanggal invoice DP-nya.',
+        en: 'When creating a settlement invoice (online), the document date is now automatically the settlement creation date — same as offline — instead of the DP invoice date.',
+      },
+      {
+        id: 'Berlaku juga saat Tandai Lunas: dokumen pelunasan tertaut yang baru difinalisasi memakai tanggal hari ini; invoice DP tetap memakai tanggal aslinya.',
+        en: 'Also applies to Mark as Paid: a newly finalized linked settlement document uses today\'s date; the DP invoice keeps its original date.',
+      },
+    ],
+  },
+  {
+    version: '2026-12-17-v310',
+    date: { id: '18 Desember 2026', en: '18 December 2026' },
+    title: {
+      id: 'Riwayat Invoice: Isi Tidak Hilang Saat Pindah Halaman',
+      en: 'Invoice History: Content No Longer Flashes When Navigating',
+    },
+    items: [
+      {
+        id: 'Isi riwayat invoice kini langsung tampil saat kembali ke halaman (tidak lagi hilang lalu muncul lagi) — data disimpan di cache dan disegarkan di latar belakang.',
+        en: 'Invoice history now appears instantly when returning to the page (no more disappear-then-reappear flash) — data is cached and refreshed in the background.',
+      },
+    ],
+  },
   {
     version: '2026-12-17-v309',
     date: { id: '17 Desember 2026', en: '17 December 2026' },

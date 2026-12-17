@@ -632,8 +632,13 @@ export default function LaporanPenjualanPage() {
     if (!editRow) return
     setSaving(true)
     try {
-      // Pola merge dataJson (sama dengan handleEditSave lama & handleBatal invoice)
-      const parsed = JSON.parse(editRow.dataJson || '{}') as Record<string, unknown>
+      // Pola merge dataJson (sama dengan handleEditSave lama & handleBatal invoice).
+      // Payload daftar ringan (logo/bukti base64 di-strip server) → muat dokumen
+      // PENUH by ID dulu, baru merge — tanpa ini logo & bukti di dokumen hilang.
+      const fullRes = await authFetch(`/api/history/${editRow.id}`)
+      const fullJson = fullRes.ok ? await fullRes.json() : null
+      const baseJson = fullJson?.data?.dataJson || editRow.dataJson || '{}'
+      const parsed = JSON.parse(baseJson) as Record<string, unknown>
       parsed.tanggal = editDate
       parsed.catatan = editNotes
       parsed.tanggalJatuhTempo = editDueDate || ''

@@ -167,11 +167,20 @@ export default function HutangDagangPage() {
     if (!confirmRow) return
     setConfirmSaving(true)
     try {
+      // Payload daftar ringan (logo base64 di-strip server) → muat dokumen
+      // PENUH by ID dulu, baru ditulis balik — tanpa ini logo di dokumen PO
+      // hilang saat Tandai Lunas.
+      const fullRes = await authFetch(`/api/history/${confirmRow.id}`, { headers: getAuthHeaders() })
+      if (!fullRes.ok) throw new Error('Gagal memuat purchase order')
+      const fullJson = await fullRes.json()
+      const poFull = (fullJson?.data?.dataJson
+        ? (JSON.parse(fullJson.data.dataJson) as Record<string, unknown>)
+        : { ...confirmRow.raw })
       const res = await authFetch(`/api/history/${confirmRow.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
         body: JSON.stringify({
-          dataJson: JSON.stringify({ ...confirmRow.raw, lunas: true, tanggalPelunasan: todayStr() }),
+          dataJson: JSON.stringify({ ...poFull, lunas: true, tanggalPelunasan: todayStr() }),
         }),
       })
       if (!res.ok) throw new Error('Gagal menandai lunas')

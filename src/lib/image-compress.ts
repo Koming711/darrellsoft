@@ -4,6 +4,14 @@ export const PHOTO_MAX_BYTES = 300 * 1024
 /** Batas ukuran bukti pembayaran langganan (≤350KB, otomatis dikompres). */
 export const PAYMENT_PROOF_MAX_BYTES = 350 * 1024
 
+/**
+ * Batas ukuran bukti pembayaran di halaman detail invoice (≤20KB per bukti,
+ * permintaan owner: bukti invoice dikompres agresif agar dataJson invoice
+ * tetap ringan — mempercepat muat daftar riwayat & detail di mobile;
+ * maks 2 bukti per invoice).
+ */
+export const INVOICE_BUKTI_MAX_BYTES = 20 * 1024
+
 /** Hitung jumlah byte dari data URL (base64). */
 export function dataUrlBytes(dataUrl: string): number {
   const b64 = dataUrl.split(',')[1] ?? ''
@@ -22,6 +30,8 @@ export function formatBytes(bytes: number): string {
  * mulai dari sisi terpanjang 1600px + quality 0.85, turunkan quality,
  * lalu perkecil dimensi sampai target tercapai. Latar putih untuk PNG transparan.
  * Hanya untuk sisi client (browser) — memakai canvas.
+ * 24 attempt (4 langkah quality + 20 langkah skala) agar target kecil —
+ * mis. 25KB utk bukti invoice — selalu bisa dicapai.
  */
 export async function compressImageToJpegDataUrl(
   file: File,
@@ -36,7 +46,7 @@ export async function compressImageToJpegDataUrl(
     let scale = Math.min(1, 1600 / longest)
     let quality = 0.85
     let out = ''
-    for (let attempt = 0; attempt < 14; attempt++) {
+    for (let attempt = 0; attempt < 24; attempt++) {
       const w = Math.max(1, Math.round(bitmap.width * scale))
       const h = Math.max(1, Math.round(bitmap.height * scale))
       const canvas = document.createElement('canvas')

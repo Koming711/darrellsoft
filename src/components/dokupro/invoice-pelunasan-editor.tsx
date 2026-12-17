@@ -350,8 +350,26 @@ export function InvoicePelunasanEditor({ preselectInvoiceId }: { preselectInvoic
   // - Invoice lama yang sudah punya PEL tertaut → edit PEL tersebut.
   // - Invoice baru (tanpa PEL) → pakai draft lokal (id kosong); dokumen PEL
   //   baru dibuat saat "Simpan Pelunasan" — bukan saat invoice DP dibuat.
-  const selectInvoice = (entry: HistoryEntry) => {
-    const linked = findLinkedPel(entry);
+  const selectInvoice = async (entry: HistoryEntry) => {
+    // Muat dokumen PENUH by ID — payload daftar riwayat kini RINGAN (logo/bukti
+    // base64 di-strip server). Tanpa ini, "Simpan Pelunasan" menulis balik
+    // dataJson tanpa logo/bukti → dokumen kehilangan kop & foto pembayaran.
+    // Offline: fetch by ID gagal → fallback ke data daftar (degradasi halus).
+    let linked = findLinkedPel(entry);
+    try {
+      const [dpRes, srcRes] = await Promise.all([
+        fetch(`/api/history/${entry.id}`, { headers: getAuthHeaders() }),
+        linked ? fetch(`/api/history/${linked.id}`, { headers: getAuthHeaders() }) : null,
+      ]);
+      if (dpRes?.ok) {
+        const j = await dpRes.json().catch(() => null);
+        if (j?.data?.dataJson) entry = j.data;
+      }
+      if (srcRes?.ok) {
+        const j = await srcRes.json().catch(() => null);
+        if (j?.data?.dataJson) linked = j.data;
+      }
+    } catch { /* offline: pakai data daftar */ }
     const source = linked ?? entry;
     const parsed = parseInvoiceData(source);
     const info = parseDocInfo(source);
@@ -367,6 +385,12 @@ export function InvoicePelunasanEditor({ preselectInvoiceId }: { preselectInvoic
       parsed.tanggalPelunasan = info.tanggalPelunasan || '';
       parsed.caraPembayaran = parsed.caraPembayaran || '';
       parsed.tanggalGiro = parsed.tanggalGiro || '';
+    } else if (!info.lunas) {
+      // PEL lama (dibuat otomatis versi sebelumnya, masih draft/belum lunas)
+      // membawa tanggal invoice DP — saat pelunasan dibuat/difinalisasi lewat
+      // editor ini, tanggal dokumen = hari ini (paritas dgn alur offline).
+      // PEL yang SUDAH lunas mempertahankan tanggal dokumennya sendiri.
+      parsed.tanggal = getTodayStr();
     }
     setInvoiceData(parsed);
     setSelectedEntry(linked ? source : { ...source, id: '' });
@@ -407,7 +431,7 @@ export function InvoicePelunasanEditor({ preselectInvoiceId }: { preselectInvoic
     const entry = dpInvoices.find((e) => e.id === preselectInvoiceId);
     if (!entry) return;
     preselectDoneRef.current = preselectInvoiceId;
-    selectInvoice(entry);
+    void selectInvoice(entry);
     toast.info(`Melanjutkan pelunasan invoice ${entry.nomor}`, {
       description: 'Cek nominal sisa pembayaran, lalu klik "Simpan Pelunasan".',
     });
@@ -598,7 +622,13 @@ export function InvoicePelunasanEditor({ preselectInvoiceId }: { preselectInvoic
         saveRes = await fetch(`/api/history/${selectedEntry.id}`, {
           method: 'PUT',
           headers: jsonHeaders,
-          body: JSON.stringify({ dataJson: newDataJson }),
+          body: JSON.stringify({
+            dataJson: newDataJson,
+            // Sinkronkan kolom tanggal baris riwayat dengan tanggal dokumen
+            // (daftar riwayat menampilkan p.tanggal || entry.tanggal) — bila
+            // berubah, mis. PEL lama yang tanggalnya masih tanggal invoice DP.
+            ...(parsed.tanggal && parsed.tanggal !== selectedEntry.tanggal ? { tanggal: parsed.tanggal } : {}),
+          }),
         });
       } else {
         saveRes = await fetch('/api/history', {
@@ -770,7 +800,7 @@ export function InvoicePelunasanEditor({ preselectInvoiceId }: { preselectInvoic
                     <button
                       key={entry.id}
                       type="button"
-                      onMouseDown={(e) => { e.preventDefault(); selectInvoice(entry); }}
+                      onMouseDown={(e) => { e.preventDefault(); void selectInvoice(entry); }}
                       className={cn(
                         'w-full text-left px-3 py-2.5 text-sm transition-colors border-b border-slate-50 last:border-b-0',
                         selectedEntry?.id === entry.id ? 'bg-amber-50' : 'hover:bg-amber-50/50'
@@ -812,7 +842,7 @@ export function InvoicePelunasanEditor({ preselectInvoiceId }: { preselectInvoic
               return (
                 <div
                   key={entry.id}
-                  onClick={() => selectInvoice(entry)}
+                  onClick={() => { void selectInvoice(entry) }}
                   className="px-3 py-2.5 hover:bg-amber-50/50 cursor-pointer transition-colors"
                 >
                   <div className="flex items-center justify-between gap-2">
