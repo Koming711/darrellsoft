@@ -1,4 +1,20 @@
 ---
+Task ID: 143
+Agent: Main
+Task: "nama pelanggan dibuat bold"
+
+Work Log:
+- KONTEKS: lanjutan Task 142 — nama pelanggan kartu mobile tab Invoice baru saja disamakan UKURANNYA dgn tab Pembayaran (19px) tetapi tetap NON-bold (owner hanya minta ukuran saat itu). Owner kini minta di-bold. Nama tab Pembayaran sudah bold (Task 140) -> permintaan "dibuat bold" jelas merujuk nama tab Invoice (satu-satunya nama pelanggan yg belum bold di riwayat invoice mobile).
+- FIX (src/app/invoice/page.tsx, line ~2343, 1 edit): `<p className="text-[19px] text-muted-foreground truncate">` -> `<p className="text-[19px] font-bold text-muted-foreground truncate">`. Tambah `font-bold` (weight 400 -> 700). Ukuran tetap 19px, warna tetap text-muted-foreground, tetap truncate. Owner hanya bilang "dibuat bold" -> tidak mengubah ukuran/warna (pola owner: spesifik step-by-step; minta bold eksplisit terpisah dari ukuran, lihat Task 140 "+3pt DAN di bold" vs Task 142 "ukuran" saja). Komentar di atas elemen diperbarui utk catat kedua langkah berurutan (Task 142 size 19px, Task 143 bold).
+- LINGKUP: HANYA nama pelanggan kartu mobile tab Invoice (elemen entry.pihakKedua). Desktop table Invoice tidak diubah. Kartu PEL child tidak menampilkan nama pelanggan. Tab Pembayaran (sudah bold) & Sampah tidak diubah.
+- VERSION BUMP: changelog.ts CURRENT_VERSION 2026-12-17-v308 -> 2026-12-17-v309 + entry bilingual 1 butir "Riwayat Invoice Mobile: Nama Pelanggan Di-bold (19px, weight 400->700)"; sw.js CACHE_NAME darrell-soft-v308 -> darrell-soft-v309.
+- VERIFIKASI E2E (agent-browser via gateway :81, superadmin forceTakeover, mobile 390x844): reload /invoice -> popup "Versi Baru v309" muncul (bump ✓) -> tutup -> klik tab Invoice. Kartu INV/09/26/0003 "Budi Susanto": className=`text-[19px] font-bold text-muted-foreground truncate`, computedStyle fontSize=19px fontWeight=700 (bold ✓, sebelumnya 400 di Task 142). 0 page error. LINT (eslint page.tsx + changelog.ts): 0 error.
+
+Stage Summary:
+- Sebelum: nama pelanggan kartu tab Invoice mobile = 19px muted NON-bold (hasil Task 142).
+- Sesudah: nama pelanggan = 19px muted BOLD (weight 700). Sekarang kedua tab (Invoice & Pembayaran) sama-sama 19px bold — perbedaan tersisa: Invoice muted-bold, Pembayaran dark-bold (warna), owner belum minta samakan warna. Versi v309 siap — BELUM dideploy (produksi masih v305; v306, v307, v308, v309 menumpuk belum deploy, owner belum perintah deploy).
+
+---
 Task ID: 142
 Agent: Main
 Task: "ditampilan mobile, halaman riwayat invoice. di tab invoice nama pelanggan disamakan ukurannya dengan nama pelanggan yang ada di tab pembayaran. check and fix"

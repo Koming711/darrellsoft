@@ -2339,8 +2339,8 @@ function InvoiceRiwayatView({ onOpenDetail, onEdit, onCreate }: { onOpenDetail: 
                                   <p className="text-sm font-semibold truncate">{entry.nomor || '-'}</p>
                                   {(info.dpPercent > 0 || info.dp > 0) && <TypeBadge type="DP" />}
                                 </div>
-                                {/* Owner: samakan ukuran nama pelanggan dgn tab Pembayaran (19px); style tetap muted non-bold (Task 142) */}
-                                <p className="text-[19px] text-muted-foreground truncate">{entry.pihakKedua || '-'}</p>
+                                {/* Owner: nama pelanggan tab Invoice mobile — 19px (Task 142 samakan dgn tab Pembayaran) & font-bold (Task 143) */}
+                                <p className="text-[19px] font-bold text-muted-foreground truncate">{entry.pihakKedua || '-'}</p>
                                 {info.namaBarangList.length > 0 ? (
                                   <div className="space-y-0.5">
                                     {info.namaBarangList.map((nm, i) => (
