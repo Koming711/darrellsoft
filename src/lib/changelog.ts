@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-12-17-v306'
+export const CURRENT_VERSION = '2026-12-17-v307'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,20 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-12-17-v307',
+    date: { id: '17 Desember 2026', en: '17 December 2026' },
+    title: {
+      id: 'Riwayat Pembayaran Mobile: Nama Pelanggan +2pt',
+      en: 'Payment History Mobile: Customer Name +2pt',
+    },
+    items: [
+      {
+        id: 'Nama pelanggan di kartu Daftar Invoice DP tab Pembayaran (mobile) diperbesar lagi +2pt (16px -> 19px), tetap tebal.',
+        en: 'Customer name on the Payment tab’s DP Invoice list card (mobile) enlarged again +2pt (16px -> 19px), still bold.',
+      },
+    ],
+  },
   {
     version: '2026-12-17-v306',
     date: { id: '17 Desember 2026', en: '17 December 2026' },

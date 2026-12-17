@@ -1,4 +1,20 @@
 ---
+Task ID: 141
+Agent: Main
+Task: "tambahkan 2 pt lagi nama pelanggan"
+
+Work Log:
+- KONTEKS: lanjutan Task 140 — nama pelanggan kartu "Daftar Invoice DP" tab Pembayaran mobile baru saja di-bump +3pt (12px->16px=text-base) & bold. Owner minta +2pt lagi.
+- FIX (src/app/invoice/page.tsx, line ~2574, 1 edit): `<p className="text-base font-bold truncate">` -> `<p className="text-[19px] font-bold truncate">`. 16px + 2pt (2.67px) = 18.67px ~= 19px (dibulatkan ke atas agar >= 2pt). Tetap font-bold (weight 700), truncate, foreground dark. Konversi kodebasis: 1pt = 1.333px (4/3) -> 2pt = 2.67px. text-[19px] = arbitrary value Tailwind (sudah lazim di kodebasis, mis. dpValCls text-[10px]/[11px]). Komentar di atas elemen diperbarui utk catat kedua bump berurutan (+3pt Task 140, +2pt Task 141).
+- LINGKUP: HANYA nama pelanggan kartu DP tab Pembayaran mobile (elemen yg sama dgn Task 140). Tanggal, nomor, grid Total/DP/Sisa, desktop table DP, Transaksi Pelunasan, tab Riwayat Invoice & Sampah — tidak diubah.
+- VERSION BUMP: changelog.ts CURRENT_VERSION 2026-12-17-v306 -> 2026-12-17-v307 + entry bilingual 1 butir "Riwayat Pembayaran Mobile: Nama Pelanggan +2pt (16px->19px)"; sw.js CACHE_NAME darrell-soft-v306 -> darrell-soft-v307.
+- VERIFIKASI E2E (agent-browser via gateway :81, superadmin forceTakeover, mobile 390x844): reload /invoice -> popup "Versi Baru v307" muncul (bump ✓) -> tutup -> klik tab Pembayaran. Kartu DP INV/09/26/0002 (Budi Susanto): nama className=`text-[19px] font-bold truncate`, computedStyle fontSize=19px fontWeight=700 (bold ✓, +2pt dari 16px sebelumnya). 0 page error. LINT (eslint page.tsx + changelog.ts): 0 error.
+
+Stage Summary:
+- Sebelum: nama pelanggan kartu DP tab Pembayaran mobile = 16px bold (hasil Task 140).
+- Sesudah: nama pelanggan = 19px bold (+2pt lagi). Total bump dari ukuran asli: 12px -> 19px (+7pt). Versi v307 siap — BELUM dideploy (produksi masih v305; v306 & v307 menumpuk belum deploy, owner belum perintah deploy).
+
+---
 Task ID: 140
 Agent: Main
 Task: "di tampilan mobile, halaman riwayat invoice tab pembayaran. nama pelanggan dibesarin 3pt dari sekarang dan di bold. fix"

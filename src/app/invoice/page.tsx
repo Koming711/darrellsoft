@@ -2569,9 +2569,9 @@ function InvoiceRiwayatView({ onOpenDetail, onEdit, onCreate }: { onOpenDetail: 
                             </div>
                             <StatusBadge status={inv.status} />
                           </div>
-                          {/* Owner: nama pelanggan +3pt (12px->16px=text-base) & bold di tab Pembayaran mobile */}
+                          {/* Owner: nama pelanggan tab Pembayaran mobile — +3pt (12->16px) & bold (Task 140), lalu +2pt lagi (16->19px) (Task 141) */}
                           <div className="min-w-0 space-y-0.5">
-                            <p className="text-base font-bold truncate">{inv.customerName}</p>
+                            <p className="text-[19px] font-bold truncate">{inv.customerName}</p>
                             <p className="text-xs text-muted-foreground">{inv.tanggal ? formatTanggalShort(inv.tanggal) : '-'}</p>
                           </div>
                           <div className="grid grid-cols-3 gap-1.5 sm:gap-2 text-sm">
