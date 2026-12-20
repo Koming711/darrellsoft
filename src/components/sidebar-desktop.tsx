@@ -35,7 +35,6 @@ import {
   BadgePercent,
   PiggyBank,
   BellRing,
-  Lock,
 } from 'lucide-react'
 import { hasFeatureAccess, getGrupInfo } from '@/lib/permissions'
 import { useLanguage } from '@/contexts/language-context'
@@ -626,20 +625,8 @@ export function Sidebar({ username, role, onLogout, permVersion: _permVersion, a
                         >
                           {t(item.titleKey)}
                         </span>
-                        {expiredLocked && (
-                          <span
-                            aria-hidden="true"
-                            className={cn(
-                              'absolute flex h-3.5 w-3.5 items-center justify-center rounded-full bg-red-500 shadow',
-                              // Collapsed: pojok kanan-atas ikon. Expanded: sejajar di ujung kanan nama.
-                              railHover
-                                ? 'right-2.5 top-1/2 -translate-y-1/2'
-                                : 'top-1 right-0.5'
-                            )}
-                          >
-                            <Lock className="h-2 w-2 text-white" strokeWidth={3} />
-                          </span>
-                        )}
+                        {/* Task 158: badge gembok DIHAPUS ("gambar kunci orange
+                            dihapus saja") — menu terkunci tetap pudar & diklik → popup */}
                       </Link>
                     </li>
                   )

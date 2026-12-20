@@ -45,7 +45,6 @@ import {
   BadgePercent,
   PiggyBank,
   BellRing,
-  Lock,
 } from 'lucide-react'
 import { getAuthUser } from '@/lib/auth'
 import { hasFeatureAccess, getGrupInfo } from '@/lib/permissions'
@@ -529,14 +528,8 @@ export function Sidebar({ username, role, onLogout, isOpen = true, onToggle, per
                 style={isActive(item.href) ? { backgroundColor: 'rgba(255,255,255,0.15)', color: '#ffffff' } : { color: '#f1f5f9' }}
               >
                 <item.icon className="w-5 h-5 flex-shrink-0" />
-                {expiredLocked && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-1 right-1.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-red-500 shadow"
-                  >
-                    <Lock className="h-2 w-2 text-white" strokeWidth={3} />
-                  </span>
-                )}
+                {/* Task 158: badge gembok DIHAPUS ("gambar kunci orange dihapus
+                    saja") — menu terkunci tetap pudar & diklik → popup */}
               </Link>
             </div>
             )
@@ -763,14 +756,8 @@ export function MobileBottomNav({ role, onMoreClick, username, onLogout, account
                 <span className={cn('text-[10px] leading-tight truncate w-full text-center px-0.5', active ? 'font-bold' : 'font-medium')}>
                   {t(item.shortTitleKey)}
                 </span>
-                {expiredLocked && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-1 right-1/2 translate-x-[18px] flex h-3 w-3 items-center justify-center rounded-full bg-red-500 shadow"
-                  >
-                    <Lock className="h-1.5 w-1.5 text-white" strokeWidth={3.5} />
-                  </span>
-                )}
+                {/* Task 158: badge gembok DIHAPUS — menu terkunci tetap pudar
+                    & diklik → popup perpanjang */}
               </Link>
             )
           })}

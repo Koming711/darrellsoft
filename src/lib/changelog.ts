@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-12-20-v319'
+export const CURRENT_VERSION = '2026-12-20-v320'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,20 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-12-20-v320',
+    date: { id: '20 Desember 2026', en: '20 December 2026' },
+    title: {
+      id: 'Gambar Kunci di Menu Dihapus — Popup Perpanjang Tetap Berfungsi',
+      en: 'Lock Icon Removed from Menus — Renewal Popup Still Works',
+    },
+    items: [
+      {
+        id: 'Badge gambar kunci (gembok) di setiap menu akun tidak aktif DIHAPUS sesuai permintaan — menu kini tampil bersih tanpa ikon tambahan. Perilaku tidak berubah: menu terkunci tetap terlihat sedikit redup dan saat diklik tetap muncul popup "AKUN TIDAK AKTIF — perpanjang segera" dengan tombol Perpanjang Sekarang, Lihat Paket Saya, dan Tutup.',
+        en: 'The lock badge image on every inactive-account menu has been REMOVED as requested — menus now look clean with no extra icon. Behavior is unchanged: locked menus still appear slightly dimmed and clicking them still shows the "AKUN TIDAK AKTIF — renew now" popup with Renew Now, View My Package, and Close buttons.',
+      },
+    ],
+  },
   {
     version: '2026-12-20-v319',
     date: { id: '20 Desember 2026', en: '20 December 2026' },

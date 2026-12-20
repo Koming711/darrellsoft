@@ -1,4 +1,24 @@
 ---
+Task ID: 158
+Agent: Main
+Task: "gambar kunci orange dihapus saja. fix"
+
+Work Log:
+- PERMINTAAN OWNER: badge gambar kunci/gembok (ditambahkan Task 157 di setiap menu akun tidak aktif) DIHAPUS — menu kini tampil bersih tanpa ikon kunci. PERILAKU Task 157 TIDAK berubah: menu terkunci tetap TAMPIL (sedikit redup opacity), diklik TETAP membuka popup "AKUN TIDAK AKTIF — perpanjang segera" (ExpiredMenuPopup), tidak bernavigasi.
+- sidebar-desktop.tsx: blok badge gembok (span bg-red-500 + Lock) DIHAPUS dari item sidebar desktop (collapsed & expanded); import Lock dibuang; klik terkunci → popup tetap.
+- sidebar.tsx: badge gembok DIHAPUS di 2 tempat — rail mobile (Sidebar, ikon-only) & MobileBottomNav; import Lock dibuang; flag locked MenuHomeScreen & logika onOpenItem → popup TETAP.
+- menu-home-screen.tsx: badge gembok 14px DIHAPUS dari tile "Lainnya"; prop `locked` TETAP ADA (dipakai utk opacity-60 + cek klik onOpenItem di sidebar.tsx); import Lock dibuang.
+- TIDAK DIUBAH: ExpiredMenuPopup (popup tetap ada), ExpiredAccountGate, proxy 403 expiredLock, EXPIRED_LOCK_ALLOWED_FEATURES, heartbeat verify-session — seluruh lapisan Task 155/156/157 utuh.
+- VERIFIKASI E2E (agent-browser, akun uji sekali-pakai e2e-t158 = replika tomi: CalonPembeli role user + sub Pro endDate=expiredDate=19 Des 2026 23:59:59.999 WIB, grace 1 Jan 2027):
+  * LOGIN OK → /pembukaan; DESKTOP 1440x900: 29 menu terkunci di sidebar → badge gembok = 0 (semua hilang); klik "Invoice" → TIDAK navigasi + popup "Akun Tidak Aktif" dgn tombol Perpanjang Sekarang / Lihat Paket Saya / Tutup ✓; tombol Perpanjang Sekarang → /pilih-paket ✓; tutup popup → tanpa navigasi ✓.
+  * MOBILE 390x844: bottom bar 4 menu terkunci → badge = 0 ✓; klik menu terkunci di bar → popup ✓; menu "Lainnya" 28 tile (25 terkunci) → badge kunci = 0 ✓; klik tile "Master Customer" → popup muncul di atas drawer ✓; "Lihat Paket Saya" → navigasi /langganan-saya ✓.
+  * Console browser bersih (0 error), dev.log bersih; akun uji e2e-t158 DIHAPUS bersih (calon + sub + device + notif + setting; verifikasi 0 residu); temp script dihapus; eslint 0 error pada 4 file berubah.
+- VERSION BUMP: changelog CURRENT_VERSION 2026-12-20-v319 → 2026-12-20-v320 + entri "Gambar Kunci di Menu Dihapus — Popup Perpanjang Tetap Berfungsi" (bilingual, 1 butir); sw.js CACHE_NAME darrell-soft-v319 → darrell-soft-v320.
+- CATATAN: belum di-deploy — menunggu perintah deploy eksplisit owner (v317, v318, v319, v320 siap).
+
+Stage Summary: Badge gambar kunci di seluruh menu akun tidak aktif (sidebar desktop, rail mobile, bottom bar, tile "Lainnya") DIHAPUS sesuai permintaan owner — menu kini bersih tanpa ikon kunci. Perilaku tak berubah: menu terkunci tetap tampil redup, diklik muncul popup "AKUN TIDAK AKTIF — perpanjang segera" (Perpanjang Sekarang → Pilih Paket / Lihat Paket Saya / Tutup), Beranda/Paket Saya/Pilih Paket tetap terbuka, layar kunci URL langsung + 403 proxy tetap. v320 siap deploy.
+
+---
 Task ID: 157
 Agent: Main
 Task: "menu akun yang tidak aktif muncul, tapi apabila di klik maka muncul popup tidak aktif, perpanjang segera."

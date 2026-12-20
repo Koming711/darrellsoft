@@ -11,7 +11,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { LucideIcon } from 'lucide-react'
-import { Lock } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 /* Warna tile ala launcher Android (gradient) — key = href menu */
@@ -325,15 +324,9 @@ export function MenuHomeScreen({
             PRO
           </span>
         )}
-        {/* Task 157: badge gembok — menu terkunci (akun tidak aktif) */}
-        {item.locked && (
-          <span
-            aria-hidden="true"
-            className="absolute right-[3px] top-[3px] flex h-[14px] w-[14px] items-center justify-center rounded-full bg-red-500 shadow"
-          >
-            <Lock className="h-[8px] w-[8px] text-white" strokeWidth={3.5} />
-          </span>
-        )}
+        {/* Task 158: badge gembok DIHAPUS (permintaan owner: "gambar kunci
+            orange dihapus saja") — menu terkunci tetap terlihat pudar dan
+            diklik tetap membuka popup perpanjang via onOpenItem(item.locked) */}
       </button>
     )
   }
