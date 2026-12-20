@@ -114,12 +114,21 @@ export function derivedSubscriptionStatus(sub: { status: string; endDate: Date |
   return SUB_STATUS.AKTIF
 }
 
-/** Sisa hari langganan (negatif = sudah berakhir). */
+/**
+ * Sisa hari langganan (negatif = sudah berakhir).
+ * Task 156: tanggal SUDAH lewat memakai floor (bukan ceil) — dulu
+ * Math.ceil(-0,5) = -0 (== 0) sehingga akun yg lewat < 24 jam salah tampil
+ * "berakhir hari ini"/"0 hari" padahal statusnya sudah kedaluwarsa.
+ * Kini lewat < 24 jam = -1 ("sudah lewat 1 hari"), konsisten dgn
+ * accountExpiryStatus & tampilan banner Beranda.
+ */
 export function subscriptionDaysLeft(endDate: Date | string | null): number | null {
   if (!endDate) return null
   const end = new Date(endDate)
   if (isNaN(end.getTime())) return null
-  return Math.ceil((end.getTime() - Date.now()) / DAY_MS)
+  const diff = end.getTime() - Date.now()
+  if (diff <= 0) return Math.floor(diff / DAY_MS) // negatif, selalu ≤ -1
+  return Math.ceil(diff / DAY_MS)
 }
 
 // ===== STATUS MASA AKTIF AKUN (Task 103) =====
@@ -140,8 +149,19 @@ export function accountExpiryStatus(validUntil: Date | string | null | undefined
   if (!validUntil) return { status: 'tanpa_batas', daysLeft: null }
   const ms = new Date(validUntil).getTime()
   if (Number.isNaN(ms)) return { status: 'tanpa_batas', daysLeft: null }
-  const daysLeft = Math.ceil((ms - Date.now()) / DAY_MS)
-  if (daysLeft < 0) return { status: 'kedaluwarsa', daysLeft }
+  const nowMs = Date.now()
+  // Task 156 — BATAS KEDALUWARSA: bandingkan langsung ms <= now (bukan
+  // daysLeft < 0 hasil Math.ceil). Dulu Math.ceil((ms-now)/DAY_MS) utk akun
+  // yg lewat < 24 jam menghasilkan -0 (== 0) → "-0 < 0" false → salah masuk
+  // cabang "akan_berakhir" dgn daysLeft 0 → banner Beranda menulis
+  // "berakhir hari ini" padahal masa aktif sudah lewat (kasus akun tomi:
+  // endDate 19 Des 23:59 WIB, dicek 20 Des → harusnya "sudah lewat 1 hari").
+  if (ms <= nowMs) {
+    // floor utk tanggal lewat → lewat < 24 jam tetap terhitung 1 hari
+    // (bukan 0) — hasil selalu ≤ -1, konsisten dgn subscriptionDaysLeft.
+    return { status: 'kedaluwarsa', daysLeft: Math.floor((ms - nowMs) / DAY_MS) }
+  }
+  const daysLeft = Math.ceil((ms - nowMs) / DAY_MS)
   if (daysLeft <= EXPIRY_WARNING_DAYS) return { status: 'akan_berakhir', daysLeft }
   return { status: 'aktif', daysLeft }
 }
@@ -817,8 +837,10 @@ export async function reviewPayment(
 
     // Akses akun (batas login) = MASA BERLAKU PAKET (endDate) — bukan +masa tenggang.
     // PERMINTAAN OWNER (Task 104): expired akun harus sesuai masa berlaku paket yg dipilih.
-    // Masa tenggang tetap membuka akses via accountInGracePeriod() (login & verify-session).
+    // Task 155/156: masa tenggang tidak lagi membuka akses penuh; approval
+    // pembayaran menambah masa aktif → buka gerbang terkunci expired SEGERA.
     await setAccessValidUntil(tx, payment.userId, newEnd)
+    invalidateExpiredLockCache(payment.userId)
 
     // Akun pendaftaran mandiri (CalonPembeli): setelah pembayaran disetujui,
     // aktifkan status & lepas batasan demo (role demo → user) sesuai langganan yang dibayar.

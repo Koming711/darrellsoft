@@ -10,7 +10,6 @@ import {
   isSingleDeviceEnabled,
   getSingleDeviceMessage,
 } from '@/lib/device-session'
-import { accountInGracePeriod } from '@/lib/subscription'
 
 export async function POST(request: NextRequest) {
   try {
@@ -47,17 +46,14 @@ export async function POST(request: NextRequest) {
     }
 
     if (pengguna) {
-      if (pengguna.validUntil) {
-        if (new Date(pengguna.validUntil) < new Date()) {
-          // TOLERANSI MASA TENGGANG (Task 104): tanggal expired akun kini = masa
-          // berlaku paket; akun yang sudah lewat tetap boleh login SELAMA masa
-          // tenggang langganan (sendiri / owner grup) masih berjalan.
-          const inGrace = await accountInGracePeriod(pengguna.id)
-          if (!inGrace) {
-            return NextResponse.json({ error: 'Akun sudah expired. Silahkan diperpanjang lagi akunnya.', expired: true }, { status: 403 })
-          }
-        }
-      }
+      // Task 155/156: akun expired TIDAK lagi ditolak saat login — PERMINTAAN
+      // OWNER: "apabila akun sudah expired, maka semua menu tidak bisa
+      // digunakan kecuali paket saya dan pilih paket untuk perpanjang".
+      // Akun terkunci harus BISA login agar bisa memperpanjang sendiri
+      // (Langganan Saya / Pilih Paket); penegakan "tidak aktif" dijalankan
+      // verify-session (expiredLock → gate layar penuh) + proxy (403
+      // expiredLock utk API non-langganan). Toleransi masa tenggang (Task 104)
+      // tidak diperlukan lagi di sini — login selalu diteruskan.
 
       // === GRUP PERUSAHAAN: blokir anggota nonaktif / grup dinonaktifkan ===
       const grupMember = await db.grupAnggota.findFirst({
@@ -120,14 +116,9 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: 'Pendaftaran Anda ditolak oleh administrator.', rejected: true }, { status: 403 })
       }
 
-      // Check expiry date for CalonPembeli
-      if (calon.expiredDate && new Date(calon.expiredDate) < new Date()) {
-        // TOLERANSI MASA TENGGANG (Task 104) — lihat catatan di cek Pengguna di atas
-        const inGrace = await accountInGracePeriod(calon.id)
-        if (!inGrace) {
-          return NextResponse.json({ error: 'Akun sudah expired. Silahkan diperpanjang lagi akunnya.', expired: true }, { status: 403 })
-        }
-      }
+      // Task 155/156: cek expired CalonPembeli dihapus — akun expired tetap
+      // bisa login utk memperpanjang (lihat catatan di cek Pengguna di atas;
+      // penegakan "tidak aktif" lewat verify-session expiredLock + proxy 403).
 
       // === GRUP PERUSAHAAN: blokir bila grup dinonaktifkan (owner CalonPembeli) ===
       const grupCalon = await db.grupAnggota.findFirst({

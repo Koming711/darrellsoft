@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-12-20-v317'
+export const CURRENT_VERSION = '2026-12-20-v318'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,28 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-12-20-v318',
+    date: { id: '20 Desember 2026', en: '20 December 2026' },
+    title: {
+      id: 'Akun Expired Kini Benar-Benar Tidak Aktif & Banner "Sudah Lewat N Hari"',
+      en: 'Expired Accounts Are Now Truly Inactive & "Passed N Days" Banner',
+    },
+    items: [
+      {
+        id: 'Banner Beranda diperbaiki: akun yang masa aktifnya sudah lewat tadinya salah tampil "berakhir hari ini" (contoh: akun tomi — masa aktif berakhir 19 Des, dilihat 20 Des). Kini banner merah tampil benar: "Masa aktif akun Anda sudah lewat 1 hari — 19 Des 2026. Perpanjang sekarang agar tidak terputus."',
+        en: 'Fixed the Home banner: accounts whose active period has already passed incorrectly showed "ends today" (example: account tomi — active period ended 19 Dec, viewed on 20 Dec). The red banner now reads correctly: "Your account active period passed 1 day ago — 19 Dec 2026. Renew now to stay uninterrupted."',
+      },
+      {
+        id: 'Akun yang masa aktifnya sudah berakhir kini benar-benar TIDAK AKTIF: semua menu & modul bisnis terkunci — hanya Beranda (dengan banner peringatan), Paket Saya, dan Pilih Paket untuk perpanjang yang bisa dibuka. Rute lain menampilkan layar "Masa Aktif Akun Sudah Berakhir", API modul lain diblokir server (403), dan menu lain disembunyikan dari sidebar. Akun tetap bisa login & memperpanjang sendiri; seluruh menu terbuka otomatis begitu perpanjangan disetujui.',
+        en: 'Accounts whose active period has ended are now truly INACTIVE: all business menus & modules are locked — only Home (with the warning banner), My Subscription, and Choose Plan for renewal remain accessible. Other routes show a "Masa Aktif Akun Sudah Berakhir" lock screen, module APIs are blocked server-side (403), and other menus are hidden from the sidebar. The account can still log in & renew on its own; all menus reopen automatically once the renewal is approved.',
+      },
+      {
+        id: 'Halaman Langganan Saya kini menampilkan "sudah lewat N hari" (bukan "0 hari") untuk langganan yang sudah berakhir, dan akun expired tidak lagi mendapat modal "Akun Expired" ganda di beranda — cukup banner + mode perpanjangan.',
+        en: 'The My Subscription page now shows "sudah lewat N hari" (instead of "0 hari") for ended subscriptions, and expired accounts no longer get a duplicate "Account Expired" modal on Home — just the banner + renewal mode.',
+      },
+    ],
+  },
   {
     version: '2026-12-20-v317',
     date: { id: '20 Desember 2026', en: '20 December 2026' },

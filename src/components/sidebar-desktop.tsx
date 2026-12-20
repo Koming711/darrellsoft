@@ -337,7 +337,13 @@ interface SidebarProps {
   role?: string
   onLogout?: () => void | Promise<void>
   permVersion?: number
+  // Task 155/156: akun expired = tidak aktif — menu dibatasi khusus perpanjangan
+  accountLocked?: boolean
 }
+
+// Task 155/156 — menu yang TETAP tampil utk akun terkunci expired (tidak
+// aktif): Beranda (banner peringatan), Paket Saya & Pilih Paket utk perpanjang.
+const EXPIRED_LOCK_ALLOWED_FEATURES = ['pembukaan', 'langganan-saya', 'pilih-paket']
 
 /**
  * Sidebar — Desktop-only navigation rail with hover-expand.
@@ -357,7 +363,7 @@ interface SidebarProps {
  * - Visible only on `lg:` and up (`hidden lg:flex`).
  * - Mobile continues to use the existing bottom nav (`MobileBottomNav`).
  */
-export function Sidebar({ username, role, onLogout, permVersion: _permVersion }: SidebarProps) {
+export function Sidebar({ username, role, onLogout, permVersion: _permVersion, accountLocked = false }: SidebarProps) {
   const pathname = usePathname()
   const router = useRouter()
   const { t } = useLanguage()
@@ -456,6 +462,8 @@ export function Sidebar({ username, role, onLogout, permVersion: _permVersion }:
     })
     // Semua menu yang tidak diizinkan (tidak dicentang di matrix) disembunyikan
     .filter((item) => !item.isPro)
+    // Task 155/156: akun expired (tidak aktif) — hanya menu perpanjangan
+    .filter((item) => !accountLocked || EXPIRED_LOCK_ALLOWED_FEATURES.includes(item.featureId))
     .filter((item) => !isAdminSistem || item.featureId !== 'grup-saya')
     .filter((item) => {
       if (!isAnggotaGrup) return true

@@ -19,6 +19,7 @@ import {
   addAuditLog,
   derivedInvoiceStatus,
   derivedSubscriptionStatus,
+  invalidateExpiredLockCache,
   INVOICE_STATUS,
 } from '@/lib/subscription'
 
@@ -383,6 +384,12 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         performedBy: adminUsername,
         notes: `Admin ubah data @${profile.username}: ${changed.join(', ')}`,
       })
+    }
+
+    // Task 155/156: tanggal expired/berakhir berubah → buka gerbang terkunci
+    // expired SEGERA (tanpa menunggu cache 10 detik di getExpiredLockState)
+    if (changed.length > 0 || subEndSynced) {
+      invalidateExpiredLockCache(id)
     }
 
     return NextResponse.json({ ok: true, changed })

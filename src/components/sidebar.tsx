@@ -328,7 +328,15 @@ interface SidebarProps {
   isOpen?: boolean
   onToggle?: () => void
   permVersion?: number
+  // Task 155/156: akun expired = tidak aktif — menu dibatasi khusus perpanjangan
+  accountLocked?: boolean
 }
+
+// Task 155/156 — menu yang TETAP tampil utk akun terkunci expired (tidak
+// aktif): Beranda (banner peringatan "sudah lewat N hari"), Paket Saya &
+// Pilih Paket utk perpanjang. Modul lain disembunyikan dari sidebar &
+// menu "Lainnya".
+const EXPIRED_LOCK_ALLOWED_FEATURES = ['pembukaan', 'langganan-saya', 'pilih-paket']
 
 // localStorage key — posisi scroll sidebar bertahan ANTAR SESI:
 // scroll ke menu yang dituju → tutup/buka browser (atau reload) → posisi tetap.
@@ -344,7 +352,7 @@ function loadSavedSidebarScroll(): number {
   }
 }
 
-export function Sidebar({ username, role, onLogout, isOpen = true, onToggle, permVersion }: SidebarProps) {
+export function Sidebar({ username, role, onLogout, isOpen = true, onToggle, permVersion, accountLocked = false }: SidebarProps) {
   const pathname = usePathname()
   const router = useRouter()
   const { t } = useLanguage()
@@ -413,6 +421,8 @@ export function Sidebar({ username, role, onLogout, isOpen = true, onToggle, per
       return { ...item, isPro: !accessible }
     })
     .filter(item => !item.isPro)
+    // Task 155/156: akun expired (tidak aktif) — hanya menu perpanjangan
+    .filter(item => !accountLocked || EXPIRED_LOCK_ALLOWED_FEATURES.includes(item.featureId))
     .filter(item => !isAdminSistem || item.featureId !== 'grup-saya')
     .filter(item => {
       if (!isAnggotaGrup) return true
@@ -532,9 +542,11 @@ interface MobileBottomNavProps {
   onMoreClick: () => void
   username?: string
   onLogout?: () => void | Promise<void>
+  // Task 155/156: akun expired = tidak aktif — bar & menu "Lainnya" dibatasi
+  accountLocked?: boolean
 }
 
-export function MobileBottomNav({ role, onMoreClick, username, onLogout }: MobileBottomNavProps) {
+export function MobileBottomNav({ role, onMoreClick, username, onLogout, accountLocked = false }: MobileBottomNavProps) {
   const pathname = usePathname()
   const router = useRouter()
   const { t } = useLanguage()
@@ -565,6 +577,8 @@ export function MobileBottomNav({ role, onMoreClick, username, onLogout }: Mobil
     return grupInfoNav!.izin.includes(featureId)
   }
   const visibleItems = bottomNavItems
+    // Task 155/156: akun expired (tidak aktif) — hanya Beranda di bottom bar
+    .filter(item => !accountLocked || EXPIRED_LOCK_ALLOWED_FEATURES.includes(item.featureId))
     .filter(item => !isAnggotaNav || bolehGrupNav(item.featureId))
     .filter(item => !isAdminNav || item.featureId !== 'grup-saya')
     .map(item => {
@@ -585,6 +599,8 @@ export function MobileBottomNav({ role, onMoreClick, username, onLogout }: Mobil
       return { ...item, isPro: !accessible }
     })
     .filter(item => !item.isPro)
+    // Task 155/156: akun expired (tidak aktif) — hanya menu perpanjangan
+    .filter(item => !accountLocked || EXPIRED_LOCK_ALLOWED_FEATURES.includes(item.featureId))
     .filter(item => !isAdminNav || item.featureId !== 'grup-saya')
     .filter(item => !isAnggotaNav || bolehGrupNav(item.featureId))
 

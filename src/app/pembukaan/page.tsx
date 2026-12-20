@@ -465,6 +465,15 @@ export default function PembukaanPage() {
     langganan?.daysLeft != null && langganan.daysLeft > 0
       ? `dalam ${langganan.daysLeft} hari lagi`
       : 'hari ini'
+  // ===== Task 156: masa aktif SUDAH LEWAT → "sudah lewat N hari" =====
+  // PERMINTAAN OWNER: akun tomi (endDate 19 Des 23:59 WIB) dilihat 20 Des
+  // tadinya salah tampil "berakhir hari ini" (bug Math.ceil → -0, status
+  // salah akan_berakhir). Kini status kedaluwarsa dgn daysLeft ≤ -1 (floor)
+  // → banner merah menulis "sudah lewat 1 hari" sesuai harapan owner.
+  const langgananLewatHari =
+    langgananExpired && langganan?.daysLeft != null ? Math.abs(langganan.daysLeft) : 0
+  const langgananLewatText =
+    langgananLewatHari >= 1 ? ` sudah lewat ${langgananLewatHari} hari` : ' sudah berakhir'
 
   // ===== Kotak Paket Dipilih (Task 107) =====
   // PERMINTAAN OWNER: nama paket yang dipilih tampil di beranda sebagai kotak
@@ -531,9 +540,8 @@ export default function PembukaanPage() {
                 >
                   {langgananExpired ? (
                     <>
-                      Masa aktif akun Anda berakhir pada{' '}
-                      <span className="font-semibold">{langgananTgl}</span>. Perpanjang sekarang agar aplikasi tetap
-                      dapat digunakan tanpa gangguan.
+                      Masa aktif akun Anda{langgananLewatText} —{' '}
+                      <span className="font-semibold">{langgananTgl}</span>. Perpanjang sekarang agar tidak terputus.
                     </>
                   ) : (
                     <>

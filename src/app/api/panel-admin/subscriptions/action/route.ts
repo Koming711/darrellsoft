@@ -13,6 +13,7 @@ import {
   formatDate,
   getOrCreateSubscription,
   getPaymentSettings,
+  invalidateExpiredLockCache,
   setAccessValidUntil,
   SUB_STATUS,
   derivedSubscriptionStatus,
@@ -81,6 +82,9 @@ export async function POST(request: NextRequest) {
         },
       })
       await setAccessValidUntil(db, userId, graceEnd)
+      // Task 155/156: buka gerbang terkunci expired SEGERA (tanpa menunggu
+      // cache 10 detik di getExpiredLockState)
+      invalidateExpiredLockCache(userId)
       await addAuditLog({
         userId,
         subscriptionId: sub.id,
@@ -137,8 +141,9 @@ export async function POST(request: NextRequest) {
       ? derivedSubscriptionStatus({ status: SUB_STATUS.AKTIF, endDate: sub.endDate })
       : SUB_STATUS.BELUM_AKTIF
     // PERMINTAAN OWNER (Task 104): masa aktif akun = masa berlaku paket (endDate),
-    // BUKAN endDate + masa tenggang. Masa tenggang tetap membuka akses via
-    // accountInGracePeriod() di login & verify-session.
+    // BUKAN endDate + masa tenggang. Sejak Task 155/156 masa tenggang TIDAK
+    // lagi membuka akses penuh — akun dgn tanggal lewat masuk mode
+    // perpanjangan (expiredLock), bukan akses bebas.
     const validUntil = sub.endDate
 
     await db.customerSubscription.update({
@@ -148,6 +153,8 @@ export async function POST(request: NextRequest) {
     if (validUntil) {
       await setAccessValidUntil(db, userId, validUntil)
     }
+    // Task 155/156: buka gerbang terkunci expired SEGERA
+    invalidateExpiredLockCache(userId)
     await addAuditLog({
       userId,
       subscriptionId: sub.id,

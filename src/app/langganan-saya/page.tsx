@@ -407,7 +407,13 @@ export default function LanggananSayaPage() {
                           <div>
                             <div className="text-xs text-muted-foreground">Sisa Hari</div>
                             <div className={`mt-0.5 font-bold ${status === 'kedaluwarsa' ? 'text-red-600' : status === 'akan_berakhir' ? 'text-amber-600' : 'text-emerald-600'}`}>
-                              {subscription?.daysLeft != null ? (subscription.daysLeft > 0 ? `${subscription.daysLeft} hari` : '0 hari') : '-'}
+                              {subscription?.daysLeft != null
+                                ? subscription.daysLeft > 0
+                                  ? `${subscription.daysLeft} hari`
+                                  // Task 156: daysLeft kedaluwarsa kini selalu ≤ -1 (floor) —
+                                  // tampil "sudah lewat N hari" (dulu Math.ceil → -0 = "0 hari")
+                                  : `sudah lewat ${Math.abs(subscription.daysLeft)} hari`
+                                : '-'}
                             </div>
                           </div>
                         </div>

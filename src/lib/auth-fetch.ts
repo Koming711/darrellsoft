@@ -78,6 +78,24 @@ async function handleDeviceConflict(res: Response): Promise<void> {
   } catch {}
 }
 
+/**
+ * EXPIRED LOCK CLIENT (Task 155/156): respons 403 expiredLock dr proxy →
+ * sebarkan event 'ds-expired-lock' agar dashboard-layout langsung masuk mode
+ * "hanya Paket Saya & Pilih Paket" (gate layar penuh) tanpa menunggu
+ * heartbeat verify-session berikutnya (≤10 detik). TIDAK logout — akun
+ * terkunci justru harus tetap bisa membuka halaman perpanjangan.
+ */
+async function handleExpiredLock(res: Response): Promise<void> {
+  if (res.status !== 403 || typeof window === 'undefined') return
+  try {
+    const data = (await res.clone().json()) as { expiredLock?: boolean }
+    if (!data?.expiredLock) return
+    window.dispatchEvent(new CustomEvent('ds-expired-lock'))
+  } catch {
+    // bukan JSON expiredLock — abaikan
+  }
+}
+
 export async function authFetch(url: string, options: RequestInit = {}): Promise<Response> {
   const authHeaders = getAuthHeaders()
   const mergedHeaders = {
@@ -100,6 +118,7 @@ export async function authFetch(url: string, options: RequestInit = {}): Promise
   if (isGet) {
     const res = await smartGet(url, { headers: mergedHeaders as Record<string, string> })
     await handleDeviceConflict(res)
+    await handleExpiredLock(res)
     return res
   }
 
@@ -118,6 +137,7 @@ export async function authFetch(url: string, options: RequestInit = {}): Promise
       cache: cacheOption,
     })
     await handleDeviceConflict(res)
+    await handleExpiredLock(res)
     return res
   } catch (err) {
     // Jaringan gagal saat mengirim tulisan → simpan ke antrian, bukan error.

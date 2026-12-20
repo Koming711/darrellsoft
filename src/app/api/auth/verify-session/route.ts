@@ -5,7 +5,7 @@ import {
   buildDefaultSubPermissions,
 } from '@/lib/permission-defaults'
 import { getServerUser } from '@/lib/server-auth'
-import { evaluateSubscriptionAccess, accountInGracePeriod, type SubscriptionAccessInfo } from '@/lib/subscription'
+import { evaluateSubscriptionAccess, getExpiredLockState, type ExpiredLockInfo, type SubscriptionAccessInfo } from '@/lib/subscription'
 import {
   validateDeviceSession,
   getSingleDeviceMessage,
@@ -38,6 +38,10 @@ export async function POST(request: NextRequest) {
     // === CHECK ACCOUNT EXPIRY ===
     // Admin and superadmin are exempt from expiry checks
     const isAdminRole = role === 'admin' || role === 'superadmin'
+    // Info kunci akun expired (mode perpanjangan) — null bila tidak terkunci /
+    // role admin. Diisi di blok !isAdminRole di bawah; ikut responseBase agar
+    // klien (dashboard-layout) bisa masuk mode "hanya Paket Saya & Pilih Paket".
+    let expiredLock: ExpiredLockInfo | null = null
 
     // Identitas dari cookie/header — dipakai beberapa blok di bawah.
     const serverUser = getServerUser(request)
@@ -67,66 +71,31 @@ export async function POST(request: NextRequest) {
       : null
 
     if (!isAdminRole) {
-      // ===== Toleransi masa tenggang (Task 104) =====
-      // Tanggal expired AKUN kini = masa berlaku paket (bukan +tenggang). Akun
-      // yang sudah lewat tetap valid SELAMA masa tenggang langganan masih
-      // berjalan. Cek tolerance hanya dijalankan saat ADA tanggal yang benar-
-      // benar lewat (bukan tiap heartbeat) — hemat query.
-      const checkUserId = pu?.id || serverUser?.id || ''
-      const graceState = { done: false, v: false } // dihitung sekali, dipakai ulang cek 2 & 3
-
-      const inGraceOnce = async (): Promise<boolean> => {
-        if (!graceState.done) {
-          graceState.v = checkUserId ? await accountInGracePeriod(checkUserId) : false
-          graceState.done = true
+      // ===== KUNCI AKUN EXPIRED — MODE PERPANJANGAN (Task 155/156) =====
+      // PERMINTAAN OWNER: "apabila akun sudah expired, maka semua menu tidak
+      // bisa digunakan kecuali paket saya dan pilih paket untuk perpanjang".
+      // SEMUA tanggal masa-aktif yang tersedia sudah lewat (endDate langganan,
+      // validUntil/expiredDate akun; anggota grup → tanggal Owner) → akun
+      // TIDAK AKTIF: sesi tetap valid agar pelanggan bisa login & memperpanjang
+      // sendiri (Langganan Saya / Pilih Paket / pembayaran), tapi semua modul
+      // lain diblokir (gate layar penuh di klien + 403 expiredLock di proxy).
+      // Masa tenggang (gracePeriodEnd) TIDAK lagi membuka akses penuh.
+      // Dulu di sini ada cek per-tanggal yang me-return expired:true (modal
+      // "Akun Expired" + sesi mati) begitu SATU tanggal lewat — diganti
+      // getExpiredLockState (definisi konsisten: SEMUA tanggal lewat) agar
+      // akun dgn masa tenggang berjalan pun masuk mode perpanjangan, bukan
+      // diblokir-modal.
+      const lockUserId = pu?.id || serverUser?.id || ''
+      try {
+        if (lockUserId) {
+          const lockState = await getExpiredLockState(lockUserId)
+          if (lockState.locked) expiredLock = lockState
         }
-        return graceState.v
+      } catch (lockError) {
+        console.error('verify-session expired lock error:', lockError)
       }
 
-      // 1. Check Pengguna.validUntil
-      if (pu?.validUntil && new Date(pu.validUntil) < new Date() && !(await inGraceOnce())) {
-        return NextResponse.json({
-          valid: false,
-          expired: true,
-          warningMessage: 'Akun sudah expired. Silahkan diperpanjang lagi akunnya.',
-          permissions: { features: {}, subPermissions: {} },
-          securitySettings: { auto_logout_min: 0, logout_warning_sec: 0 },
-        }, { headers: { 'Cache-Control': 'no-store, max-age=0' } })
-      }
-
-      // 2. Check CalonPembeli.expiredDate (if the user is a CalonPembeli)
-      const calon = await db.calonPembeli.findFirst({
-        where: { username },
-        select: { expiredDate: true }
-      })
-      if (calon?.expiredDate && new Date(calon.expiredDate) < new Date() && !(await inGraceOnce())) {
-        return NextResponse.json({
-          valid: false,
-          expired: true,
-          warningMessage: 'Akun sudah expired. Silahkan diperpanjang lagi akunnya.',
-          permissions: { features: {}, subPermissions: {} },
-          securitySettings: { auto_logout_min: 0, logout_warning_sec: 0 },
-        }, { headers: { 'Cache-Control': 'no-store, max-age=0' } })
-      }
-
-      // 3. Check Pembeli.expiredDate (if the user is linked to a Pembeli record)
-      if (pu?.id) {
-        const pembeli = await db.pembeli.findFirst({
-          where: { penggunaId: pu.id },
-          select: { expiredDate: true }
-        })
-        if (pembeli?.expiredDate && new Date(pembeli.expiredDate) < new Date() && !(await inGraceOnce())) {
-          return NextResponse.json({
-            valid: false,
-            expired: true,
-            warningMessage: 'Akun sudah expired. Silahkan diperpanjang lagi akunnya.',
-            permissions: { features: {}, subPermissions: {} },
-            securitySettings: { auto_logout_min: 0, logout_warning_sec: 0 },
-          }, { headers: { 'Cache-Control': 'no-store, max-age=0' } })
-        }
-      }
-
-      // 4. GRUP PERUSAHAAN: anggota nonaktif / grup dinonaktifkan → sesi tidak valid
+      // GRUP PERUSAHAAN: anggota nonaktif / grup dinonaktifkan → sesi tidak valid
       if (grupMember) {
         if (grupMember.status === 'nonaktif') {
           return NextResponse.json({
@@ -247,6 +216,7 @@ export async function POST(request: NextRequest) {
       permissions,
       securitySettings,
       grup,
+      ...(expiredLock ? { expiredLock } : {}),
       ...(subscriptionAccess ? { subscriptionAccess } : {}),
     }
 

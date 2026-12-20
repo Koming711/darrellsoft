@@ -75,10 +75,11 @@ export async function GET(request: Request) {
       })
 
       if (calon) {
-        // Check CalonPembeli expiry
-        if (calon.expiredDate && new Date(calon.expiredDate) < new Date()) {
-          return NextResponse.json({ error: 'Akun sudah expired. Silahkan diperpanjang lagi akunnya.', expired: true }, { status: 403 })
-        }
+        // Task 155/156: tanggal expired TIDAK lagi memblokir profil di sini —
+        // akun expired (mode tidak aktif) tetap login & bisa memperpanjang,
+        // pemblokiran modul dijalankan proxy (403 expiredLock) + verify-session
+        // (expiredLock). Tanpa ini akun expired dgn masa tenggang justru
+        // mendapat modal "Akun Expired" di beranda di samping banner.
         // Validasi perangkat (Login 1 Perangkat)
         const deviceErr = await guardDevice(calon.username || '', calon.role || 'demo')
         if (deviceErr) return deviceErr
@@ -94,10 +95,9 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Pengguna tidak ditemukan' }, { status: 404 })
     }
 
-    // Check Pengguna expiry (except admin/superadmin)
-    if (pengguna.role !== 'admin' && pengguna.role !== 'superadmin' && pengguna.validUntil && new Date(pengguna.validUntil) < new Date()) {
-      return NextResponse.json({ error: 'Akun sudah expired. Silahkan diperpanjang lagi akunnya.', expired: true }, { status: 403 })
-    }
+    // Task 155/156: cek expired Pengguna dihapus dari sini — sesuai komentar
+    // di atas (akun expired tetap bisa login/memperpanjang; penegakan lewat
+    // proxy + verify-session).
 
     // Validasi perangkat (Login 1 Perangkat — semua role)
     const deviceErr = await guardDevice(pengguna.username, pengguna.role)

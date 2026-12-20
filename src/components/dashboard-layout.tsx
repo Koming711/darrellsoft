@@ -10,7 +10,8 @@ import { EnableNotificationPrompt } from './enable-notification-prompt'
 import { resetRealtimeSocket } from '@/lib/realtime-client'
 import { SubscriptionGate } from './subscription-gate'
 import { SubscriptionWaitingPopup } from './subscription-waiting-popup'
-import type { SubscriptionAccessInfo } from '@/lib/subscription'
+import { ExpiredAccountGate } from './expired-account-gate'
+import type { SubscriptionAccessInfo, ExpiredLockInfo } from '@/lib/subscription'
 import { usePathname, useRouter } from 'next/navigation'
 import { getAuthUser, setAuthUser, clearAuthUser, type User } from '@/lib/auth'
 import { getOrCreateDeviceToken } from '@/lib/device'
@@ -35,6 +36,7 @@ interface CachedSession {
   accountExpired: boolean
   subBlocked: boolean
   subInfo: SubscriptionAccessInfo | null
+  expiredLock: ExpiredLockInfo | null
   cachedAt: number
 }
 let _sessionCache: CachedSession | null = null
@@ -129,6 +131,16 @@ export function DashboardLayout({ children, title, subtitle }: DashboardLayoutPr
   // Ref sinkron dgn state — dipakai saat menulis cache (nilai terbaru tanpa dependensi efek)
   const subStateRef = useRef<{ blocked: boolean; info: SubscriptionAccessInfo | null }>({ blocked: false, info: null })
 
+  // === EXPIRED LOCK STATE (Task 155/156 — akun expired = tidak aktif) ===
+  // PERMINTAAN OWNER: "apabila akun sudah expired, maka semua menu tidak bisa
+  // digunakan kecuali paket saya dan pilih paket untuk perpanjang".
+  // Akun terkunci tetap bisa membuka /pembukaan (banner peringatan),
+  // /langganan-saya, /pilih-paket, /konfirmasi-paket & pembayaran tagihan —
+  // rute lain diganti layar kunci penuh (ExpiredAccountGate) + API modul
+  // lain dibalas 403 expiredLock oleh proxy.
+  const [expiredLock, setExpiredLock] = useState<ExpiredLockInfo | null>(null)
+  const expiredLockRef = useRef<ExpiredLockInfo | null>(null)
+
   // === INIT GUARD (prevent double init in StrictMode) ===
   const initDoneRef = useRef(false)
 
@@ -158,6 +170,10 @@ export function DashboardLayout({ children, title, subtitle }: DashboardLayoutPr
       subStateRef.current = { blocked: cache.subBlocked ?? false, info: cache.subInfo ?? null }
       setSubBlocked(cache.subBlocked ?? false)
       setSubInfo(cache.subInfo ?? null)
+      // Pulihkan juga mode terkunci expired (Task 155/156) — akun expired yang
+      // navigasi antar halaman tetap terkunci tanpa kedip aplikasi penuh.
+      expiredLockRef.current = cache.expiredLock ?? null
+      setExpiredLock(cache.expiredLock ?? null)
       setReady(true)
     }
   }, [])
@@ -207,6 +223,9 @@ export function DashboardLayout({ children, title, subtitle }: DashboardLayoutPr
     setAccountExpired(false)
     setSessionWarning(null)
     setForceLogoutAvailable(false)
+    // Reset mode terkunci expired (Task 155/156)
+    expiredLockRef.current = null
+    setExpiredLock(null)
     if (sessionIntervalRef.current) clearInterval(sessionIntervalRef.current)
     if (autoLogoutIntervalRef.current) clearInterval(autoLogoutIntervalRef.current)
     sessionIntervalRef.current = null
@@ -231,6 +250,7 @@ export function DashboardLayout({ children, title, subtitle }: DashboardLayoutPr
     permissions?: { features: Record<string, boolean>; subPermissions: Record<string, Record<string, boolean>> }
     securitySettings?: { auto_logout_min?: number; logout_warning_sec?: number }
     subscriptionAccess?: SubscriptionAccessInfo | null
+    expiredLock?: ExpiredLockInfo | null
     grup?: { grupId: string; peran: string; status: string; izin: string[] } | null
   }) => {
     const authUser = getAuthUser()
@@ -263,6 +283,11 @@ export function DashboardLayout({ children, title, subtitle }: DashboardLayoutPr
       setSubBlocked(blocked)
       setSubInfo(data.subscriptionAccess)
     }
+    // === EXPIRED LOCK (Task 155/156): masuk/keluar mode perpanjangan ===
+    // Response tanpa expiredLock berarti akun tidak terkunci (mis. setelah
+    // perpanjangan disetujui) — state dikosongkan agar gate terangkat.
+    expiredLockRef.current = data.expiredLock ?? null
+    setExpiredLock(data.expiredLock ?? null)
   }, [t])
 
   // === MANUAL RECHECK (tombol "Periksa Status Verifikasi" di layar gate) ===
@@ -308,6 +333,22 @@ export function DashboardLayout({ children, title, subtitle }: DashboardLayoutPr
     window.addEventListener('company-popup-open', handler)
     return () => window.removeEventListener('company-popup-open', handler)
   }, [])
+
+  // === EXPIRED LOCK INSTANT (Task 155/156): 403 expiredLock dari proxy ===
+  // API modul yang dipanggil akun terkunci dibalas 403 expiredLock (lihat
+  // auth-fetch) → event ini membuat mode terkunci AKTIF SEGERA tanpa menunggu
+  // heartbeat berikutnya. Detail lengkap (tanggal/paket) menyusul dari
+  // verify-session.
+  useEffect(() => {
+    const handler = () => {
+      if (expiredLockRef.current) return
+      const minimal: ExpiredLockInfo = { locked: true, expiredAt: null, planName: null, isGroupMember: false }
+      expiredLockRef.current = minimal
+      setExpiredLock(minimal)
+    }
+    window.addEventListener('ds-expired-lock', handler)
+    return () => window.removeEventListener('ds-expired-lock', handler)
+  }, [])
   useEffect(() => {
     // Auto-muncul saat mendarat di beranda; tutup saat pindah rute atau
     // saat langganan sudah disetujui (subBlocked false).
@@ -349,6 +390,7 @@ export function DashboardLayout({ children, title, subtitle }: DashboardLayoutPr
             accountExpired: data.valid ? false : !!data.expired,
             subBlocked: subStateRef.current.blocked,
             subInfo: subStateRef.current.info,
+            expiredLock: expiredLockRef.current,
           })
         } catch {
           // Background refresh failed — keep using cached data
@@ -459,6 +501,7 @@ export function DashboardLayout({ children, title, subtitle }: DashboardLayoutPr
             accountExpired: data.valid ? false : !!data.expired,
             subBlocked: subStateRef.current.blocked,
             subInfo: subStateRef.current.info,
+            expiredLock: expiredLockRef.current,
           })
 
           // === AUTO-BACKUP CHECK ===
@@ -495,6 +538,7 @@ export function DashboardLayout({ children, title, subtitle }: DashboardLayoutPr
               accountExpired: false,
               subBlocked: subStateRef.current.blocked,
               subInfo: subStateRef.current.info,
+              expiredLock: expiredLockRef.current,
             })
           }
         }
@@ -622,6 +666,33 @@ export function DashboardLayout({ children, title, subtitle }: DashboardLayoutPr
     )
   }
 
+  // === EXPIRED LOCK GATE (Task 155/156): akun expired = TIDAK AKTIF ===
+  // PERMINTAAN OWNER: "apabila akun sudah expired, maka semua menu tidak bisa
+  // digunakan kecuali paket saya dan pilih paket untuk perpanjang".
+  // Rute yang TETAP terbuka utk akun terkunci: beranda (/pembukaan — tempat
+  // banner peringatan "sudah lewat N hari"), Paket Saya (/langganan-saya),
+  // Pilih Paket (/pilih-paket), konfirmasi paket & halaman pembayaran tagihan.
+  // Rute modul lain diganti layar kunci penuh (ExpiredAccountGate); API-nya
+  // juga dibalas 403 expiredLock oleh proxy (lapisan server).
+  const onExpiredLockAllowedRoute = (() => {
+    if (!pathname) return false
+    if (pathname === '/pembukaan') return true
+    if (pathname === '/langganan-saya') return true
+    if (pathname === '/pilih-paket') return true
+    if (pathname === '/konfirmasi-paket') return true
+    return pathname.startsWith('/langganan/')
+  })()
+  if (expiredLock && !onExpiredLockAllowedRoute) {
+    return (
+      <ExpiredAccountGate
+        lock={expiredLock}
+        rechecking={subRechecking}
+        onRecheck={() => { void handleSubscriptionRecheck() }}
+        onLogout={handleLogout}
+      />
+    )
+  }
+
   // === SUBSCRIPTION GATE: aplikasi TERKUNCI selama pembayaran belum diverifikasi admin ===
   // Seluruh isi aplikasi diganti layar pemblokiran — tidak ada modul yang bisa diakses.
   // PENGECUALIAN: reason 'menunggu_verifikasi' di beranda (/pembukaan) — aplikasi tampil
@@ -664,6 +735,7 @@ export function DashboardLayout({ children, title, subtitle }: DashboardLayoutPr
           username={user?.username || 'User'}
           role={user?.role}
           onLogout={handleLogout}
+          accountLocked={!!expiredLock}
         />
         <div className={`${desktopMargin} transition-all duration-300`}>
           <MobileHeader username={user?.username} role={user?.role} title={title} subtitle={subtitle} userProfile={userProfile} />
@@ -708,6 +780,7 @@ export function DashboardLayout({ children, title, subtitle }: DashboardLayoutPr
         role={user?.role}
         onLogout={handleLogout}
         permVersion={permVersion}
+        accountLocked={!!expiredLock}
       />
 
       <div className={`${desktopMargin} transition-all duration-300`}>
@@ -727,7 +800,7 @@ export function DashboardLayout({ children, title, subtitle }: DashboardLayoutPr
       </div>
 
       {/* ===== Mobile Bottom Navigation ===== */}
-      <MobileBottomNav role={user?.role} onMoreClick={() => setSidebarOpen(true)} username={user?.username} onLogout={handleLogout} />
+      <MobileBottomNav role={user?.role} onMoreClick={() => setSidebarOpen(true)} username={user?.username} onLogout={handleLogout} accountLocked={!!expiredLock} />
 
       {/* ===== MODAL: ACCOUNT EXPIRED ===== */}
       {accountExpired && sessionWarning && (

@@ -46,6 +46,15 @@ const SKIP_PREFIXES = [
   '/api/versions',
 ]
 
+/**
+ * API yang tetap BOLEH diakses akun terkunci expired — mode perpanjangan
+ * (Task 155/156): langganan (Paket Saya, pilih paket, tagihan & pembayaran)
+ * + beranda (banner peringatan "sudah lewat N hari") + notifikasi (popup
+ * "pembayaran disetujui" tetap sampai selagi menunggu verifikasi perpanjangan).
+ * Selain daftar ini akun terkunci mendapat 403 expiredLock.
+ */
+const LOCKED_ALLOW_PREFIXES = ['/api/subscription/', '/api/beranda', '/api/notifications']
+
 /** Verdict per (userId:tokenHash) — TTL 30 detik (lib/device-gate-cache.ts). */
 
 /** Cache toggle "Login 1 Perangkat" (Setting key 'single_device') — 30 detik. */
@@ -70,6 +79,33 @@ export default async function proxy(request: NextRequest) {
   // Belum teridentifikasi → biarkan route handler yang membalas 401.
   const user = getServerUser(request)
   if (!user?.id) return NextResponse.next()
+
+  // ===== KUNCI AKUN EXPIRED — MODE PERPANJANGAN (Task 155/156) =====
+  // PERMINTAAN OWNER: "apabila akun sudah expired, maka semua menu tidak bisa
+  // digunakan kecuali paket saya dan pilih paket untuk perpanjang".
+  // Akun non-admin yg SEMUA tanggal masa-aktifnya sudah lewat (endDate
+  // langganan / validUntil / expiredDate; anggota grup → tanggal Owner)
+  // hanya boleh memanggil API perpanjangan (LOCKED_ALLOW_PREFIXES) — API
+  // modul lain dibalas 403 expiredLock. Hasil di-cache 10 detik per user
+  // di getExpiredLockState agar DB tidak dipukul tiap request.
+  try {
+    const lock = await getExpiredLockState(user.id)
+    if (lock.locked && !LOCKED_ALLOW_PREFIXES.some((p) => pathname.startsWith(p))) {
+      return NextResponse.json(
+        {
+          expiredLock: true,
+          error: 'Masa aktif akun Anda sudah berakhir. Semua menu dinonaktifkan — perpanjang langganan lewat Paket Saya / Pilih Paket untuk membuka kembali aplikasi.',
+          expiredAt: lock.expiredAt,
+          planName: lock.planName,
+          isGroupMember: lock.isGroupMember,
+        },
+        { status: 403, headers: { 'Cache-Control': 'no-store, max-age=0' } }
+      )
+    }
+  } catch (lockErr) {
+    // FAIL-OPEN: kegagalan pengecekan tidak boleh mengunci akun sehat.
+    console.error('expired-lock gate error (fail-open):', lockErr)
+  }
 
   // Token perangkat dari cookie (auto terkirim semua request same-origin).
   const deviceToken = request.cookies.get('dsDevice')?.value || null
