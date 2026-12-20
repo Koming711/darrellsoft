@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-12-20-v316'
+export const CURRENT_VERSION = '2026-12-20-v317'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,24 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-12-20-v317',
+    date: { id: '20 Desember 2026', en: '20 December 2026' },
+    title: {
+      id: 'Tanggal Expired Akun Kini Konsisten di Semua Halaman (Beranda = Kelola Pengguna)',
+      en: 'Account Expired Date Now Consistent Across All Pages (Home = Manage Users)',
+    },
+    items: [
+      {
+        id: 'Memperbaiki selisih tanggal: akun yg Tanggal Expired-nya diedit sebelum pembaruan sebelumnya tayang masih menyimpan Tanggal Berakhir langganan lama, sehingga Beranda & Langganan Saya milik akun menampilkan tanggal berbeda dari tabel Kelola Pengguna (contoh kasus: akun tomi — Kelola Pengguna 19 Des, Beranda 25 Des). Kini keduanya selalu sama: 19 Des.',
+        en: 'Fixed a date mismatch: accounts whose Expired Date was edited before the previous update still kept the old subscription End Date, so the Home & My Subscription pages of that account showed a different date than the Manage Users table (example case: account tomi — Manage Users 19 Dec, Home 25 Dec). Both now always match: 19 Dec.',
+      },
+      {
+        id: 'Menyimpan ulang form edit pengguna dengan tanggal expired yang sama kini tetap menyinkronkan Tanggal Berakhir langganan bila masih berbeda — data lama bisa pulih tanpa harus mengubah tanggal dua kali.',
+        en: 'Re-saving the user edit form with the same expired date now still syncs the subscription End Date if it still differs — legacy data can be repaired without changing the date twice.',
+      },
+    ],
+  },
   {
     version: '2026-12-20-v316',
     date: { id: '20 Desember 2026', en: '20 December 2026' },

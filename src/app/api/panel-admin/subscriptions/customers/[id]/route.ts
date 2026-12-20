@@ -160,6 +160,12 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         : null
     // True hanya bila tanggal expired BENAR-BENAR berubah — gate sinkronisasi langganan.
     let expiredChanged = false
+    // True bila endDate langganan disinkronkan PADAHAL tanggal expired akun tak
+    // berubah (nilai sama) — perbaikan data lama: akun yg diedit sebelum sinkron
+    // Task 153 aktif punya endDate langganan yg masih tanggal lama, sementara
+    // expiredDate akun sudah baru. Simpan ulang form dgn tanggal yg sama kini
+    // tetap menyinkronkan endDate (Task 154).
+    let subEndSynced = false
 
     // ===== Guard role =====
     if (role !== undefined) {
@@ -347,7 +353,13 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     // yang sama (semua alur lain — aktivasi/perpanjangan/unsuspend — memang
     // selalu menulis keduanya berpasangan). '' → endDate null = tanpa batas.
     // Baris langganan yang belum ada dibuat bila admin menetapkan tanggal.
-    if (expiredChanged) {
+    // PERMINTAAN OWNER (Task 154): sinkron dijalankan SETIAP form mengirim
+    // tanggalExpired (bukan hanya saat nilainya berubah) — akun yg diedit
+    // sebelum fix Task 153 tayang punya endDate langganan masih tanggal lama
+    // (contoh: akun tomi — expiredDate akun 19 Des tapi endDate langganan
+    // masih 25 Des sehingga Beranda/Langganan Saya tampil beda dgn Kelola
+    // Pengguna). Simpan ulang dgn tanggal yg sama kini ikut memperbaiki.
+    if (tanggalExpired !== undefined) {
       const sub = await db.customerSubscription.findUnique({
         where: { userId: id },
         select: { id: true, endDate: true },
@@ -356,12 +368,15 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       const nextEndMs = expiredFinal ? expiredFinal.getTime() : null
       if (sub && curEndMs !== nextEndMs) {
         await db.customerSubscription.update({ where: { id: sub.id }, data: { endDate: expiredFinal } })
+        if (!expiredChanged) subEndSynced = true
       } else if (!sub && expiredFinal) {
         await db.customerSubscription.create({ data: { userId: id, endDate: expiredFinal } })
+        if (!expiredChanged) subEndSynced = true
       }
     }
 
-    if (changed.length > 0) {
+    if (changed.length > 0 || subEndSynced) {
+      if (subEndSynced) changed.push('tanggal expired (sinkron endDate langganan)')
       await addAuditLog({
         userId: id,
         action: 'customer_updated',

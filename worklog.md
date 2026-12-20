@@ -1,4 +1,26 @@
 ---
+Task ID: 154
+Agent: Main
+Task: "di halaman kelola pengguna, akun tomi expired 19 des, tapi di halaman beranda akun tomi expired tgl 25 des. harusnya tanggal 19 des. fix"
+
+Work Log:
+- AKAR MASALAH (kasus nyata akun tomi, CalonPembeli): tomi diedit tanggal expired-nya di Kelola Pengguna tanggal 20 Des 03:47 — SEBELUM fix Task 153 (v316) tayang — sehingga hanya CalonPembeli.expiredDate yg berubah (→ 19 Des 2026 23:59 WIB), sementara CustomerSubscription.endDate masih tanggal lama 25 Des 2026 (dari aktivasi 25 Nov: "Langganan aktif hingga 25 Desember 2026"). Beranda & Langganan Saya membaca endDate (sumber benar Task 109) → tampil 25 Des, beda dgn Kelola Pengguna (19 Des).
+- GATE LAMA TAK BISA MELULIHkan DIRI: (1) PUT sinkron Task 153 hanya jalan bila expiredChanged = expiredDate akun BERUBAH — tomi sudah 19 Des, simpan ulang dgn nilai sama = no-op; (2) frontend hanya mengirim body.tanggalExpired bila input berubah vs tampilan. Akibatnya endDate basi tak pernah tersinkron walau form disimpan ulang berkali-kali.
+- FIX #1 — PUT /api/panel-admin/subscriptions/customers/[id]: gate sinkron diganti `tanggalExpired !== undefined` (form mengirim tanggal) dan endDate dibandingkan LANGSUNG dgn expiredFinal — bila beda → update endDate (atau create baris langganan bila belum ada & admin menetapkan tanggal) WALAU expiredDate akun tidak berubah. Flag baru subEndSynced → catatan audit "tanggal expired (sinkron endDate langganan)" bila endDate diperbaiki tanpa perubahan field akun (jejak audit tetap satu entri, tidak dobel utk idempotent re-save). Frontend sengaja TIDAK diubah (kirim field berubah saja) supaya edit profil tak sengaja menggeser endDate akun dgn offset tenggang lama (mis. superadmin validUntil = endDate+7d warisan pre-Task-104).
+- FIX #2 — PERBAIKAN DATA tomi (satu kali, targeted): CustomerSubscription.endDate tomi 2026-12-25T15:11:20.369Z → 2026-12-19T16:59:59.999Z (identik dgn expiredDate akun; 19 Des 23:59:59.999 WIB) + entri audit system "Sinkron endDate langganan @tomi ke tanggal expired akun (25 Des → 19 Des) — perbaikan data lama diedit sebelum sinkronisasi Task 153 tayang (Task 154)". TIDAK ada migrasi massal: divergence scan seluruh DB hanya tomi yg stale (superadmin validUntil=endDate+7d memang warisan tenggang Task 104 — sengaja dibiarkan; baris sub lain = orphan/e2e tanpa akun).
+- VERIFIKASI:
+  * Scan divergence (semua Pengguna+CalonPembeli vs CustomerSubscription): tomi hilang dari daftar divergen.
+  * API-LEVEL gate fix dgn akun uji sekali-pakai (CalonPembeli+sub stale 25 Des, expiredDate 19 Des): PUT dgn tanggalExpired SAMA "2026-12-19" → endDate 25→19 Des + audit "tanggal expired (sinkron endDate langganan)"; PUT kedua identik → changed [] (idempotent, tanpa audit dobel); akun uji DIHAPUS via DELETE endpoint (subscriptions:1, auditLogs:1 — bersih).
+  * API beranda sbg sesi tomi: langgananSaya.subscriptionEndDate = 2026-12-19T16:59:59.999Z (19 Des) — sebelumnya 25 Des; accountValidUntil 19 Des; Langganan Saya /api/subscription/my: endDate 2026-12-19 (status kedaluwarsa — endDate sdh lewat, wajar).
+  * E2E BROWSER (superadmin): Kelola Pengguna — baris tomi "Tanggal Expired 19 Des 2026" ✓; expand baris → header grup "Expired: 19 Des 2026 · Durasi: 24 hari" ✓; badge anggota "Expired" (status kedaluwarsa — benar, endDate kemarin); popup What's New v317 tampil & tertutup normal; screenshot + body text terverifikasi; console & dev.log bersih.
+- VERSION BUMP: changelog CURRENT_VERSION 2026-12-20-v316 → 2026-12-20-v317 + entri "Tanggal Expired Akun Kini Konsisten di Semua Halaman (Beranda = Kelola Pengguna)" (bilingual, 2 butir); sw.js CACHE_NAME darrell-soft-v316 → darrell-soft-v317.
+- LINT: eslint route.ts + changelog.ts → 0 error.
+- CATATAN: belum di-deploy — menunggu perintah deploy eksplisit owner (v317 siap).
+
+Stage Summary: Beranda/Langganan Saya akun tomi kini tampil 19 Des 2026 — sama persis dgn Kelola Pengguna. Penyebab: edit tanggal expired sebelum fix Task 153 tayang menyisakan endDate langganan lama, dan gate lama tak menyinkronkan bila nilai tak berubah. Kini sinkron jalan setiap form mengirim tanggalExpired (endDate beda → diset sama), data lama tomi diperbaiki langsung, dan simpan-ulang dgn tanggal sama bisa melulihkan kasus basi serupa tanpa mengubah tanggal dua kali. v317 siap deploy.
+---
+
+---
 Task ID: 153
 Agent: Main
 Task: "dihalaman kelola pengguna, apabila ada akun yang tanggal expired dirubah (data dirubah), maka di akun tersebut data ikut berubah. fix"
