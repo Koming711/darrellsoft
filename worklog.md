@@ -1,4 +1,30 @@
 ---
+Task ID: 152
+Agent: Main
+Task: "apabila langganan mau habis dan ingin diperpanjang, maka di klik perpanjang sekarang dan lalu muncul halaman langganan saya. apabila diklik perpanjang langganan maka langsung masuk ke halaman pembayaran, apabila diklik ganti paket maka menuju halaman pilih paket. fix"
+
+Work Log:
+- AUDIT ALUR (3 tombol, 1 perlu diubah):
+  (1) Banner Beranda "Perpanjang Sekarang" (expiring/expired) -> navigate('/langganan-saya') — SUDAH SESUAI permintaan owner, tidak diubah.
+  (2) Langganan Saya "Perpanjang Langganan" -> tadinya Link ke /pilih-paket — DIPERBAIKI: kini langsung membuat tagihan perpanjangan & membuka halaman pembayaran.
+  (3) Langganan Saya "Ganti Paket" -> Link ke /pilih-paket — SUDAH SESUAI, tidak diubah.
+- FIX (src/app/langganan-saya/page.tsx): tombol Perpanjang Langganan diganti dari Link -> Button + handlePerpanjangLangganan:
+  baca planId dari response /api/subscription/my (object subscription memang sudah spread ...sub sehingga planId ikut; interface SubData ditambah planId) -> POST /api/subscription/invoice {planId} (paket aktif yg sama) -> sukses: window.location.assign('/langganan/pembayaran/<invoiceId>') LANGSUNG (tanpa halaman konfirmasi/pilih paket); freeActivated (paket 0) -> toast + reload data; 409 tagihan terbuka -> toast + langsung buka /langganan/pembayaran/<existingInvoiceId>; 403 jendela perpanjangan belum terbuka (sisa hari > 7, Task 105) -> toast pesan server apa adanya, tetap di halaman; fallback planId kosong (pendaftar baru belum disetujui) -> /pilih-paket. Spinner Loader2 + disabled saat renewing. Import apiFetch/SubscriptionApiError dari lib/subscription-client.
+- VERSION BUMP: changelog.ts CURRENT_VERSION 2026-12-18-v314 -> 2026-12-20-v315 + entry bilingual "Perpanjang Langganan Langsung ke Halaman Pembayaran"; sw.js CACHE_NAME darrell-soft-v314 -> darrell-soft-v315.
+- LINT: eslint src/app/langganan-saya/page.tsx src/lib/changelog.ts — 0 error.
+- VERIFIKASI E2E (agent-browser via gateway :81, superadmin, local SQLite):
+  (1) endDate langganan Premium superadmin diset now+3 hari (dalam jendela perpanjang 7 hari) -> /langganan-saya: Premium, "3 hari", tombol Perpanjang Langganan & Ganti Paket tampil.
+  (2) Klik Perpanjang Langganan -> LANGSUNG redirect ke /langganan/pembayaran/cmxvam4q3000nmfxgg1k8wr96 — halaman pembayaran: Premium, Rp 299.000, Kode Unik, status Menunggu Pembayaran; DB: tagihan SUB-2612-SBE0 amount 299854 (299000 + kode unik 854), menunggu_pembayaran, isPlanChange=0 (perpanjangan, bukan ganti paket).
+  (3) Klik Ganti Paket -> /pilih-paket (paket Basic/Pro/Premium tampil).
+  (4) Jalankan blokir: tagihan uji dihapus, endDate dipulihkan 2036 (sisa hari >> 7) -> klik Perpanjang Langganan -> toast pesan server "Langganan Premium masih aktif hingga 25 Oktober 2036 ... dapat dilakukan mulai 18 Oktober 2036 (7 hari sebelum ...)" TANPA pindah halaman.
+  (5) Jalankan 409 (teramati): saat tagihan terbuka ada, klik -> langsung diarahkan ke halaman pembayaran tagihan terbuka tersebut.
+- CLEANUP: tagihan uji dihapus dari DB, endDate langganan superadmin dipulihkan persis (2108558046824), baris Notification uji dihapus, AuditLog dicek bersih; file temp /tmp dihapus.
+- CATATAN: belum di-deploy — menunggu perintah deploy eksplisit owner (v315 siap).
+
+Stage Summary: Alur perpanjangan langganan kini runtut sesuai permintaan owner: Beranda "Perpanjang Sekarang" -> halaman Langganan Saya; di sana "Perpanjang Langganan" langsung membuat tagihan & masuk halaman pembayaran (409 tagihan terbuka langsung dibuka, 403 di luar jendela 7 hari ditolak dengan pesan jelas), "Ganti Paket" tetap ke Pilih Paket; siap deploy sebagai v315.
+---
+
+---
 Task ID: 151
 Agent: Main
 Task: "di halaman detail invoice, upload bukti pembayaran otomatis dikompress menjadi max 20kb dan bisa ditambah max 2 bukti dan tambahkan tombol download untuk download bukti pembayaran. delete tombol simpan bukti. apabila bukti pembayaran di upload, maka otomatis gambar di simpan, fix and deploy ke www.darrellsoft.com."

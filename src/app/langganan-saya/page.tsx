@@ -26,6 +26,7 @@ import {
 import { getAuthUser } from '@/lib/auth'
 import { subscribeRealtime, type RealtimeNotification } from '@/lib/realtime-client'
 import { authFetch } from '@/lib/auth-fetch'
+import { apiFetch, SubscriptionApiError } from '@/lib/subscription-client'
 import { toast } from 'sonner'
 import {
   AlertTriangle,
@@ -47,6 +48,7 @@ import {
   ShieldCheck,
   Ban,
   Hourglass,
+  Loader2,
 } from 'lucide-react'
 
 const rupiah = (n: number) => `Rp ${Math.round(n ?? 0).toLocaleString('id-ID')}`
@@ -82,6 +84,7 @@ const PAY_META: Record<string, { label: string; className: string }> = {
 interface SubData {
   id: string
   status: string
+  planId?: string | null
   planName?: string | null
   startDate?: string | null
   endDate?: string | null
@@ -137,6 +140,8 @@ export default function LanggananSayaPage() {
   // Bukti
   const [proofView, setProofView] = useState<{ url: string; name: string } | null>(null)
   const [proofLoading, setProofLoading] = useState(false)
+  // Perpanjang langganan — true selagi tagihan perpanjangan dibuat (klik → langsung pembayaran)
+  const [renewing, setRenewing] = useState(false)
 
   const load = useCallback(async () => {
     if (!getAuthUser()) {
@@ -207,6 +212,59 @@ export default function LanggananSayaPage() {
       })
       setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })))
     } catch { /* abaikan */ }
+  }
+
+  // ===== PERPANJANG LANGGGAN (permintaan owner) — klik → LANGSUNG masuk halaman
+  // pembayaran utk paket yang sedang dipakai (tagihan dibuat via POST
+  // /api/subscription/invoice {planId}); "Ganti Paket" tetap ke /pilih-paket.
+  // Server menolak (403) bila jendela perpanjangan belum terbuka (>7 hari sebelum
+  // berakhir) — pesan server ditampilkan apa adanya; 409 tagihan terbuka →
+  // langsung diarahkan ke halaman pembayaran tagihan tersebut.
+  const handlePerpanjangLangganan = async () => {
+    if (renewing) return
+    const planId = subscription?.planId
+    if (!planId) {
+      // Belum ada paket terpasang (mis. pendaftar baru menunggu verifikasi) →
+      // fallback ke halaman pilih paket.
+      router.push('/pilih-paket')
+      return
+    }
+    setRenewing(true)
+    try {
+      const res = await apiFetch<{ invoice?: { id: string; planName?: string; freeActivated?: boolean } }>(
+        '/api/subscription/invoice',
+        { json: { planId } },
+      )
+      if (res.invoice?.freeActivated) {
+        // Paket harga 0 → langsung aktif tanpa pembayaran
+        toast.success(`Paket ${res.invoice.planName ?? ''} langsung aktif — detail di halaman ini.`)
+        await load()
+        return
+      }
+      if (res.invoice?.id) {
+        window.location.assign(`/langganan/pembayaran/${res.invoice.id}`)
+        return
+      }
+      toast.error('Gagal membuat tagihan perpanjangan')
+    } catch (e) {
+      if (e instanceof SubscriptionApiError) {
+        // 409 tagihan ganda → arahkan ke tagihan terbuka yang sudah ada;
+        // 403 jendela perpanjangan belum terbuka / lainnya — tampilkan pesan server.
+        const existingId =
+          e.status === 409 && typeof e.payload.existingInvoiceId === 'string'
+            ? e.payload.existingInvoiceId
+            : null
+        toast.error(e.message)
+        if (existingId) {
+          window.location.assign(`/langganan/pembayaran/${existingId}`)
+          return
+        }
+      } else {
+        toast.error('Gagal membuat tagihan perpanjangan')
+      }
+    } finally {
+      setRenewing(false)
+    }
   }
 
   const status = subscription?.status ?? 'belum_aktif'
@@ -355,8 +413,12 @@ export default function LanggananSayaPage() {
                         </div>
                       </div>
                       <div className="flex flex-col gap-2">
-                        <Button className="gap-1.5 bg-emerald-600 hover:bg-emerald-700" asChild>
-                          <Link href="/pilih-paket"><RefreshCcw className="h-4 w-4" /> Perpanjang Langganan</Link>
+                        <Button
+                          className="gap-1.5 bg-emerald-600 hover:bg-emerald-700"
+                          onClick={() => { void handlePerpanjangLangganan() }}
+                          disabled={renewing}
+                        >
+                          {renewing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCcw className="h-4 w-4" />} Perpanjang Langganan
                         </Button>
                         <Button variant="outline" className="gap-1.5" asChild>
                           <Link href="/pilih-paket"><Repeat className="h-4 w-4" /> Ganti Paket</Link>

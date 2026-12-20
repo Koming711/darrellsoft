@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-12-18-v314'
+export const CURRENT_VERSION = '2026-12-20-v315'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,20 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-12-20-v315',
+    date: { id: '20 Desember 2026', en: '20 December 2026' },
+    title: {
+      id: 'Perpanjang Langganan Langsung ke Halaman Pembayaran',
+      en: 'Renew Subscription Goes Straight to the Payment Page',
+    },
+    items: [
+      {
+        id: 'Di halaman Langganan Saya, tombol Perpanjang Langganan kini langsung membuat tagihan perpanjangan untuk paket yang sedang dipakai dan langsung membuka halaman pembayaran — tanpa melewati halaman Pilih Paket. Tombol Ganti Paket tetap menuju halaman Pilih Paket. Jika jendela perpanjangan (7 hari terakhir masa berlaku) belum terbuka, pesan penjelasan tetap ditampilkan; bila masih ada tagihan terbuka, tagihan tersebut langsung dibuka.',
+        en: 'On the My Subscription page, the Renew Subscription button now directly creates a renewal invoice for the current plan and opens the payment page immediately — no longer going through the plan selection page. The Change Plan button still goes to plan selection. If the renewal window (last 7 days of validity) is not open yet, an explanatory message is shown; if an open invoice already exists, that invoice is opened directly.',
+      },
+    ],
+  },
   {
     version: '2026-12-18-v314',
     date: { id: '18 Desember 2026', en: '18 December 2026' },
