@@ -1,4 +1,24 @@
 ---
+Task ID: 153
+Agent: Main
+Task: "dihalaman kelola pengguna, apabila ada akun yang tanggal expired dirubah (data dirubah), maka di akun tersebut data ikut berubah. fix"
+
+Work Log:
+- AKAR MASALAH: PUT /api/panel-admin/subscriptions/customers/[id] (popup "Edit Pengguna" di Kelola Pengguna, warisan Task 101) hanya menulis Pengguna.validUntil / CalonPembeli.expiredDate. Halaman "Langganan Saya" milik akun menampilkan Tanggal Berakhir, status (Aktif/Akan Berakhir/Kedaluwarsa), sisa hari & banner Beranda dari CustomerSubscription.endDate (sumber benar — Task 109), sehingga ubah Tanggal Expired di panel admin TIDAK mengubah data di akun tersebut. Semua alur lain (aktivasi manual, verifikasi pembayaran, unsuspend) selalu menulis validUntil & endDate berpasangan — hanya edit profil ini yang tidak.
+- FIX (src/app/api/panel-admin/subscriptions/customers/[id]/route.ts): tanggal expired final dihitung SEKALI (expiredFinal: '' = null/tanpa batas, selain itu 23:59:59.999+07:00) dipakai bersama validUntil/expiredDate DAN endDate langganan; branch Pengguna & CalonPembeli dirapikan pakai perbandingan ms + flag expiredChanged (perilaku sama persis); SETELAH update profil, bila tanggal expired benar-benar berubah maka CustomerSubscription.endDate DISINKRONKAN: update bila beda, buat baris langganan bila belum ada & admin menetapkan tanggal, '' → endDate null. Catatan audit customer_updated tetap satu entri.
+- VERSION BUMP: changelog CURRENT_VERSION 2026-12-20-v315 -> 2026-12-20-v316 + entry "Tanggal Expired di Kelola Pengguna Kini Ikut Mengubah Langganan di Akun" (bilingual); sw.js CACHE_NAME darrell-soft-v315 -> darrell-soft-v316. Popup What's New v316 terverifikasi tampil saat E2E.
+- LINT: eslint route.ts + changelog.ts — 0 error.
+- VERIFIKASI E2E (agent-browser via gateway :81, superadmin, local SQLite):
+  (1) Kelola Pengguna -> Edit akun superadmin -> Tanggal Expired 2036-11-01 diganti 2027-03-31 -> Simpan (toast "Perubahan pengguna tersimpan") -> DB: Pengguna.validUntil = 1806512399999 DAN CustomerSubscription.endDate = 1806512399999 (identik = 2027-03-31T23:59:59.999+07:00).
+  (2) Halaman /langganan-saya akun tersebut: "Premium · Aktif · Tanggal Berakhir 31 Maret 2027 · Sisa Hari 102 hari" — data di akun ikut berubah sesuai edit admin.
+  (3) Kasus hapus tanggal ('' = tanpa batas): validUntil & endDate keduanya NULL di DB (sinkron).
+  (4) RESTORASI PERSIS: validUntil 2109162846824 & endDate 2108558046824 dikembalikan, halaman akun kembali "25 Oktober 2036 / 3598 hari"; 2 entri audit uji dihapus; PUT 200 di dev.log tanpa error; file temp & screenshot dihapus.
+- CATATAN: belum di-deploy — menunggu perintah deploy eksplisit owner (v316 siap).
+
+Stage Summary: Mengubah (atau menghapus) Tanggal Expired di Kelola Pengguna kini otomatis mengubah data langganan DI AKUN TERSEBUT — Tanggal Berakhir, status, sisa hari & banner Beranda di Langganan Saya langsung mengikuti tanggal baru; validUntil & endDate kembali selalu ditulis berpasangan seperti alur aktivasi/perpanjangan/unsuspend; siap deploy sebagai v316.
+---
+
+---
 Task ID: 152
 Agent: Main
 Task: "apabila langganan mau habis dan ingin diperpanjang, maka di klik perpanjang sekarang dan lalu muncul halaman langganan saya. apabila diklik perpanjang langganan maka langsung masuk ke halaman pembayaran, apabila diklik ganti paket maka menuju halaman pilih paket. fix"

@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-12-20-v315'
+export const CURRENT_VERSION = '2026-12-20-v316'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,20 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-12-20-v316',
+    date: { id: '20 Desember 2026', en: '20 December 2026' },
+    title: {
+      id: 'Tanggal Expired di Kelola Pengguna Kini Ikut Mengubah Langganan di Akun',
+      en: 'Expired Date Edited in Manage Users Now Updates the Account Subscription Too',
+    },
+    items: [
+      {
+        id: 'Ketika admin mengubah (atau menghapus) Tanggal Expired sebuah akun di halaman Kelola Pengguna, data langganan di akun tersebut kini ikut berubah secara otomatis — Tanggal Berakhir, status (Aktif/Akan Berakhir/Kedaluwarsa), sisa hari, dan banner di Beranda pada halaman Langganan Saya langsung menyesuaikan tanggal baru, tidak lagi berubah di tabel admin saja.',
+        en: 'When the admin changes (or clears) an account Expired Date on the Manage Users page, the subscription data in that account now updates automatically — the End Date, status (Active/Expiring Soon/Expired), remaining days, and the Home banner on the My Subscription page immediately follow the new date instead of only changing in the admin table.',
+      },
+    ],
+  },
   {
     version: '2026-12-20-v315',
     date: { id: '20 Desember 2026', en: '20 December 2026' },

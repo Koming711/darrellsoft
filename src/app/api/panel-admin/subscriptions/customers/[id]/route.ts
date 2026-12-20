@@ -150,6 +150,16 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     // tanggalExpired '' = hapus batas (akun tanpa batas waktu).
     const tanggalBergabung = body?.tanggalBergabung !== undefined ? String(body.tanggalBergabung) : undefined
     const tanggalExpired = body?.tanggalExpired !== undefined ? String(body.tanggalExpired) : undefined
+    // Tanggal expired final — dihitung SEKALI dan dipakai bersama untuk
+    // validUntil/expiredDate (batas login akun) DAN endDate CustomerSubscription
+    // (data langganan yang tampil di akun — lihat sinkronisasi di bawah).
+    // '' = tanpa batas (null); selain itu = akhir hari WIB (23:59:59.999+07:00).
+    const expiredFinal =
+      tanggalExpired !== undefined && tanggalExpired !== ''
+        ? new Date(`${tanggalExpired}T23:59:59.999+07:00`)
+        : null
+    // True hanya bila tanggal expired BENAR-BENAR berubah — gate sinkronisasi langganan.
+    let expiredChanged = false
 
     // ===== Guard role =====
     if (role !== undefined) {
@@ -253,17 +263,12 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         }
       }
       if (tanggalExpired !== undefined) {
-        if (tanggalExpired === '') {
-          if (t.pengguna.validUntil) {
-            data.validUntil = null
-            changed.push('tanggal expired (dihapus — tanpa batas)')
-          }
-        } else {
-          const nd = new Date(`${tanggalExpired}T23:59:59.999+07:00`)
-          if (!t.pengguna.validUntil || new Date(t.pengguna.validUntil).getTime() !== nd.getTime()) {
-            data.validUntil = nd
-            changed.push('tanggal expired')
-          }
+        const curMs = t.pengguna.validUntil ? new Date(t.pengguna.validUntil).getTime() : null
+        const nextMs = expiredFinal ? expiredFinal.getTime() : null
+        if (curMs !== nextMs) {
+          data.validUntil = expiredFinal
+          changed.push(tanggalExpired === '' ? 'tanggal expired (dihapus — tanpa batas)' : 'tanggal expired')
+          expiredChanged = true
         }
       }
       if (Object.keys(data).length > 0) {
@@ -304,17 +309,12 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         }
       }
       if (tanggalExpired !== undefined) {
-        if (tanggalExpired === '') {
-          if (t.calon.expiredDate) {
-            data.expiredDate = null
-            changed.push('tanggal expired (dihapus — tanpa batas)')
-          }
-        } else {
-          const nd = new Date(`${tanggalExpired}T23:59:59.999+07:00`)
-          if (!t.calon.expiredDate || new Date(t.calon.expiredDate).getTime() !== nd.getTime()) {
-            data.expiredDate = nd
-            changed.push('tanggal expired')
-          }
+        const curMs = t.calon.expiredDate ? new Date(t.calon.expiredDate).getTime() : null
+        const nextMs = expiredFinal ? expiredFinal.getTime() : null
+        if (curMs !== nextMs) {
+          data.expiredDate = expiredFinal
+          changed.push(tanggalExpired === '' ? 'tanggal expired (dihapus — tanpa batas)' : 'tanggal expired')
+          expiredChanged = true
         }
       }
       if (Object.keys(data).length > 0) {
@@ -333,6 +333,31 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       } else if (!existing && companyName) {
         await db.userSetting.create({ data: { userId: id, key: 'company_name', value: companyName } })
         changed.push('nama perusahaan')
+      }
+    }
+
+    // ===== SINKRON LANGGANAN AKUN (permintaan owner) =====
+    // "apabila ada akun yang tanggal expired dirubah (data dirubah), maka di
+    // akun tersebut data ikut berubah" — halaman "Langganan Saya" milik akun
+    // menampilkan Tanggal Berakhir, status (Aktif/Akan Berakhir/Kedaluwarsa),
+    // sisa hari & banner Beranda dari CustomerSubscription.endDate (sumber
+    // benar — Task 109), BUKAN dari validUntil akun. Selama ini edit di
+    // Kelola Pengguna hanya mengubah validUntil/expiredDate sehingga data di
+    // akun tidak ikut berubah. Kini endDate langganan ikut diset ke tanggal
+    // yang sama (semua alur lain — aktivasi/perpanjangan/unsuspend — memang
+    // selalu menulis keduanya berpasangan). '' → endDate null = tanpa batas.
+    // Baris langganan yang belum ada dibuat bila admin menetapkan tanggal.
+    if (expiredChanged) {
+      const sub = await db.customerSubscription.findUnique({
+        where: { userId: id },
+        select: { id: true, endDate: true },
+      })
+      const curEndMs = sub?.endDate ? new Date(sub.endDate).getTime() : null
+      const nextEndMs = expiredFinal ? expiredFinal.getTime() : null
+      if (sub && curEndMs !== nextEndMs) {
+        await db.customerSubscription.update({ where: { id: sub.id }, data: { endDate: expiredFinal } })
+      } else if (!sub && expiredFinal) {
+        await db.customerSubscription.create({ data: { userId: id, endDate: expiredFinal } })
       }
     }
 
