@@ -11,6 +11,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { LucideIcon } from 'lucide-react'
+import { Lock } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 /* Warna tile ala launcher Android (gradient) — key = href menu */
@@ -47,6 +48,9 @@ export interface MenuAppItem {
   isPro: boolean
   icon: LucideIcon
   section?: string
+  // Task 157: akun tidak aktif (expired) — menu tampil tapi diklik → popup
+  // "Akun Tidak Aktif" (ditangani caller lewat onOpenItem), bukan navigasi.
+  locked?: boolean
 }
 
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v))
@@ -288,6 +292,7 @@ export function MenuHomeScreen({
         className={cn(
           'relative flex flex-col items-center justify-start gap-[5px] rounded-[12px] px-[3px] py-[6px] transition-colors select-none',
           item.isPro ? 'opacity-70' : '',
+          item.locked ? 'opacity-60' : '',
           active ? 'bg-white/15' : 'hover:bg-white/10',
           isDragSource && 'opacity-30',
           isOver && 'ring-2 ring-white/70'
@@ -318,6 +323,15 @@ export function MenuHomeScreen({
         {item.isPro && (
           <span className="absolute right-[2px] top-[2px] rounded-[2px] bg-amber-500 px-[3px] py-px text-[7px] font-black leading-none text-white shadow">
             PRO
+          </span>
+        )}
+        {/* Task 157: badge gembok — menu terkunci (akun tidak aktif) */}
+        {item.locked && (
+          <span
+            aria-hidden="true"
+            className="absolute right-[3px] top-[3px] flex h-[14px] w-[14px] items-center justify-center rounded-full bg-red-500 shadow"
+          >
+            <Lock className="h-[8px] w-[8px] text-white" strokeWidth={3.5} />
           </span>
         )}
       </button>

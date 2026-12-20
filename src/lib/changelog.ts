@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-12-20-v318'
+export const CURRENT_VERSION = '2026-12-20-v319'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,24 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-12-20-v319',
+    date: { id: '20 Desember 2026', en: '20 December 2026' },
+    title: {
+      id: 'Menu Akun Tidak Aktif Tetap Tampil — Klik Menu Muncul Popup "Perpanjang Segera"',
+      en: 'Inactive Account Menus Stay Visible — Clicking Shows a "Renew Now" Popup',
+    },
+    items: [
+      {
+        id: 'Untuk akun yang masa aktifnya sudah berakhir (tidak aktif), seluruh menu kini TETAP TAMPIL di sidebar, bottom bar mobile, dan menu Lainnya — dilengkapi badge gembok merah. Sebelumnya menu lain disembunyikan total; kini owner tetap bisa melihat seluruh modul yang dimilikinya.',
+        en: 'For accounts whose active period has ended (inactive), all menus now REMAIN VISIBLE in the sidebar, mobile bottom bar, and the More menu — marked with a red lock badge. Previously the other menus were hidden entirely; now the owner can still see every module they own.',
+      },
+      {
+        id: 'Menu terkunci tidak bisa dibuka: saat diklik muncul popup "AKUN TIDAK AKTIF — Masa aktif akun sudah berakhir — menu ini tidak dapat digunakan. Perpanjang segera agar tidak terputus." dengan tombol Perpanjang Sekarang (→ Pilih Paket), Lihat Paket Saya, dan Tutup. Beranda, Paket Saya, dan Pilih Paket tetap bisa dibuka langsung seperti sebelumnya; akses lewat URL tetap ditahan layar kunci.',
+        en: 'Locked menus cannot be opened: clicking them shows a popup "AKUN TIDAK AKTIF — your active period has ended — this menu is unavailable. Renew now to stay uninterrupted." with Renew Now (→ Choose Plan), View My Package, and Close buttons. Home, My Subscription, and Choose Plan remain directly accessible as before; direct URL access is still held by the lock screen.',
+      },
+    ],
+  },
   {
     version: '2026-12-20-v318',
     date: { id: '20 Desember 2026', en: '20 December 2026' },

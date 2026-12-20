@@ -1,4 +1,28 @@
 ---
+Task ID: 157
+Agent: Main
+Task: "menu akun yang tidak aktif muncul, tapi apabila di klik maka muncul popup tidak aktif, perpanjang segera."
+
+Work Log:
+- PERMINTAAN OWNER (revisi UX atas Task 155/156): menu akun tidak aktif (expired) tidak lagi DISEMBUNYIKAN — semua menu TETAP MUNCUL di sidebar desktop, rail mobile, bottom bar, dan menu "Lainnya"; tapi menu di luar perpanjangan DIKLIK hanya membuka POPUP "AKUN TIDAK AKTIF — perpanjang segera" dan TIDAK bernavigasi.
+- KOMPONEN BARU expired-menu-popup.tsx (ExpiredMenuPopup): alertdialog z-[110] — badge merah "AKUN TIDAK AKTIF" + judul + pesan "Masa aktif akun sudah berakhir — menu ini tidak dapat digunakan. Perpanjang segera agar tidak terputus." + tombol Perpanjang Sekarang (→ /pilih-paket), Lihat Paket Saya (→ /langganan-saya), Tutup; klik backdrop menutup. i18n baru: menu_terkunci_tidak_aktif, menu_terkunci_desc, perpanjang_sekarang, lihat_paket_saya, tutup (ID+EN).
+- sidebar.tsx (rail mobile `Sidebar`): filter penyembunyi menu accountLocked DIHAPUS (menuWithAccess tampil penuh sesuai izin); per-item expiredLocked = accountLocked && !EXPIRED_LOCK_ALLOWED_FEATURES — Link onClick preventDefault → setShowExpiredPopup(true); badge gembok merah (Lock) pojok kanan-atas ikon + opacity-60; state popup dirender di akhir komponen.
+- sidebar.tsx MobileBottomNav: filter accountLocked DIHAPUS dari visibleItems (bottom bar) & allMenuItems (Lainnya); helper isExpiredLocked(featureId); Link bottom bar terkunci → preventDefault + popup; MenuHomeScreen items kini mengirim flag locked & onOpenItem cek item.locked → popup (bukan router.push); badge gembok merah kecil di item bottom bar terkunci (text redup blue-200/50).
+- sidebar-desktop.tsx: pola sama — filter DIHAPUS, isExpiredLocked, klik terkunci → popup, badge gembok (collapsed: pojok ikon; expanded hover: sejajar ujung kanan nama menu), warna teks redup; popup dirender dalam <aside>.
+- menu-home-screen.tsx: MenuAppItem + locked?: boolean; tile terkunci opacity-60 + badge gembok merah 14px pojok kanan-atas (di samping badge PRO).
+- TETAP SAMA (lapisan keamanan Task 156 tidak diubah): layar kunci penuh ExpiredAccountGate untuk akses langsung URL modul terkunci; proxy 403 expiredLock untuk API non-langganan; rute terbuka /pembukaan, /langganan-saya, /pilih-paket, /konfirmasi-paket, /langganan/pembayaran/*; heartbeat verify-session 10 detik tetap mengangkat gerbang saat perpanjangan disetujui.
+- VERIFIKASI E2E (agent-browser, akun uji sekali-pakai e2e-t157 = replika tomi: CalonPembeli role user + sub Pro kedaluwarsa endDate=expiredDate=19 Des 2026 23:59:59.999 WIB, grace 1 Jan 2027):
+  * LOGIN OK → /pembukaan, banner merah "sudah lewat 1 hari — 19 Des 2026" (Task 156 tetap benar).
+  * DESKTOP 1440x900: sidebar menampilkan 28 menu (dulu 3) — Beranda/Paket Saya/Pilih Paket TANPA gembok, lainnya dengan badge gembok merah; klik "Invoice" → TIDAK navigasi (URL tetap /pembukaan) + popup "AKUN TIDAK AKTIF | Akun Tidak Aktif | Masa aktif akun sudah berakhir — menu ini tidak dapat digunakan. Perpanjang segera agar tidak terputus." dengan 3 tombol ✓; tombol Lihat Paket Saya → /langganan-saya ✓; tombol Perpanjang Sekarang (klik Surat Jalan → popup) → /pilih-paket ✓; tombol Tutup → popup hilang tanpa navigasi ✓.
+  * Akses LANGSUNG URL /invoice → tetap layar kunci penuh ExpiredAccountGate ✓ (lapisan Task 156 utuh).
+  * MOBILE 390x844: bottom bar tampil 5 menu penuh (Beranda tanpa gembok; Potong/Cetakan/Invoice/Hg-Cust dengan gembok merah); klik Invoice di bar → popup ✓; menu "Lainnya" → grid 28 tile, 25 terkunci dgn gembok (Beranda/Paket Saya/Pilih Paket bebas gembok); klik tile "Master Customer" → popup muncul DI ATAS drawer ✓; tile "Paket Saya" → navigasi /langganan-saya ✓.
+  * Console browser bersih (0 error), dev.log bersih; akun uji e2e-t157 DIHAPUS bersih (calon + sub + device + notif); temp script dihapus; eslint 0 error pada 5 file berubah.
+- VERSION BUMP: changelog CURRENT_VERSION 2026-12-20-v318 → 2026-12-20-v319 + entri "Menu Akun Tidak Aktif Tetap Tampil — Klik Menu Muncul Popup 'Perpanjang Segera'" (bilingual, 2 butir); sw.js CACHE_NAME darrell-soft-v318 → darrell-soft-v319.
+- CATATAN: belum di-deploy — menunggu perintah deploy eksplisit owner (v317, v318, v319 siap).
+
+Stage Summary: Sesuai permintaan owner, menu untuk akun tidak aktif (expired) kini MUNCUL semua (sidebar desktop, rail mobile, bottom bar, Lainnya) dengan badge gembok merah — tidak disembunyikan lagi. Klik menu terkunci tidak bernavigasi, hanya membuka popup "AKUN TIDAK AKTIF — Masa aktif akun sudah berakhir… Perpanjang segera agar tidak terputus" berisi tombol Perpanjang Sekarang (→ Pilih Paket), Lihat Paket Saya, dan Tutup. Beranda/Paket Saya/Pilih Paket tetap terbuka langsung; akses URL langsung & API modul lain tetap ditahan layar kunci + 403 expiredLock (Task 156 utuh). v319 siap deploy.
+
+---
 Task ID: 156
 Agent: Main
 Task: "di akun tomi expired tgl 19 des, tapi di banner beranda tulisannya 'Masa aktif akun Anda berakhir hari ini — 19 Des 2026. Perpanjang sekarang agar tidak terputus.' harusnya 'masa aktif akun anda sudah lewat 1 hari. perpanjang sekarang agar tidak terputus'. buat akun tidak aktif. check and fix"

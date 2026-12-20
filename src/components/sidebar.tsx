@@ -45,6 +45,7 @@ import {
   BadgePercent,
   PiggyBank,
   BellRing,
+  Lock,
 } from 'lucide-react'
 import { getAuthUser } from '@/lib/auth'
 import { hasFeatureAccess, getGrupInfo } from '@/lib/permissions'
@@ -52,6 +53,7 @@ import { useLanguage } from '@/contexts/language-context'
 import { TranslationKey } from '@/lib/i18n'
 import { startNavigation } from '@/components/navigation-progress'
 import { MenuHomeScreen } from '@/components/menu-home-screen'
+import { ExpiredMenuPopup } from '@/components/expired-menu-popup'
 import { canGoBackInApp } from '@/lib/app-history'
 import { useBackOverlay } from '@/lib/use-back-overlay'
 
@@ -328,14 +330,18 @@ interface SidebarProps {
   isOpen?: boolean
   onToggle?: () => void
   permVersion?: number
-  // Task 155/156: akun expired = tidak aktif — menu dibatasi khusus perpanjangan
+  // Task 155/156/157: akun expired = tidak aktif — menu TETAP tampil, yang
+  // di luar perpanjangan terkunci (klik → popup perpanjang, tidak navigasi)
   accountLocked?: boolean
 }
 
-// Task 155/156 — menu yang TETAP tampil utk akun terkunci expired (tidak
+// Task 157 — menu yang TETAP BOLEH DIBUKA utk akun terkunci expired (tidak
 // aktif): Beranda (banner peringatan "sudah lewat N hari"), Paket Saya &
-// Pilih Paket utk perpanjang. Modul lain disembunyikan dari sidebar &
-// menu "Lainnya".
+// Pilih Paket utk perpanjang. SELURUH MENU LAIN TETAP TAMPIL (permintaan
+// owner: "menu akun yang tidak aktif muncul"), tapi DIKLIK hanya membuka
+// popup "Akun Tidak Aktif — perpanjang segera" (ExpiredMenuPopup), tidak
+// bernavigasi. Akses langsung lewat URL tetap ditahan layar kunci penuh
+// (ExpiredAccountGate) + API dibalas 403 expiredLock (proxy).
 const EXPIRED_LOCK_ALLOWED_FEATURES = ['pembukaan', 'langganan-saya', 'pilih-paket']
 
 // localStorage key — posisi scroll sidebar bertahan ANTAR SESI:
@@ -357,6 +363,8 @@ export function Sidebar({ username, role, onLogout, isOpen = true, onToggle, per
   const router = useRouter()
   const { t } = useLanguage()
   const navRef = useRef<HTMLElement>(null)
+  // Task 157: popup "Akun Tidak Aktif" saat menu terkunci diklik
+  const [showExpiredPopup, setShowExpiredPopup] = useState(false)
 
   // Pulihkan posisi scroll sidebar saat sidebar dibuka lagi (mount / route change)
   // — posisi terakhir tersimpan di localStorage sehingga tetap sama.
@@ -421,8 +429,8 @@ export function Sidebar({ username, role, onLogout, isOpen = true, onToggle, per
       return { ...item, isPro: !accessible }
     })
     .filter(item => !item.isPro)
-    // Task 155/156: akun expired (tidak aktif) — hanya menu perpanjangan
-    .filter(item => !accountLocked || EXPIRED_LOCK_ALLOWED_FEATURES.includes(item.featureId))
+    // Task 157: akun expired (tidak aktif) — SEMUA menu TETAP TAMPIL; menu
+    // di luar perpanjangan hanya terkunci (klik → popup, tidak navigasi).
     .filter(item => !isAdminSistem || item.featureId !== 'grup-saya')
     .filter(item => {
       if (!isAnggotaGrup) return true
@@ -485,6 +493,8 @@ export function Sidebar({ username, role, onLogout, isOpen = true, onToggle, per
             // Show section label if this item has a section and the previous visible item doesn't share the same section
             const prevSection = idx > 0 ? (menuWithAccess[idx - 1] as any).section : undefined
             const showSection = item.section && item.section !== prevSection
+            // Task 157: menu terkunci utk akun tidak aktif — tampil tapi diklik → popup
+            const expiredLocked = accountLocked && !EXPIRED_LOCK_ALLOWED_FEATURES.includes(item.featureId)
 
             return (
             <div key={item.href}>
@@ -495,21 +505,38 @@ export function Sidebar({ username, role, onLogout, isOpen = true, onToggle, per
               )}
               <Link
                 href={item.href}
-                onClick={() => {
+                onClick={(e) => {
+                  if (expiredLocked) {
+                    // Akun tidak aktif — menu tidak bisa dibuka, popup perpanjang
+                    e.preventDefault()
+                    setShowExpiredPopup(true)
+                    return
+                  }
                   startNavigation()
                   window.dispatchEvent(new CustomEvent('navigation-start'))
                   if (onToggle) onToggle()
                 }}
                 title={t(item.titleKey)}
+                aria-disabled={expiredLocked || undefined}
                 className={cn(
                   'flex items-center justify-center w-full py-2.5 rounded-lg transition-colors relative',
                   isActive(item.href)
                     ? 'sidebar-active'
-                    : 'hover:bg-white/10'
+                    : expiredLocked
+                      ? 'opacity-60 hover:bg-white/10'
+                      : 'hover:bg-white/10'
                 )}
                 style={isActive(item.href) ? { backgroundColor: 'rgba(255,255,255,0.15)', color: '#ffffff' } : { color: '#f1f5f9' }}
               >
                 <item.icon className="w-5 h-5 flex-shrink-0" />
+                {expiredLocked && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-1 right-1.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-red-500 shadow"
+                  >
+                    <Lock className="h-2 w-2 text-white" strokeWidth={3} />
+                  </span>
+                )}
               </Link>
             </div>
             )
@@ -532,6 +559,9 @@ export function Sidebar({ username, role, onLogout, isOpen = true, onToggle, per
           </button>
         </div>
       </div>
+
+      {/* Task 157: popup "Akun Tidak Aktif — perpanjang segera" saat menu terkunci diklik */}
+      {showExpiredPopup && <ExpiredMenuPopup onClose={() => setShowExpiredPopup(false)} />}
     </>
   )
 }
@@ -542,7 +572,8 @@ interface MobileBottomNavProps {
   onMoreClick: () => void
   username?: string
   onLogout?: () => void | Promise<void>
-  // Task 155/156: akun expired = tidak aktif — bar & menu "Lainnya" dibatasi
+  // Task 155/156/157: akun expired = tidak aktif — semua menu tetap tampil,
+  // yang di luar perpanjangan terkunci (klik → popup perpanjang)
   accountLocked?: boolean
 }
 
@@ -551,6 +582,11 @@ export function MobileBottomNav({ role, onMoreClick, username, onLogout, account
   const router = useRouter()
   const { t } = useLanguage()
   const [showPopup, setShowPopup] = useState(false)
+  // Task 157: popup "Akun Tidak Aktif" saat menu terkunci diklik
+  const [showExpiredPopup, setShowExpiredPopup] = useState(false)
+  // Menu terkunci = di luar perpanjangan (Beranda/Paket Saya/Pilih Paket)
+  const isExpiredLocked = (featureId: string) =>
+    accountLocked && !EXPIRED_LOCK_ALLOWED_FEATURES.includes(featureId)
 
   const isActive = (href: string) => {
     if (href === '/potong-kertas') return pathname === '/potong-kertas'
@@ -577,8 +613,7 @@ export function MobileBottomNav({ role, onMoreClick, username, onLogout, account
     return grupInfoNav!.izin.includes(featureId)
   }
   const visibleItems = bottomNavItems
-    // Task 155/156: akun expired (tidak aktif) — hanya Beranda di bottom bar
-    .filter(item => !accountLocked || EXPIRED_LOCK_ALLOWED_FEATURES.includes(item.featureId))
+    // Task 157: akun expired (tidak aktif) — SEMUA menu bottom bar tetap tampil
     .filter(item => !isAnggotaNav || bolehGrupNav(item.featureId))
     .filter(item => !isAdminNav || item.featureId !== 'grup-saya')
     .map(item => {
@@ -599,8 +634,8 @@ export function MobileBottomNav({ role, onMoreClick, username, onLogout, account
       return { ...item, isPro: !accessible }
     })
     .filter(item => !item.isPro)
-    // Task 155/156: akun expired (tidak aktif) — hanya menu perpanjangan
-    .filter(item => !accountLocked || EXPIRED_LOCK_ALLOWED_FEATURES.includes(item.featureId))
+    // Task 157: akun expired (tidak aktif) — SEMUA menu tetap tampil di
+    // "Lainnya"; yang terkunci diklik → popup perpanjang (onOpenItem)
     .filter(item => !isAdminNav || item.featureId !== 'grup-saya')
     .filter(item => !isAnggotaNav || bolehGrupNav(item.featureId))
 
@@ -651,9 +686,16 @@ export function MobileBottomNav({ role, onMoreClick, username, onLogout, account
                 isPro: i.isPro,
                 icon: i.icon,
                 section: i.section,
+                // Task 157: tandai menu terkunci (akun tidak aktif) utk badge gembok
+                locked: isExpiredLocked(i.featureId),
               }))}
               isActiveHref={isActive}
               onOpenItem={item => {
+                // Task 157: menu terkunci → popup "Akun Tidak Aktif", tidak navigasi
+                if (item.locked) {
+                  setShowExpiredPopup(true)
+                  return
+                }
                 startNavigation()
                 window.dispatchEvent(new CustomEvent('navigation-start'))
                 setShowPopup(false)
@@ -691,25 +733,44 @@ export function MobileBottomNav({ role, onMoreClick, username, onLogout, account
         <div className="flex items-stretch h-14">
           {visibleItems.map((item) => {
             const active = isActive(item.href)
+            // Task 157: menu terkunci utk akun tidak aktif — tampil tapi diklik → popup
+            const expiredLocked = isExpiredLocked(item.featureId)
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                onClick={() => {
+                onClick={(e) => {
+                  if (expiredLocked) {
+                    // Akun tidak aktif — popup perpanjang, tidak navigasi
+                    e.preventDefault()
+                    setShowExpiredPopup(true)
+                    return
+                  }
                   startNavigation()
                   window.dispatchEvent(new CustomEvent('navigation-start'))
                 }}
+                aria-disabled={expiredLocked || undefined}
                 className={cn(
                   'relative flex flex-col items-center justify-center gap-0.5 flex-1 min-w-0 h-full transition-colors',
                   active
                     ? 'text-white'
-                    : 'text-blue-200/70'
+                    : expiredLocked
+                      ? 'text-blue-200/50'
+                      : 'text-blue-200/70'
                 )}
               >
                 <item.icon className={cn('w-5 h-5 flex-shrink-0', active && 'drop-shadow-sm')} strokeWidth={active ? 2.5 : 1.8} />
                 <span className={cn('text-[10px] leading-tight truncate w-full text-center px-0.5', active ? 'font-bold' : 'font-medium')}>
                   {t(item.shortTitleKey)}
                 </span>
+                {expiredLocked && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-1 right-1/2 translate-x-[18px] flex h-3 w-3 items-center justify-center rounded-full bg-red-500 shadow"
+                  >
+                    <Lock className="h-1.5 w-1.5 text-white" strokeWidth={3.5} />
+                  </span>
+                )}
               </Link>
             )
           })}
@@ -731,6 +792,9 @@ export function MobileBottomNav({ role, onMoreClick, username, onLogout, account
           </button>
         </div>
       </nav>
+
+      {/* Task 157: popup "Akun Tidak Aktif — perpanjang segera" saat menu terkunci diklik */}
+      {showExpiredPopup && <ExpiredMenuPopup onClose={() => setShowExpiredPopup(false)} />}
     </>
   )
 }

@@ -35,11 +35,13 @@ import {
   BadgePercent,
   PiggyBank,
   BellRing,
+  Lock,
 } from 'lucide-react'
 import { hasFeatureAccess, getGrupInfo } from '@/lib/permissions'
 import { useLanguage } from '@/contexts/language-context'
 import { TranslationKey } from '@/lib/i18n'
 import { startNavigation } from '@/components/navigation-progress'
+import { ExpiredMenuPopup } from '@/components/expired-menu-popup'
 
 // ===== Theme tokens — DS logo blue background =====
 const SIDEBAR_BG = '#1e40af'
@@ -337,12 +339,18 @@ interface SidebarProps {
   role?: string
   onLogout?: () => void | Promise<void>
   permVersion?: number
-  // Task 155/156: akun expired = tidak aktif — menu dibatasi khusus perpanjangan
+  // Task 155/156/157: akun expired = tidak aktif — menu TETAP tampil, yang
+  // di luar perpanjangan terkunci (klik → popup perpanjang, tidak navigasi)
   accountLocked?: boolean
 }
 
-// Task 155/156 — menu yang TETAP tampil utk akun terkunci expired (tidak
+// Task 157 — menu yang TETAP BOLEH DIBUKA utk akun terkunci expired (tidak
 // aktif): Beranda (banner peringatan), Paket Saya & Pilih Paket utk perpanjang.
+// SELURUH MENU LAIN TETAP TAMPIL (permintaan owner: "menu akun yang tidak
+// aktif muncul") dengan badge gembok — diklik hanya membuka popup "Akun
+// Tidak Aktif — perpanjang segera" (ExpiredMenuPopup), tidak bernavigasi.
+// Akses langsung lewat URL tetap ditahan layar kunci penuh (ExpiredAccountGate)
+// + API dibalas 403 expiredLock (proxy).
 const EXPIRED_LOCK_ALLOWED_FEATURES = ['pembukaan', 'langganan-saya', 'pilih-paket']
 
 /**
@@ -371,6 +379,11 @@ export function Sidebar({ username, role, onLogout, permVersion: _permVersion, a
   // Ekspansi sidebar saat kursor hover di rail — pakai state React agar
   // tidak bergantung pada @media (hover: hover) milik varian hover: Tailwind.
   const [railHover, setRailHover] = useState(false)
+  // Task 157: popup "Akun Tidak Aktif" saat menu terkunci diklik
+  const [showExpiredPopup, setShowExpiredPopup] = useState(false)
+  // Menu terkunci = di luar perpanjangan (Beranda/Paket Saya/Pilih Paket)
+  const isExpiredLocked = (featureId: string) =>
+    accountLocked && !EXPIRED_LOCK_ALLOWED_FEATURES.includes(featureId)
 
   // Flag: while we are programmatically restoring scroll, ignore scroll
   // events so they don't overwrite the saved position with the transient 0
@@ -462,8 +475,8 @@ export function Sidebar({ username, role, onLogout, permVersion: _permVersion, a
     })
     // Semua menu yang tidak diizinkan (tidak dicentang di matrix) disembunyikan
     .filter((item) => !item.isPro)
-    // Task 155/156: akun expired (tidak aktif) — hanya menu perpanjangan
-    .filter((item) => !accountLocked || EXPIRED_LOCK_ALLOWED_FEATURES.includes(item.featureId))
+    // Task 157: akun expired (tidak aktif) — SEMUA menu TETAP TAMPIL; menu
+    // di luar perpanjangan hanya terkunci (klik → popup, tidak navigasi).
     .filter((item) => !isAdminSistem || item.featureId !== 'grup-saya')
     .filter((item) => {
       if (!isAnggotaGrup) return true
@@ -573,14 +586,23 @@ export function Sidebar({ username, role, onLogout, permVersion: _permVersion, a
               )}>
                 {sectionItems.map((item) => {
                   const active = isActive(item.href)
+                  // Task 157: menu terkunci utk akun tidak aktif — tampil tapi diklik → popup
+                  const expiredLocked = isExpiredLocked(item.featureId)
                   return (
                     <li key={item.href}>
                       <Link
                         href={item.href}
-                        onClick={() => {
+                        onClick={(e) => {
+                          if (expiredLocked) {
+                            // Akun tidak aktif — menu tidak bisa dibuka, popup perpanjang
+                            e.preventDefault()
+                            setShowExpiredPopup(true)
+                            return
+                          }
                           startNavigation()
                           window.dispatchEvent(new CustomEvent('navigation-start'))
                         }}
+                        aria-disabled={expiredLocked || undefined}
                         aria-label={t(item.titleKey)}
                         className={cn(
                           // Collapsed: icon-only kotak rapat di tengah rail.
@@ -590,7 +612,9 @@ export function Sidebar({ username, role, onLogout, permVersion: _permVersion, a
                           railHover ? 'w-full justify-start gap-3 px-3' : 'w-fit justify-center px-2',
                           active
                             ? 'bg-white/15 font-medium text-white'
-                            : 'text-blue-100 hover:bg-white/10 hover:text-white'
+                            : expiredLocked
+                              ? 'text-blue-100/60 hover:bg-white/10 hover:text-white/80'
+                              : 'text-blue-100 hover:bg-white/10 hover:text-white'
                         )}
                       >
                         <item.icon className="h-5 w-5 shrink-0" />
@@ -602,6 +626,20 @@ export function Sidebar({ username, role, onLogout, permVersion: _permVersion, a
                         >
                           {t(item.titleKey)}
                         </span>
+                        {expiredLocked && (
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              'absolute flex h-3.5 w-3.5 items-center justify-center rounded-full bg-red-500 shadow',
+                              // Collapsed: pojok kanan-atas ikon. Expanded: sejajar di ujung kanan nama.
+                              railHover
+                                ? 'right-2.5 top-1/2 -translate-y-1/2'
+                                : 'top-1 right-0.5'
+                            )}
+                          >
+                            <Lock className="h-2 w-2 text-white" strokeWidth={3} />
+                          </span>
+                        )}
                       </Link>
                     </li>
                   )
@@ -641,6 +679,9 @@ export function Sidebar({ username, role, onLogout, permVersion: _permVersion, a
           </button>
         </div>
       </div>
+
+      {/* Task 157: popup "Akun Tidak Aktif — perpanjang segera" saat menu terkunci diklik */}
+      {showExpiredPopup && <ExpiredMenuPopup onClose={() => setShowExpiredPopup(false)} />}
     </aside>
   )
 }
