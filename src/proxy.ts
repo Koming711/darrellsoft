@@ -3,6 +3,7 @@ import { getServerUser } from '@/lib/server-auth'
 import { db } from '@/lib/db'
 import { hashDeviceToken, isSingleDeviceEnabled, getSingleDeviceMessage } from '@/lib/device-session'
 import { getVerdict, setVerdict } from '@/lib/device-gate-cache'
+import { getExpiredLockState } from '@/lib/subscription'
 
 /**
  * DEVICE GATE — spesifikasi §4 (validasi perangkat di server):

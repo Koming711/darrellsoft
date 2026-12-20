@@ -186,6 +186,172 @@ export async function accountInGracePeriod(userId: string): Promise<boolean> {
   return false
 }
 
+// ===== KUNCI AKUN EXPIRED — PERMINTAAN OWNER (Task 155) =====
+/**
+ * "apabila akun sudah expired, maka semua menu tidak bisa digunakan kecuali
+ * paket saya dan pilih paket untuk perpanjang."
+ *
+ * getExpiredLockState() menentukan apakah akun NON-ADMIN terkunci karena
+ * langganan/masa aktif akun sudah BERAKHIR. Akun terkunci tetap BISA login &
+ * membuka halaman perpanjangan (Langganan Saya / Pilih Paket / pembayaran
+ * tagihan) — semua modul bisnis lain diblokir (gate layar penuh di klien +
+ * 403 expiredLock di proxy utk API non-langganan).
+ *
+ * Definisi "expired": SEMUA tanggal masa-aktif yang tersedia sudah lewat
+ * (maksimum tanggal < sekarang):
+ * - CustomerSubscription.endDate (sumber benar tampilan — Task 109)
+ * - Pengguna.validUntil / CalonPembeli.expiredDate / Pembeli.expiredDate
+ *   (batas login akun — Task 101/104)
+ * - Anggota grup → mengikuti masa aktif OWNER grup (authoritative; validUntil
+ *   anggota adalah cerminan tanggal Owner yang disinkronkan saat aktivasi).
+ * Tanpa tanggal sama sekali (akun tanpa batas / warisan aktivasi manual) →
+ * tidak pernah terkunci. Role admin/superadmin → tidak pernah terkunci
+ * (Panel Admin harus selalu bisa mengelola).
+ *
+ * Masa tenggang (gracePeriodEnd) TIDAK lagi membuka akses penuh — sejak
+ * Task 155 langganan yang sudah berakhir terkunci ke mode perpanjangan
+ * saja; login tetap diizinkan agar pelanggan bisa memperpanjang sendiri.
+ *
+ * Cache in-memory TTL pendek: dipanggil proxy (tiap request API) &
+ * verify-session (heartbeat 10 detik) — tanpa cache DB dipukul terus.
+ * Panggil invalidateExpiredLockCache() setelah perubahan masa aktif
+ * (aktivasi/perpanjangan/edit tanggal admin) agar gerbang terbuka segera.
+ */
+export interface ExpiredLockInfo {
+  locked: boolean
+  /** Tanggal berakhir utk ditampilkan (endDate langganan, fallback tanggal akun) */
+  expiredAt: string | null
+  planName: string | null
+  /** Anggota grup → pesan "hubungi Owner", tanpa tombol Pilih Paket sendiri */
+  isGroupMember: boolean
+}
+
+const EXPIRED_LOCK_CACHE_TTL = 10_000
+const expiredLockCache = new Map<string, { info: ExpiredLockInfo; ts: number }>()
+
+export function invalidateExpiredLockCache(userId: string): void {
+  if (!userId) return
+  expiredLockCache.delete(userId)
+}
+
+function maxDate(dates: (Date | string | null | undefined)[]): Date | null {
+  let max: Date | null = null
+  for (const d of dates) {
+    if (!d) continue
+    const t = new Date(d).getTime()
+    if (Number.isNaN(t)) continue
+    if (!max || t > max.getTime()) max = new Date(t)
+  }
+  return max
+}
+
+async function lockDatesFor(userId: string): Promise<{
+  lockMs: number | null
+  displayMs: number | null
+  planName: string | null
+  isGroupMember: boolean
+  role: string
+}> {
+  const pengguna = await db.pengguna.findUnique({
+    where: { id: userId },
+    select: { role: true, validUntil: true },
+  })
+  let accountValidUntil: Date | string | null = pengguna?.validUntil ?? null
+  let role = pengguna?.role ?? ''
+  if (!pengguna) {
+    const calon = await db.calonPembeli.findUnique({
+      where: { id: userId },
+      select: { role: true, expiredDate: true },
+    })
+    if (calon) {
+      role = calon.role ?? 'demo'
+      accountValidUntil = calon.expiredDate
+    } else {
+      const pembeli = await db.pembeli.findFirst({
+        where: { penggunaId: userId },
+        select: { expiredDate: true },
+      })
+      accountValidUntil = pembeli?.expiredDate ?? null
+    }
+  }
+
+  const ownSub = await db.customerSubscription.findUnique({
+    where: { userId },
+    select: { endDate: true, plan: { select: { name: true } } },
+  })
+
+  let endDate: Date | string | null = ownSub?.endDate ?? null
+  let planName = ownSub?.plan?.name ?? null
+  let isGroupMember = false
+
+  // Anggota grup → masa aktif mengikuti OWNER (bukan cermina validUntil sendiri)
+  const member = await db.grupAnggota.findFirst({
+    where: { memberId: userId, status: { not: 'keluar' } },
+    select: { peran: true, grup: { select: { ownerUserId: true } } },
+  })
+  if (member && member.grup.ownerUserId && member.grup.ownerUserId !== userId) {
+    isGroupMember = true
+    const owner = await db.pengguna.findUnique({
+      where: { id: member.grup.ownerUserId },
+      select: { validUntil: true },
+    })
+    const ownerSub = await db.customerSubscription.findUnique({
+      where: { userId: member.grup.ownerUserId },
+      select: { endDate: true, plan: { select: { name: true } } },
+    })
+    endDate = ownerSub?.endDate ?? null
+    planName = ownerSub?.plan?.name ?? planName
+    accountValidUntil = owner?.validUntil ?? accountValidUntil
+  }
+
+  const lockDate = maxDate([endDate, accountValidUntil])
+  // Tampilan: endDate langganan dulu (sumber benar Task 109), fallback tanggal akun
+  const displayDate = endDate ?? accountValidUntil
+  return {
+    lockMs: lockDate ? lockDate.getTime() : null,
+    displayMs: displayDate ? new Date(displayDate).getTime() : null,
+    planName,
+    isGroupMember,
+    role,
+  }
+}
+
+export async function getExpiredLockState(userId: string): Promise<ExpiredLockInfo> {
+  if (!userId) return { locked: false, expiredAt: null, planName: null, isGroupMember: false }
+  const cached = expiredLockCache.get(userId)
+  if (cached && Date.now() - cached.ts <= EXPIRED_LOCK_CACHE_TTL) return cached.info
+  const unlocked: ExpiredLockInfo = { locked: false, expiredAt: null, planName: null, isGroupMember: false }
+  try {
+    const dates = await lockDatesFor(userId)
+    // Role admin/superadmin tidak pernah terkunci
+    if (dates.role === 'admin' || dates.role === 'superadmin') {
+      const info = unlocked
+      expiredLockCache.set(userId, { info, ts: Date.now() })
+      return info
+    }
+    // Tanpa batas sama sekali → tidak terkunci
+    if (dates.lockMs === null) {
+      expiredLockCache.set(userId, { info: unlocked, ts: Date.now() })
+      return unlocked
+    }
+    const locked = dates.lockMs < Date.now()
+    const info: ExpiredLockInfo = locked
+      ? {
+          locked: true,
+          expiredAt: dates.displayMs && !Number.isNaN(dates.displayMs) ? new Date(dates.displayMs).toISOString() : null,
+          planName: dates.planName,
+          isGroupMember: dates.isGroupMember,
+        }
+      : unlocked
+    expiredLockCache.set(userId, { info, ts: Date.now() })
+    return info
+  } catch (e) {
+    // FAIL-OPEN: kegagalan pengecekan tidak boleh mengunci akun sehat
+    console.error('getExpiredLockState error:', e)
+    return unlocked
+  }
+}
+
 /** Status tagihan turunan — tagihan menunggu_pembayaran yang lewat dueDate → kedaluwarsa. */
 export function derivedInvoiceStatus(inv: { status: string; dueDate: Date | string }): string {
   if (inv.status !== INVOICE_STATUS.MENUNGGU_PEMBAYARAN) return inv.status
