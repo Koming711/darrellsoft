@@ -112,7 +112,7 @@ const INV_META: Record<string, { label: string; className: string }> = {
 export function AkunListPage({ kategori }: { kategori: KategoriAkun }) {
   const router = useRouter()
   const searchParams = useSearchParams()
-  // Deep-link dari popup notifikasi (VERIFIKASI SEKARANG):
+  // Deep-link dari popup notifikasi (VERIFIKASI AKUN):
   // ?verifikasi=<id> → baris pendaftar tsb di-highlight + di-scroll ke view.
   // Verifikasi tetap manual (klik tombol Verifikasi) — deep-link tidak
   // pernah mengubah data secara otomatis.

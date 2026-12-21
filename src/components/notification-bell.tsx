@@ -248,11 +248,11 @@ export function NotificationBell({ role, className }: NotificationBellProps) {
     setOpen(false)
     startNavigation()
     window.dispatchEvent(new CustomEvent('navigation-start'))
-    // PERMINTAAN USER: klik item pendaftaran di Pusat Notifikasi → LANGSUNG ke
-    // halaman VERIFIKASI PEMBAYARAN (Panel Admin → Pendaftar Baru, ?tab=pembayaran)
-    // — antrean bukti transfer yang menunggu verifikasi — bukan daftar Pengguna.
-    router.push('/panel-admin?tab=pembayaran')
-    void reg
+    // TASK 162 (owner, terbaru): klik item pendaftaran di Pusat Notifikasi →
+    // halaman VERIFIKASI AKUN yang benar (Panel Admin → Pelanggan → Akun Baru)
+    // dengan ?verifikasi=<id> agar baris pendaftar langsung di-highlight —
+    // BUKAN tab pembayaran (tempat verifikasi bukti bayar, bukan akun).
+    router.push(`/panel-admin?tab=pelanggan&sub=baru&verifikasi=${encodeURIComponent(reg.id)}`)
   }
 
   const toggleMute = () => {

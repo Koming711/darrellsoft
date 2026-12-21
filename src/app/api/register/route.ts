@@ -269,9 +269,11 @@ export async function POST(request: NextRequest) {
             `Status: MENUNGGU VERIFIKASI`,
           refKey: `[ref:reg:${calon.id}]`,
           type: 'registration',
-          // Deep-link: klik notifikasi langsung ke Verifikasi Pembayaran
-          // dgn baris pendaftar di-highlight (sama dgn alur /api/auth/register).
-          link: `/panel-admin?tab=pembayaran&verifikasi=${calon.id}`,
+          // Deep-link: klik notifikasi langsung ke halaman VERIFIKASI AKUN
+          // yang benar (Panel Admin → Pelanggan → Akun Baru, baris pendaftar
+          // di-highlight) — sama dgn alur /api/auth/register. BUKAN tab
+          // pembayaran.
+          link: `/panel-admin?tab=pelanggan&sub=baru&verifikasi=${calon.id}`,
           // Ringkasan MINIMAL untuk popup realtime terstruktur — TANPA
           // password/data rahasia. Detail lengkap diambil saat admin membuka
           // halaman detail/verifikasi (ambil-on-demand, hemat payload event).

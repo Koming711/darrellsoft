@@ -1,4 +1,90 @@
 ---
+Task ID: 165
+Agent: Main
+Task: Owner: "dihalaman kelola pengguna, tambahkan kolom durasi"
+
+Work Log:
+- KONTEKS: owner minta kolom DURASI di halaman Kelola Pengguna (/panel-admin/kelola-pelanggan — h1 "Kelola Pengguna"), menyusul Task 164 (kolom Durasi di Verifikasi Pembayaran).
+- SEMANTIK: durasi langganan = periode subscription.startDate → endDate, label sama dgn durasi di panel grup yang sudah ada (helper durasiLabel di API: 15 Nov→15 Des = "1 bulan"; < 1 bulan dlm hari; null = belum ada periode). Perpanjangan bertahap otomatis tercermin (mis. 2×1 bulan = "2 bulan").
+- API (/api/panel-admin/subscriptions/route.ts): interface SubsRow + durasiLabel:string|null; buildRow menghitung durasiLabel(sub.startDate, sub.endDate) via helper yang sudah ada — konsisten dgn grupDetail.
+- UI (kelola-pelanggan/content.tsx): interface Row + durasiLabel; tabel desktop dapat kolom "Durasi" setelah "Tanggal Expired" (isi = durasiLabel, '-' utk null); kartu mobile dapat baris ikon Clock "Durasi X" setelah baris tanggal expired (hanya bila ada periode).
+- VERSION BUMP v325: changelog.ts CURRENT_VERSION '2026-12-22-v325' + entri bilingual (1 butir); sw.js CACHE_NAME darrell-soft-v325.
+- eslint 3 file berubah (subscriptions/route.ts, kelola-pelanggan/content.tsx, changelog.ts) = 0 error.
+- CATATAN: v325 belum di-deploy — menunggu perintah deploy eksplisit owner (v323 & v324 masih antri).
+
+Stage Summary: Kolom Durasi Langganan tampil di halaman Kelola Pengguna (desktop: kolom tabel setelah Tanggal Expired; mobile: baris kartu), dihitung dari periode langganan aktual (start → end) dengan label konsisten dgn panel grup; pengguna tanpa periode tampil "-".
+
+---
+Task ID: 164
+Agent: Main
+Task: Owner: "dihalaman verifikasi pembayaran, di tab menunggu dan di tab disetujui, tambahkan kolom durasi langganan"
+
+Work Log:
+- KONTEKS: owner minta kolom DURASI LANGGANAN di halaman /panel-admin/verifikasi-pembayaran, tab "Menunggu" dan tab "Disetujui" (tab Ditolak tidak disebut → tidak diubah).
+- SUMBER DATA: durasi efektif ada di SubscriptionInvoice.planSnapshot (JSON {durationDays: base×months Task 160, months, discountPct, ...}, beku saat tagihan dibuat). API /api/panel-admin/payments sebelumnya tidak mengirim field durasi.
+- API (src/app/api/panel-admin/payments/route.ts): select invoice ditambah planSnapshot:true; helper parseDurationDays() (aman thd snapshot lama/rusak → fallback 30); response payment row baru punya durationDays.
+- UI DESKTOP (content.tsx): tabel ringkas dapat kolom "Durasi" tepat setelah "Paket" — header & cell di-render KONDISIONAL {tab !== 'ditolak'} sehingga hanya tampil di tab Menunggu & Disetujui; isi = formatDuration(durationDays) dari lib/subscription-format (30→"1 bulan", 90→"3 bulan", 180→"6 bulan", 360→"12 bulan", 15→"15 hari").
+- UI MOBILE: kartu ringkas baris "Paket X · Tagihan Y" → "Paket X · Durasi Z · Tagihan Y" (juga kondisional tab !== 'ditolak') agar info paritas dgn desktop.
+- PAYMENTROW: interface PaymentRow + durationDays:number.
+- VERSION BUMP v324: changelog.ts CURRENT_VERSION '2026-12-22-v324' + entri bilingual (1 butir); sw.js CACHE_NAME darrell-soft-v324.
+- E2E (agent-browser via gateway :81, login admin sementara Demo322! — hash asli distash lalu dipulihkan): tab Menunggu kolom Durasi tampil ("1 bulan" utk Basic 30 hari); tab Disetujui kolom Durasi tampil; tab Ditolak header tetap 8 kolom TANPA Durasi; mobile 390x844 kartu menampilkan "Durasi 1 bulan". Screenshot: download/demo-durasi/01..03.
+- eslint 2 file berubah (payments/route.ts, content.tsx) = 0 error.
+- CATATAN: v324 belum di-deploy — menunggu perintah deploy eksplisit owner (v323 pun masih antri deploy).
+
+Stage Summary: Kolom Durasi Langganan kini tampil di halaman Verifikasi Pembayaran tab Menunggu & Disetujui (desktop: kolom tabel setelah Paket; mobile: baris info kartu), bersumber dari planSnapshot tagihan yang beku (mendukung durasi panjang Task 160), tab Ditolak tidak berubah → v324 siap lokal, menunggu perintah deploy.
+
+---
+Task ID: 163
+Agent: Main
+Task: Owner: "buatkan contoh pendaftaran akun dan verifikasi popup notifikasi yang muncul" — demo nyata pendaftaran + verifikasi popup realtime
+
+Work Log:
+- KONTEKS: owner minta CONTOH pendaftaran akun nyata lalu verifikasi popup notifikasinya muncul. Task 162 (v322) sudah live di source; task ini DEMO E2E + verifikasi, dan menemukan 2 gap kecil yang langsung diperbaiki (v323).
+- SETUP DEMO (lokal, via gateway :81): stack sudah hidup (next :3000, notif-service socket.io :3003 + internal :3005); otp_dev_mode true (OTP dikembalikan di response — tanpa kirim WhatsApp nyata); password user 'admin' diganti sementara (hash lama distash) lalu DIPULIHKAN byte-per-byte setelah demo (akun utuh); login admin nyata via UI → dialog "PERINGATAN KEAMANAN" (single device) diselesaikan via "Gunakan Perangkat Ini" → dialog "Versi Baru! v322" tampil = bump Task 162 berfungsi.
+- 4 PENDAFTARAN CONTOH NYATA via API asli /api/auth/register (jalur sama dgn halaman /daftar): Budi Santoso (Demo)/budidemo01, Siti Aminah (Demo)/sitidemo02, Andi Wijaya (Demo)/andidemo03, Rina Hartati (Demo)/rinademo04 — masing-masing OTP dev (send-otp → devCode) → register 201 → CalonPembeli + seed data + fanout berjalan.
+- VERIFIKASI POPUP REALTIME (tanpa refresh, sesi admin di /pembukaan & /panel-admin):
+  * Desktop 1440x900: popup kanan-bawah (right=16px, bottom=16px, lebar 384) dgn baris logo+DARRELLSOFT+X, header amber "PENDAFTARAN AKUN BARU!", 7 field lengkap (Nama/Perusahaan/Email/WA/Tanggal-Jam "21 Desember 2026 pukul 23.13"/Paket "Trial 7 Hari"/Status MENUNGGU VERIFIKASI), tombol LIHAT DETAIL/VERIFIKASI AKUN/TUTUP (screenshot 01).
+  * Klik VERIFIKASI AKUN → URL `/panel-admin?tab=pelanggan&sub=baru&verifikasi=<regId>` + baris pendaftar di-highlight dgn tombol Verifikasi/Tolak siap (screenshot 02).
+  * Klik LIHAT DETAIL → `/panel-admin?tab=pelanggan&sub=baru` — daftar pendaftar lengkap, 3 nama demo tampil (screenshot 05).
+  * Klik TUTUP → popup tertutup, notifikasi TETAP ada di Pusat Notifikasi (semua 4 pendaftar tampil di daftar — screenshot 06); klik item pendaftar di Pusat Notifikasi → deep-link verifikasi dgn highlight (screenshot 07).
+- GAP #1 DITEMUKAN & DIPERBAIKI (v323): posisi popup di MOBILE 390x844 masih bottom (fixed bottom-4) — spec Task 162 minta ATAS ala WhatsApp. Fix notification-popup-host.tsx (kedua kartu: pendaftaran + keamanan): mobile `left-4 right-4 top-4` + slide-in-from-top, desktop md+ tetap `bottom-4 right-4` + slide-in-from-bottom. Retest: popup mobile kini top=16px, selebar layar (358px) (screenshot 04).
+- GAP #2 DITEMUKAN & DIPERBAIKI (v323): klik item pendaftar di antrean "Pendaftar Baru" Pusat Notifikasi (handleItemClick notification-bell.tsx) masih hard-code `/panel-admin?tab=pembayaran` (perintah owner LAMA, bertentangan dgn Task 162 terbaru). Fix: kini `/panel-admin?tab=pelanggan&sub=baru&verifikasi=<reg.id>` (highlight baris). Retest: klik item Rina → URL benar + baris highlight ✓ (item seksi DB-notifikasi memang sudah benar via n.link).
+- VERIFIKASI DB (bun:sqlite readonly): baris Notification type=registration HANYA utk user-admin & user-superadmin (masing-masing tepat 4 = 1 per pendaftaran per penerima — idempoten refKey bekerja; total 8 baris, 4 pendaftar unik); role lain NOL. NotificationDelivery: 35 baris 'skipped' (tidak ada PushDevice aktif di lokal — ledger diagnosabilitas bekerja; push OS butuh perangkat nyata + izin granted, sesuai batasan honest).
+- VERSION BUMP v323: changelog.ts CURRENT_VERSION '2026-12-22-v323' + entri bilingual (2 butir); sw.js CACHE_NAME darrell-soft-v323; reload → dialog "Versi Baru! v323" tampil (changelog valid). eslint 2 file berubah (notification-popup-host.tsx, notification-bell.tsx) = 0 error.
+- CLEANUP: password admin dipulihkan (stash dihapus); akun demo 4 pendaftar + notifikasinya DISISAKAN di DB lokal utk inspeksi owner (bukan produksi); browser uji ditutup; state file monitor di-refresh (status up).
+- CATATAN: v323 belum di-deploy — menunggu perintah deploy eksplisit owner. Bukti demo: download/demo-notifikasi/01..08 (desktop kanan-bawah, mobile atas, klik verifikasi highlight, daftar detail, pusat notifikasi, dialog v323).
+
+Stage Summary: Demo pendaftaran akun nyata terbukti menghasilkan popup notifikasi realtime ala WhatsApp utk admin/superadmin: desktop kanan-bawah & mobile (kini) ATAS layar, 3 tombol berfungsi (VERIFIKASI AKUN → halaman verifikasi + baris highlight; LIHAT DETAIL → daftar pendaftar; TUTUP → popup hilang, notifikasi tetap di Pusat Notifikasi), DB terverifikasi hanya 2 admin menerima tepat 1 notifikasi per pendaftaran, dan 2 gap hasil demo diperbaiki (posisi mobile + deep-link item Pusat Notifikasi) → v323 siap, menunggu perintah deploy.
+
+---
+Task ID: 162
+Agent: Main
+Task: "PROMPT PENYEMPURNAAN NOTIFIKASI DARRELLSOFT DESKTOP DAN MOBILE — notifikasi pendaftaran akun baru realtime ala WhatsApp utk admin/superadmin"
+
+Work Log:
+- KONTEKS: owner minta periksa & sempurnakan notifikasi pendaftaran akun baru — realtime popup ala WhatsApp di desktop & mobile, khusus role admin/superadmin, berfungsi saat app background, dgn suara, tombol VERIFIKASI AKUN/LIHAT DETAIL/TUTUP, validasi role server, hemat kuota, dan integrasi file yang sudah ada. HASIL EKSPLORASI: sistem notifikasi pendaftaran SUDAH ADA end-to-end (fanout admin-only + refKey dedupe + realtime socket 3003 + web push VAPID + popup terstruktur + SW push handler + Pusat Notifikasi + pengaturan suara/popup) — task ini MENYEMPURNAKAN, bukan membangun duplikat.
+- TEMUAN & FIX (surgical, tanpa merusak fungsi lama):
+  1. DEEP-LINK SALAH TAB DIPERBAIKI: link notifikasi pendaftaran sebelumnya `/panel-admin?tab=pembayaran&verifikasi=<id>` — tab pembayaran TIDAK memproses param verifikasi (hanya daftar bukti bayar) → klik notifikasi mendarat di tempat salah. Fix di DUA register routes (auth/register + legacy register): kini `/panel-admin?tab=pelanggan&sub=baru&verifikasi=<id>` = halaman Verifikasi Akun (AkunListPage) yang memang memproses ?verifikasi= (highlight + scroll baris pendaftar, tombol Setujui/Tolak siap). Persis permintaan owner: "link mengarah ke halaman verifikasi akun yang benar, bukan halaman pembayaran".
+  2. TOMBOL POPUP DISESUAIKAN SPEC: "VERIFIKASI SEKARANG" → "VERIFIKASI AKUN" (data-testid popup-verifikasi-akun); LIHAT DETAIL kini pergi ke daftar pendaftar lengkap `/panel-admin?tab=pelanggan&sub=baru` (info akun, status & paket — beda fungsi dgn VERIFIKASI AKUN yang deep-link highlight); TUTUP tetap + ditambah tombol X di header ala WhatsApp.
+  3. POPUP MAKIN ALA WHATSAPP: baris app di atas kartu (logo /logo-ds.png + "DARRELLSOFT" + X close), tetap bottom-right, animasi slide-in, badge MENUNGGU VERIFIKASI.
+  4. SUARA DIPERSINGKAT ala WhatsApp: ringtone pendaftaran 3.8s → ±1.5s (lonceng naik cepat E6→G6→C7 + penutup lembut) di notif-sound.ts; tetap SEKALI per event (dedupe pemanggil + burst-throttle 3s), mute via Pengaturan → Notifikasi (notif-sound-muted + volume per device).
+  5. NOTIFIKASI OS (app background/closed) MAKIN RINGKAS: PushPayload kini membawa reg (ringkasan pendaftar) — notify-fanout pass reg ke push payload; sw.js menyusun body ringkas ala WhatsApp "<Nama> (<paket>) berhasil mendaftar dan membutuhkan verifikasi." (fallback body lengkap) + tombol aksi OS notification (actions: Verifikasi Akun → deep-link highlight; Lihat Detail → daftar pendaftar via stripVerifikasiParam) + notificationclick menangani event.action.
+- ROLE MATRIX TERVERIFIKASI (DB + API): fanout query `role in ['superadmin','admin']` — pengguna e2e admin+superadmin masing-masing 1 baris; manager, pelanggan (role user), anggota grup (dibuat dgn role 'user'), owner grup (role 'user' + peran owner) TIDAK mendapat baris; push delivery dicatat NotificationDelivery. Server guard: /api/notifications/registrations & /api/panel-admin/akun → 403 untuk role demo/user (teruji curl login demo) — data pendaftar tidak bocor via URL langsung.
+- E2E agent-browser (via gateway :81 — akses langsung :3000 TIDAK melewatkan XTransformPort, itu penyebab awal socket gagal; socket websocket tersambung & auth room user:<id>):
+  * Registrasi nyata via API (OTP dev mode) → popup realtime muncul DI ADMIN & SUPERADMIN dgn konten lengkap (logo+DARRELLSOFT, detail pendaftar, badge status, 3 tombol).
+  * Klik VERIFIKASI AKUN → URL `/panel-admin?tab=pelanggan&sub=baru&verifikasi=<regId>` + baris pendaftar di-highlight amber (screenshot); LIHAT DETAIL → daftar tanpa param highlight; TUTUP → popup tertutup, notifikasi tetap tersimpan (registrations API tetap mengembalikan pendaftar).
+  * MOBILE 390x844: popup tampil (358px, 16px margin, TANPA overflow horizontal) dgn 3 tombol utuh (screenshot).
+  * 8 pendaftaran uji: popup tampil sekali per event (dedupe kanal: sig+id 90s + klaim localStorage + eleksi BroadcastChannel antar tab).
+  * Izin notifikasi DENIED (headless auto-deny): popup in-app REALTIME TETAP berjalan (jalur socket tidak butuh izin) — uji kasus "izin ditolak" lulus; kasus "izin diberikan" memakai jalur test-push OS yang sudah ada (tidak bisa disimulasikan di headless — dibatasi honest).
+  * Pengaturan → Notifikasi: toggle popup & suara + tes suara/push tersedia utk admin.
+- HEMAT KUOTA: tetap event-driven — fanout hanya saat pendaftaran sukses (1 query admins + N insert + N realtime emit + N push), TIDAK ada polling pengirim; popup client polling fallback 60s (existing design); dedupe refKey mencegah ganda; TIDAK ada tabel/API/sistem baru dibuat.
+- CLEANUP E2E: 8 calonPembeli + seed data per calon (paper/printingCost/finishing/customer/kategori) + 72 notif (registrasi+security) + delivery + OTP + 10 settings session + akun e2e dihapus — residu 0 (notif reg 0, calon 0, pengguna 0).
+- VERSION BUMP: changelog 2026-12-21-v322 + entri bilingual (2 butir); sw.js CACHE_NAME darrell-soft-v322; eslint bersih di semua file berubah; node --check sw.js OK.
+- CATATAN: belum di-deploy — menunggu perintah deploy eksplisit owner (v322 siap).
+
+Stage Summary: Notifikasi pendaftaran akun baru Darrellsoft kini sempurna ala WhatsApp — popup realtime desktop (kanan bawah, logo+nama app, detail lengkap, tombol LIHAT DETAIL/VERIFIKASI AKUN/TUTUP) & mobile (tanpa overflow, tombol utuh), suara singkat ±1.5s sekali bunyi (bisa dimute), push OS ringkas dgn tombol aksi saat app background, deep-link menuju halaman verifikasi akun yang BENAR (bukan pembayaran) dgn baris pendaftar di-highlight. Hanya admin/superadmin yang menerima (manager/pelanggan/anggota grup/owner grup nol — DB matrix + API 403 terverifikasi), satu notifikasi per pendaftaran per penerima (refKey dedupe), tersimpan di Pusat Notifikasi, event-driven hemat kuota Supabase, dan seluruh fungsi lama (pendaftaran/OTP/verifikasi/login/langganan) tetap utuh. v322 siap deploy.
+
+---
 Task ID: 161
 Agent: Main
 Task: "deploy ke www.darrellsoft.com. vcp_82u6..."

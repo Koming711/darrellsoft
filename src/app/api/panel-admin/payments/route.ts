@@ -13,6 +13,17 @@ import { PAYMENT_STATUS } from '@/lib/subscription'
 
 export const dynamic = 'force-dynamic'
 
+/** Durasi efektif (hari) dari planSnapshot tagihan — aman thd snapshot lama/rusak. */
+function parseDurationDays(planSnapshot: string | null | undefined): number {
+  try {
+    const snap = JSON.parse(planSnapshot || '{}') as { durationDays?: unknown }
+    if (typeof snap.durationDays === 'number' && snap.durationDays > 0) return snap.durationDays
+  } catch {
+    /* snapshot rusak → fallback di bawah */
+  }
+  return 30
+}
+
 export async function GET(request: NextRequest) {
   const err = requireAdmin(request)
   if (err) return err
@@ -28,7 +39,16 @@ export async function GET(request: NextRequest) {
     const payments = await db.subscriptionPayment.findMany({
       where,
       include: {
-        invoice: { select: { invoiceNumber: true, planName: true, amount: true, uniqueCode: true, isPlanChange: true } },
+        invoice: {
+          select: {
+            invoiceNumber: true,
+            planName: true,
+            amount: true,
+            uniqueCode: true,
+            isPlanChange: true,
+            planSnapshot: true, // Task 164: durasi langganan (durationDays efektif, beku saat tagihan dibuat)
+          },
+        },
       },
       orderBy: { createdAt: 'desc' },
       take: limit,
@@ -65,6 +85,9 @@ export async function GET(request: NextRequest) {
         invoiceAmount: p.invoice.amount,
         uniqueCode: p.invoice.uniqueCode,
         isPlanChange: p.invoice.isPlanChange,
+        // Task 164 (permintaan user): durasi langganan utk kolom di tab Menunggu & Disetujui.
+        // Sumber: planSnapshot.durationDays (base × months, Task 160) — fallback plan aktif → 30 hari.
+        durationDays: parseDurationDays(p.invoice.planSnapshot),
         userId: p.userId,
         customer: userMap.get(p.userId) ?? null,
         paymentMethod: p.paymentMethod,

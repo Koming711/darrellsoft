@@ -11,6 +11,7 @@
 
 import { createECDH } from 'crypto'
 import { db } from '@/lib/db'
+import type { RegistrationEventInfo } from '@/lib/realtime-notify'
 import type { webpush as WebPushType } from 'web-push'
 
 type WebPushModule = typeof WebPushType
@@ -128,6 +129,9 @@ export interface PushPayload {
   /** Suara notifikasi (default true). Diisi otomatis dari Setting
    *  push_sound:<userId> — SW memakai ini utk silent notification. */
   sound?: boolean
+  /** Ringkasan pendaftaran (type=registration) — SW pakai utk menyusun
+   *  body notifikasi OS yang ringkas ala WhatsApp (nama + paket + status). */
+  reg?: RegistrationEventInfo
 }
 
 export interface PushResult {

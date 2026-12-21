@@ -57,6 +57,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  Clock,
   DatabaseBackup,
   ArchiveRestore,
   Loader2,
@@ -118,6 +119,9 @@ interface Row {
   companyName: string
   registeredAt: string
   expiredAt: string | null
+  // Task 165 (permintaan user): durasi langganan (periode start → end, "1 bulan"/
+  // "15 hari") — null = belum ada periode langganan.
+  durasiLabel: string | null
   subscription: {
     id: string
     planName: string
@@ -820,6 +824,12 @@ export function KelolaPelangganContent() {
                             </span>
                           </p>
                         )}
+                        {/* PERMINTAAN USER (Task 165): durasi langganan di kartu mobile */}
+                        {u.durasiLabel && (
+                          <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+                            <Clock className="size-3 shrink-0" /> Durasi <b className="font-semibold text-foreground">{u.durasiLabel}</b>
+                          </p>
+                        )}
                       </div>
                       {u.grupDetail ? (
                         <ChevronDown
@@ -862,6 +872,8 @@ export function KelolaPelangganContent() {
                   <th className="p-2">Role</th>
                   <th className="p-2">Bergabung</th>
                   <th className="p-2">Tanggal Expired</th>
+                  {/* PERMINTAAN USER (Task 165): kolom Durasi — periode langganan pelanggan */}
+                  <th className="p-2">Durasi</th>
                   <th className="p-2 text-center">Aksi</th>
                 </tr>
               </thead>
@@ -915,6 +927,10 @@ export function KelolaPelangganContent() {
                         <td className="p-2 text-xs text-muted-foreground">{fmtDate(u.registeredAt)}</td>
                         <td className={cn('p-2 text-xs', expiryInfo(expiredTampil(u)).className)}>
                           {expiryInfo(expiredTampil(u)).text}
+                        </td>
+                        {/* PERMINTAAN USER (Task 165): kolom Durasi — periode langganan (start → end) */}
+                        <td className="p-2 text-xs text-muted-foreground">
+                          {u.durasiLabel ? <span className="font-semibold text-foreground">{u.durasiLabel}</span> : '-'}
                         </td>
                         <td className="p-2" onClick={(e) => e.stopPropagation()}>
                           <div className="flex items-center justify-center gap-1">

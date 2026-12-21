@@ -104,6 +104,9 @@ export async function fanoutNotification(opts: FanoutOptions): Promise<number> {
           body,
           link,
           type,
+          // Ringkasan pendaftaran ikut ke payload push agar notifikasi OS
+          // (app background/closed) tampil RINGKAS ala WhatsApp.
+          reg: opts.reg,
         }
         return sendWebPushToUser(uid, payload).catch(() => undefined)
       })

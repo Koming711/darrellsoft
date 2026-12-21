@@ -3,10 +3,10 @@
  * No external audio file needed (works offline, PWA-friendly).
  *
  * Suara berbeda per jenis notifikasi:
- *  - 'registration' : RINGTONE pendaftaran akun baru (3–4 dtk) — arpeggio
- *                     lonceng naik 2 frasa + penutup lembut. Jelas tapi tidak
- *                     berlebihan, TIDAK berulang untuk notifikasi yang sama
- *                     (dedupe dilakukan pemanggil).
+ *  - 'registration' : RINGTONE pendaftaran akun baru — SINGKAT (~1.5 dtk)
+ *                     ala notifikasi WhatsApp: lonceng naik 3 nada cepat
+ *                     + penutup lembut. Jelas, tidak berlebihan, TIDAK
+ *                     berulang utk notifikasi yang sama (dedupe pemanggil).
  *  - 'subscription' : tiga nada turun lembut (E5 → C5 → G4) — pengingat langganan
  *  - 'security'     : alarm ganda cepat (B5 ↔ G5) — peringatan keamanan
  *                     (percobaan login perangkat lain, sesi dicabut, dll)
@@ -114,26 +114,22 @@ export function playNotifSound(kind: NotifSoundKind = 'info'): void {
 
   try {
     if (kind === 'registration') {
-      // RINGTONE PENDAFTARAN AKUN BARU — durasi ±3.8 detik (sesuai ketentuan
-      // 3–5 dtk). Dua frasa arpeggio lonceng naik + penutup lembut: terdengar
-      // jelas & berbeda dari notifikasi lain, tapi tidak berlebihan dan
-      // TIDAK diulang (dedupe event dilakukan pemanggil).
+      // RINGTONE PENDAFTARAN AKUN BARU — SINGKAT ±1.5 detik (ala notifikasi
+      // WhatsApp): lonceng naik cepat E6 → G6 → C7 + penutup lembut C6.
+      // Terdengar jelas & berbeda dari notifikasi lain, tidak mengganggu,
+      // dan TIDAK diulang (dedupe event dilakukan pemanggil).
       playTones(
         ctx,
         [
-          // Frasa 1 — naik (E6 → G6 → C7)
-          { freq: 1318.51, start: 0.0, dur: 0.42, peak: 0.5 }, // E6
-          { freq: 1567.98, start: 0.2, dur: 0.5, peak: 0.45 }, // G6
-          { freq: 2093.0, start: 0.4, dur: 0.6, peak: 0.4 }, // C7
-          // Frasa 2 — balasan lembut (G6 → E6 → C6)
-          { freq: 1567.98, start: 1.3, dur: 0.5, peak: 0.4 }, // G6
-          { freq: 1318.51, start: 1.5, dur: 0.55, peak: 0.36 }, // E6
-          { freq: 1046.5, start: 1.7, dur: 0.7, peak: 0.32 }, // C6
-          // Penutup — dengung lonceng tunggal yang meluruh pelan
-          { freq: 1567.98, start: 2.7, dur: 1.0, peak: 0.3 }, // G6
-          { freq: 1046.5, start: 2.9, dur: 1.2, peak: 0.26 }, // C6
+          // Lonceng naik cepat (E6 → G6 → C7) — tiga nada bertumpuk halus
+          { freq: 1318.51, start: 0.0, dur: 0.32, peak: 0.55 }, // E6
+          { freq: 1567.98, start: 0.12, dur: 0.36, peak: 0.5 }, // G6
+          { freq: 2093.0, start: 0.24, dur: 0.5, peak: 0.45 }, // C7
+          // Penutup lembut — dengung tunggal meluruh pelan
+          { freq: 1567.98, start: 0.7, dur: 0.4, peak: 0.3 }, // G6
+          { freq: 1046.5, start: 0.85, dur: 0.55, peak: 0.26 }, // C6
         ],
-        4.0,
+        1.5,
         volume
       )
       return

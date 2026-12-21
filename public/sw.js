@@ -1,4 +1,4 @@
-const CACHE_NAME = 'darrell-soft-v321';
+const CACHE_NAME = 'darrell-soft-v325';
 // Cache data API TIDAK ikut versi deploy → data yang pernah dibuka
 // tetap tersedia offline meskipun aplikasi baru di-deploy.
 // v2: kunci cache kini PER-USER (lihat apiCacheKeyRequest) — cache lama
@@ -331,6 +331,21 @@ self.addEventListener('fetch', (event) => {
 // - payload.sound === false → notifikasi senyap (silent) — menghormati
 //   pengaturan suara notifikasi user (Pengaturan → Notifikasi). Mode senyap
 //   & Do Not Disturb perangkat TETAP dihormati OS secara otomatis.
+// Helper: buang param verifikasi= dari deep-link → jadi URL daftar pendaftar
+// (dipakai tombol aksi LIHAT DETAIL pada notifikasi OS pendaftaran).
+function stripVerifikasiParam(link) {
+  try {
+    var url = new URL(link, self.location.origin);
+    if (url.searchParams.has('verifikasi')) {
+      url.searchParams.delete('verifikasi');
+      return url.pathname + url.search;
+    }
+    return link;
+  } catch (e) {
+    return link;
+  }
+}
+
 self.addEventListener('push', (event) => {
   var payload = { id: '', title: 'Darrellsoft', body: '', link: '/', type: 'info' };
   try {
@@ -355,13 +370,42 @@ self.addEventListener('push', (event) => {
     osTitle = 'DARRELLSOFT – TES PUSH BERHASIL!';
   }
 
+  // Body OS ringkas ala WhatsApp utk pendaftaran (nama pengguna + pesan
+  // perlu verifikasi + paket). Payload.reg disertakan server (notify-fanout)
+  // khusus type registration; fallback = body lengkap dari server.
+  var osBody = payload.body || '';
+  if (payload.type === 'registration' && payload.reg && payload.reg.nama) {
+    var regPaket = payload.reg.paket ? ' (' + payload.reg.paket + ')' : '';
+    osBody = payload.reg.nama + regPaket + ' berhasil mendaftar dan membutuhkan verifikasi.';
+  }
+
+  // Tombol aksi ala notifikasi WhatsApp: VERIFIKASI AKUN / LIHAT DETAIL.
+  // Didukung Chrome desktop & Android (notification actions); di platform
+  // yang tak mendukung, array actions diabaikan aman (klik notifikasi tetap
+  // membuka deep-link verifikasi).
+  var notifActions = [];
+  if (payload.type === 'registration') {
+    notifActions = [
+      { action: 'verify', title: 'Verifikasi Akun' },
+      { action: 'detail', title: 'Lihat Detail' }
+    ];
+  }
+
   var options = {
-    body: payload.body || '',
+    body: osBody,
     icon: '/icon-192x192.png',
     badge: '/icon-192x192.png',
     tag: payload.id || payload.type || 'darrell-soft',
     renotify: !!payload.id,
-    data: { link: payload.link || '/', id: payload.id, type: payload.type },
+    data: {
+      link: payload.link || '/',
+      // LIHAT DETAIL: daftar pendaftar lengkap (tanpa highlight baris) —
+      // di-derive dari link dgn membuang param verifikasi=.
+      detailLink: stripVerifikasiParam(payload.link || '/'),
+      id: payload.id,
+      type: payload.type
+    },
+    actions: notifActions,
     vibrate: soundOn ? [100, 50, 100] : undefined,
     silent: !soundOn
   };
@@ -388,8 +432,16 @@ self.addEventListener('push', (event) => {
 });
 
 // Klik notifikasi sistem → buka / fokus halaman terkait lalu navigasi.
+// Tombol aksi (Chrome/Android): 'verify' → deep-link verifikasi (highlight
+// baris pendaftar); 'detail' → daftar pendaftar lengkap tanpa highlight.
 self.addEventListener('notificationclick', (event) => {
-  var link = (event.notification.data && event.notification.data.link) || '/';
+  var data = event.notification.data || {};
+  var link = data.link || '/';
+  if (event.action === 'verify' && data.link) {
+    link = data.link;
+  } else if (event.action === 'detail' && data.detailLink) {
+    link = data.detailLink;
+  }
   event.notification.close();
 
   event.waitUntil(

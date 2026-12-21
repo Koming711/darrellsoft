@@ -8,14 +8,16 @@
 //      menampilkan notifikasi sistem saat app fokus → tidak dobel)
 //   3. Polling ringan 60s  (GET /api/notifications?since= — fallback)
 //
-// POPUP PENDAFTARAN AKUN BARU (admin/superadmin) — kartu terstruktur dengan
-// nama pengguna, nama perusahaan, email, nomor WhatsApp, tanggal & jam,
-// paket berlangganan, status MENUNGGU VERIFIKASI + 3 tombol:
-//   LIHAT DETAIL → halaman detail pendaftaran (panel admin, pelanggan baru)
-//   VERIFIKASI SEKARANG → halaman verifikasi akun (highlight baris pendaftar)
-//   TUTUP → menutup popup TANPA menghapus notifikasi
-// Ringtone pendaftaran (3–5 dtk) bunyi SEKALI per event — beberapa pendaftaran
-// bersamaan digabung (throttle burst) agar suara tidak bertumpuk.
+// POPUP PENDAFTARAN AKUN BARU (admin/superadmin) — kartu terstruktur ala
+// notifikasi WhatsApp: logo & nama app, header amber, detail pendaftar
+// (nama, perusahaan, email, nomor WhatsApp, tanggal & jam, paket,
+// status MENUNGGU VERIFIKASI) + 3 tombol:
+//   LIHAT DETAIL → daftar pendaftar lengkap di panel admin (info akun & paket)
+//   VERIFIKASI AKUN → halaman verifikasi dgn baris pendaftar di-highlight
+//   TUTUP → menutup popup TANPA menghapus notifikasi (+ tombol X di header)
+// Ringtone pendaftaran SINGKAT (~1.5 dtk, ala notifikasi WhatsApp) bunyi
+// SEKALI per event — beberapa pendaftaran bersamaan digabung (throttle burst)
+// agar suara tidak bertumpuk & tidak berulang utk notifikasi yang sama.
 // Multi-tab: klaim via localStorage — hanya 1 tab yang menampilkan popup.
 // PERINGATAN KEAMANAN (login 1 perangkat) memakai tema merah + ikon perisai,
 // suara alarm khusus, dan TETAP tampil meski popup dimatikan di pengaturan.
@@ -414,6 +416,13 @@ export function NotificationPopupHost() {
     (item: PopupItem) => {
       markRead(item.id)
       closeCurrent()
+      // LIHAT DETAIL utk pendaftaran: daftar pendaftar lengkap di Panel Admin
+      // (Pelanggan → Akun Baru) — info akun, status & paket tanpa highlight.
+      // VERIFIKASI AKUN (tombol terpisah) yang membuka deep-link highlight.
+      if (item.type === 'registration' && item.reg?.regId) {
+        router.push('/panel-admin?tab=pelanggan&sub=baru')
+        return
+      }
       if (item.link) {
         router.push(item.link)
       }
@@ -421,9 +430,10 @@ export function NotificationPopupHost() {
     [markRead, closeCurrent, router]
   )
 
-  // VERIFIKASI SEKARANG — buka halaman verifikasi akun (Panel Admin →
+  // VERIFIKASI AKUN — buka halaman verifikasi akun (Panel Admin →
   // Pendaftar Baru) dengan deep-link verifikasi=<regId> agar baris pendaftar
-  // langsung di-highlight. Notifikasi ditandai dibaca.
+  // langsung di-highlight + tombol Setujui/Tolak siap. Notifikasi ditandai
+  // dibaca.
   const openVerify = useCallback(
     (item: PopupItem) => {
       markRead(item.id)
@@ -474,12 +484,34 @@ export function NotificationPopupHost() {
     })()
     return (
       <div
-        className="fixed bottom-4 right-4 z-[100] w-[calc(100vw-2rem)] max-w-sm animate-in slide-in-from-bottom-4 fade-in duration-300"
+        // Mobile (spesifikasi ala WhatsApp): muncul di ATAS layar, selebar
+        // layar dikurangi margin 1rem, animasi slide dari atas. Desktop (md+):
+        // kanan-bawah, lebar max-w-sm, slide dari bawah — perilaku lama.
+        className="fixed left-4 right-4 top-4 z-[100] w-[calc(100vw-2rem)] max-w-sm animate-in slide-in-from-top-4 fade-in duration-300 md:left-auto md:top-auto md:bottom-4 md:right-4 md:w-auto md:slide-in-from-bottom-4"
         role="alert"
         aria-live="polite"
         data-testid="popup-pendaftaran-baru"
       >
         <div className="rounded-xl border border-amber-300 bg-background shadow-xl overflow-hidden dark:border-amber-800">
+          {/* Baris app — ala notifikasi WhatsApp desktop: logo + nama aplikasi */}
+          <div className="flex items-center gap-2 border-b border-amber-200 bg-amber-100 px-4 py-1.5 dark:border-amber-900 dark:bg-amber-950/60">
+            <img
+              src="/logo-ds.png"
+              alt="Logo Darrellsoft"
+              className="h-5 w-5 rounded-sm object-contain"
+            />
+            <span className="text-[10px] font-bold tracking-widest text-amber-800 dark:text-amber-200">
+              DARRELLSOFT
+            </span>
+            <button
+              type="button"
+              onClick={closeCurrent}
+              aria-label="Tutup notifikasi"
+              className="ml-auto flex h-5 w-5 items-center justify-center rounded text-amber-700 transition-colors hover:bg-amber-200 hover:text-amber-900 dark:text-amber-300 dark:hover:bg-amber-900"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
           {/* Header */}
           <div className="bg-amber-500 px-4 py-2.5 text-white dark:bg-amber-600">
             <div className="flex items-center gap-2">
@@ -539,11 +571,11 @@ export function NotificationPopupHost() {
             </button>
             <button
               type="button"
-              data-testid="popup-verifikasi-sekarang"
+              data-testid="popup-verifikasi-akun"
               onClick={() => openVerify(current)}
               className="inline-flex h-8 items-center rounded-lg bg-emerald-600 px-3 text-[11px] font-semibold text-white transition-colors hover:bg-emerald-700"
             >
-              VERIFIKASI SEKARANG
+              VERIFIKASI AKUN
             </button>
             <button
               type="button"
@@ -560,7 +592,8 @@ export function NotificationPopupHost() {
 
   return (
     <div
-      className="fixed bottom-4 right-4 z-[100] w-[calc(100vw-2rem)] max-w-sm animate-in slide-in-from-bottom-4 fade-in duration-300"
+      // Mobile: atas layar (ala WhatsApp); desktop (md+): kanan-bawah.
+      className="fixed left-4 right-4 top-4 z-[100] w-[calc(100vw-2rem)] max-w-sm animate-in slide-in-from-top-4 fade-in duration-300 md:left-auto md:top-auto md:bottom-4 md:right-4 md:w-auto md:slide-in-from-bottom-4"
       role="alert"
       aria-live="polite"
     >

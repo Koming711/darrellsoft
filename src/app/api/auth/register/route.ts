@@ -219,13 +219,15 @@ export async function POST(request: NextRequest) {
             `Status: MENUNGGU VERIFIKASI`,
           refKey: `[ref:reg:${calon.id}]`,
           type: 'registration',
-          // Deep-link: klik notifikasi (push OS / Pusat Notifikasi) langsung
-          // membuka halaman Verifikasi Pembayaran dgn baris pendaftar ini
-          // di-highlight (tombol VERIFIKASI/TOLAK tersedia di situ).
-          link: `/panel-admin?tab=pembayaran&verifikasi=${calon.id}`,
+          // Deep-link: klik notifikasi (push OS / Pusat Notifikasi / popup)
+          // langsung membuka halaman VERIFIKASI AKUN yang benar — Panel Admin →
+          // Pelanggan → Akun Baru (AkunListPage), dgn ?verifikasi=<id> agar
+          // baris pendaftar ini di-highlight + tombol Setujui/Tolak siap.
+          // BUKAN tab pembayaran (tempat verifikasi bukti bayar, bukan akun).
+          link: `/panel-admin?tab=pelanggan&sub=baru&verifikasi=${calon.id}`,
           // Ringkasan MINIMAL untuk popup realtime TERSTRUKTUR (sama dgn alur
           // /api/register lama) — TANPA password/data rahasia. Tanpa field ini
-          // popup jatuh ke kartu generik: hilang tombol VERIFIKASI SEKARANG,
+          // popup jatuh ke kartu generik: hilang tombol VERIFIKASI AKUN,
           // Nomor WhatsApp & badge status (field di-whitelist di notif-service).
           reg: {
             regId: calon.id,

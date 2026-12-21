@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-12-21-v321'
+export const CURRENT_VERSION = '2026-12-22-v325'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,70 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-12-22-v325',
+    date: { id: '22 Desember 2026', en: '22 December 2026' },
+    title: {
+      id: 'Kolom Durasi Langganan di Halaman Kelola Pengguna',
+      en: 'Subscription Duration Column on the Manage Users Page',
+    },
+    items: [
+      {
+        id: 'Halaman Kelola Pengguna Panel Admin kini menampilkan kolom DURASI — menampilkan masa langganan pelanggan (periode mulai → berakhir, mis. "1 bulan", "2 bulan", "15 hari"). Tabel desktop mendapat kolom baru di samping Tanggal Expired, dan kartu mobile menampilkan baris Durasi. Pengguna yang belum punya periode langganan ditandai "-".',
+        en: 'The Admin Panel Manage Users page now shows a DURATION column — displaying each customer\'s subscription period (start → end, e.g. "1 month", "2 months", "15 days"). The desktop table gets a new column next to Expiry Date, and mobile cards display a Duration line. Users without an active subscription period show "-".',
+      },
+    ],
+  },
+  {
+    version: '2026-12-22-v324',
+    date: { id: '22 Desember 2026', en: '22 December 2026' },
+    title: {
+      id: 'Kolom Durasi Langganan di Halaman Verifikasi Pembayaran (Tab Menunggu & Disetujui)',
+      en: 'Subscription Duration Column on Payment Verification Page (Pending & Approved Tabs)',
+    },
+    items: [
+      {
+        id: 'Halaman Verifikasi Pembayaran Panel Admin kini menampilkan kolom DURASI LANGGUNAN di tab Menunggu dan tab Disetujui — tabel desktop mendapat kolom baru di samping kolom Paket, dan kartu mobile menampilkan baris "Durasi" (mis. "1 bulan", "3 bulan", "15 hari"). Durasi diambil dari tagihan (beku saat tagihan dibuat, termasuk durasi panjang berdiskon 3/6/12 bulan), tab Ditolak tidak berubah.',
+        en: 'The Admin Panel Payment Verification page now shows a SUBSCRIPTION DURATION column on the Pending and Approved tabs — the desktop table gets a new column next to the Package column, and mobile cards display the duration (e.g. "1 month", "3 months", "15 days"). Duration comes from the frozen invoice snapshot (including discounted long durations of 3/6/12 months); the Rejected tab is unchanged.',
+      },
+    ],
+  },
+  {
+    version: '2026-12-22-v323',
+    date: { id: '22 Desember 2026', en: '22 December 2026' },
+    title: {
+      id: 'Popup Pendaftaran di Mobile Kini di Atas Layar ala WhatsApp + Klik Item Pusat Notifikasi Langsung ke Verifikasi Akun',
+      en: 'Registration Popup Now Top-of-Screen on Mobile WhatsApp-Style + Notification Center Items Open Account Verification',
+    },
+    items: [
+      {
+        id: 'Posisi popup notifikasi pendaftaran diperbaiki: di layar mobile (HP) popup kini muncul di ATAS layar selebar layar dengan animasi slide dari atas — persis seperti notifikasi WhatsApp; di desktop (lebar md ke atas) tetap di kanan bawah seperti sebelumnya. Berlaku juga untuk popup keamanan (peringatan device takeover).',
+        en: 'Registration popup position fixed: on mobile screens the popup now appears at the TOP of the screen, full width, sliding in from the top — just like a WhatsApp notification; on desktop (md and wider) it stays bottom-right as before. The same applies to the security popup (device takeover warning).',
+      },
+      {
+        id: 'Klik item pendaftaran di antrean "Pendaftar Baru" Pusat Notifikasi kini membuka halaman VERIFIKASI AKUN yang benar — Panel Admin → Pelanggan → Akun Baru dengan baris pendaftar langsung di-highlight (sebelumnya salah membuka tab pembayaran). Demovensi E2E: 4 pendaftaran contoh → popup realtime muncul di desktop (kanan bawah) & mobile (atas), tombol VERIFIKASI AKUN / LIHAT DETAIL / TUTUP berfungsi, notifikasi tersimpan di Pusat Notifikasi, dan DB terverifikasi hanya admin & superadmin yang menerima (tepat 1 notifikasi per penerima per pendaftaran).',
+        en: 'Clicking a registrant item in the Notification Center "New Registrants" queue now opens the correct ACCOUNT VERIFICATION page — Admin Panel → Customers → New Accounts with the registrant row highlighted (previously it wrongly opened the payments tab). E2E demo: 4 sample registrations → realtime popup on desktop (bottom-right) & mobile (top), VERIFIKASI AKUN / LIHAT DETAIL / TUTUP buttons all work, notifications kept in Notification Center, and DB-verified only admin & superadmin receive exactly 1 notification per registration per recipient.',
+      },
+    ],
+  },
+  {
+    version: '2026-12-21-v322',
+    date: { id: '21 Desember 2026', en: '21 December 2026' },
+    title: {
+      id: 'Notifikasi Pendaftaran Akun Baru Disempurnakan ala WhatsApp + Deep-Link Verifikasi Diperbaiki',
+      en: 'New Registration Notification Perfected WhatsApp-Style + Fixed Verification Deep-Link',
+    },
+    items: [
+      {
+        id: 'Notifikasi popup pendaftaran akun baru (khusus Admin & Super Admin) kini tampil lebih rapi ala notifikasi WhatsApp: baris logo & nama aplikasi DARRELLSOFT dengan tombol X di atas kartu, detail pendaftar lengkap, dan tiga tombol aksi — LIHAT DETAIL (daftar pendaftar lengkap), VERIFIKASI AKUN (baris pendaftar langsung di-highlight, siap Setujui/Tolak), dan TUTUP. Suara notifikasi dipersingkat menjadi ~1,5 detik ala WhatsApp (tetap sekali bunyi per pendaftaran, bisa dimatikan di Pengaturan → Notifikasi).',
+        en: 'The new-registration popup notification (Admin & Super Admin only) now looks cleaner WhatsApp-style: a DARRELLSOFT logo & app-name bar with an X button on top, full registrant details, and three action buttons — LIHAT DETAIL (full registrant list), VERIFIKASI AKUN (registrant row highlighted, ready to Approve/Reject), and TUTUP. The notification sound is shortened to ~1.5s WhatsApp-style (still plays once per registration, can be muted in Settings → Notifications).',
+      },
+      {
+        id: 'Deep-link notifikasi pendaftaran DIPERBAIKI: klik notifikasi (popup, push OS saat app di background, maupun Pusat Notifikasi) kini membuka halaman verifikasi akun yang benar — Panel Admin → Pelanggan → Akun Baru dengan baris pendaftar di-highlight — bukan lagi tab pembayaran. Notifikasi sistem (app background/closed di desktop & Android) kini juga tampil ringkas ala WhatsApp (nama pendaftar + paket + perlu verifikasi) dengan tombol aksi Verifikasi Akun & Lihat Detail. Keamanan role tetap ketat: hanya admin/superadmin yang menerima notifikasi & dapat membuka data pendaftar (server tolak 403 untuk role lain).',
+        en: 'Registration notification deep-link FIXED: clicking the notification (popup, OS push while app is backgrounded, or Notification Center) now opens the correct account verification page — Admin Panel → Customers → New Accounts with the registrant row highlighted — no longer the payments tab. System notifications (app background/closed on desktop & Android) now show concise WhatsApp-style text (registrant name + plan + needs verification) with Verify Account & View Detail action buttons. Role security stays strict: only admin/superadmin receive the notification and can open registrant data (server returns 403 for other roles).',
+      },
+    ],
+  },
   {
     version: '2026-12-21-v321',
     date: { id: '21 Desember 2026', en: '21 December 2026' },

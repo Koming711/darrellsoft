@@ -24,6 +24,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { authFetch } from '@/lib/auth-fetch'
+import { formatDuration } from '@/lib/subscription-format'
 import { useLiveData } from '@/hooks/use-live-data'
 import { useAdminCountsStore } from '@/stores/admin-counts-store'
 import { LiveIndicator } from '../live-indicator'
@@ -64,6 +65,7 @@ interface PaymentRow {
   invoiceAmount: number
   uniqueCode: number | null
   isPlanChange: boolean
+  durationDays: number // Task 164: durasi langganan (dari planSnapshot tagihan)
   userId: string
   customer: { username: string; namaLengkap: string; email: string; nomorHP: string } | null
   paymentMethod: string
@@ -324,7 +326,10 @@ export function VerifikasiPembayaranContent() {
                       {p.customer?.nomorHP && <span>{p.customer.nomorHP}</span>}
                     </div>
                     <div className="text-sm">
-                      Paket <b>{p.planName}</b> · Tagihan <b>{rupiah(p.invoiceAmount)}</b>
+                      {/* PERMINTAAN USER (Task 164): durasi langganan tampil di tab Menunggu & Disetujui */}
+                      Paket <b>{p.planName}</b>
+                      {tab !== 'ditolak' && <> · Durasi <b>{formatDuration(p.durationDays)}</b></>}
+                      {' '}· Tagihan <b>{rupiah(p.invoiceAmount)}</b>
                       {typeof p.uniqueCode === 'number' && (
                         <Badge className="ml-2 bg-violet-100 text-violet-800 hover:bg-violet-100 dark:bg-violet-900/40 dark:text-violet-300">
                           Kode Unik {String(p.uniqueCode).padStart(3, '0')}
@@ -413,6 +418,8 @@ export function VerifikasiPembayaranContent() {
                   <th className="p-2">Pelanggan</th>
                   <th className="p-2">Invoice</th>
                   <th className="p-2">Paket</th>
+                  {/* PERMINTAAN USER (Task 164): kolom Durasi Langganan — hanya tab Menunggu & Disetujui */}
+                  {tab !== 'ditolak' && <th className="p-2">Durasi</th>}
                   <th className="p-2">Tagihan</th>
                   <th className="p-2">Metode</th>
                   <th className="p-2">Diajukan</th>
@@ -448,6 +455,10 @@ export function VerifikasiPembayaranContent() {
                     </td>
                     {/* Paket */}
                     <td className="p-2 text-xs font-medium">{p.planName}</td>
+                    {/* PERMINTAAN USER (Task 164): kolom Durasi — formatDuration: 30→"1 bulan", 90→"3 bulan", 15→"15 hari" */}
+                    {tab !== 'ditolak' && (
+                      <td className="p-2 text-xs font-medium">{formatDuration(p.durationDays)}</td>
+                    )}
                     {/* Tagihan */}
                     <td className="p-2">
                       <p className="text-xs font-bold">{rupiah(p.invoiceAmount)}</p>

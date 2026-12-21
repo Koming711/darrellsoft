@@ -50,6 +50,10 @@ interface SubsRow {
   companyName: string
   registeredAt: Date
   expiredAt: Date | null
+  // Task 165 (permintaan user): durasi langganan utk kolom "Durasi" di tabel
+  // Kelola Pengguna — periode subscription.startDate → endDate (label "1 bulan"/
+  // "15 hari", sama dgn durasi di panel grup). null = belum ada periode langganan.
+  durasiLabel: string | null
   subscription: {
     id: string
     planId: string | null
@@ -158,6 +162,8 @@ export async function GET(request: NextRequest) {
         registeredAt: u.createdAt,
         // Tanggal expired akun: Pengguna.validUntil / CalonPembeli.expiredDate (null = tanpa batas)
         expiredAt: u.expiredAt ?? null,
+        // Task 165 (permintaan user): kolom Durasi — periode langganan (start → end).
+        durasiLabel: sub ? durasiLabel(sub.startDate, sub.endDate) : null,
         subscription: sub
           ? {
               id: sub.id,
