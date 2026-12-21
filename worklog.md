@@ -1,4 +1,21 @@
 ---
+Task ID: 159
+Agent: Main
+Task: "lanjutkan, deploy ke www.darrellsoft.com. vcp_82u6..."
+
+Work Log:
+- KONTEKS: owner minta deploy dgn token (via IM). Produksi sebelumnya v314 (Task 148). Yang menumpuk belum dideploy: v315 (Task 152: Perpanjang Langganan langsung ke halaman pembayaran), v316 (Task 153: Tanggal Expired di Kelola Pengguna ikut mengubah langganan akun), v317 (Task 154: sinkronisasi endDate + perbaikan data tomi 19 Des), v318 (Task 156: akun expired benar-benar tidak aktif + banner "sudah lewat N hari"), v319 (Task 157: menu tidak aktif tetap tampil + popup perpanjang), v320 (Task 158: badge gambar kunci dihapus). Deploy kumulatif v314 -> v320 (6 versi). Tanpa schema change (semua UI/API logic) -> skip db push.
+- PRA-CHECK: lokal sw.js = darrell-soft-v320 + CURRENT_VERSION 2026-12-20-v320 ✓; produksi masih darrell-soft-v314 (sw.js cache-busted, konsisten) ✓; working tree bersih (hanya db runtime + commit cron otomatis di atas Task 158); tooling: buildCommand vercel.json sudah menjalankan prepare-build (schema swap ke postgresql) server-side.
+- EKSEKUSI: pola Task 144/147 — script retry loop di /tmp (max 8 attempt, timeout 150s/attempt, cooldown 30s), nohup background, `bunx vercel deploy --prod --yes --project darrellsoft -t <token>`; deteksi sukses via URL regex DENGAN suffix org + sinyal produksi sw.js.
+  - Attempt 1 (00:41:52 UTC): deployment `darrellsoft-9ewdky52z-koming711s-projects.vercel.app` sukses (exit 0, build ~100s); promote prod sempurna — recheck 25s: produksi sw.js = darrell-soft-v320 -> PROD_OK attempt pertama.
+- VERIFIKASI PASCA DEPLOY (semua hijau): / -> 200 (160KB, 1.06s); /sw.js -> darrell-soft-v320; /api/health -> 200 {"status":"ok","bootedAt":"2026-12-21T00:44:36Z","instanceId":"0efc5nfd","region":"sin1"} (instance baru = deployment live); anon /api/customers?phonebook=1 -> [] (tanpa kebocoran data); homepage memuat marker v320 (popup What's New akan tampil utk user).
+- CLEANUP: script deploy + attempt logs dihapus dari /tmp (token tidak tertinggal di disk). Commit: worklog.md saja (pola Task 147).
+
+Stage Summary:
+- Produksi www.darrellsoft.com kini v320 (sebelumnya v314). LIVE kumulatif 6 versi: (1) v315 — perpanjang langganan langsung membuat tagihan & masuk halaman pembayaran; (2) v316 — Tanggal Expired di Kelola Pengguna otomatis menyinkronkan langganan akun (Tanggal Berakhir/status/sisa hari/banner); (3) v317 — sinkron endDate tiap simpan form + perbaikan data tomi (19 Des konsisten di semua halaman); (4) v318 — akun expired benar-benar TIDAK AKTIF (banner "sudah lewat N hari", layar kunci rute lain, API 403 expiredLock); (5) v319 — semua menu tetap tampil utk akun tidak aktif, diklik muncul popup "AKUN TIDAK AKTIF — perpanjang segera"; (6) v320 — badge gambar kunci di menu dihapus (popup tetap).
+- Zero-downtime: health hijau, instance baru boot bersih; monitor cron akan tetap memonitor via /api/health.
+
+---
 Task ID: 158
 Agent: Main
 Task: "gambar kunci orange dihapus saja. fix"
