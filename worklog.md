@@ -1,4 +1,21 @@
 ---
+Task ID: 161
+Agent: Main
+Task: "deploy ke www.darrellsoft.com. vcp_82u6..."
+
+Work Log:
+- KONTEKS: owner minta deploy dgn token (via IM). Produksi sebelumnya v320 (Task 159). Yang diangkat: v321 (Task 160 — dropdown durasi langganan 3/6/12 bulan dgn diskon 5/10/15% utk Basic/Pro/Premium di pilih-paket, konfirmasi, perpanjang Langganan Saya & preview Kelola Paket admin; harga total dihitung server; masa berlaku ikut durasi 90/180/360 hari via planSnapshot di approval; Semi Basic tetap tanpa dropdown dan TIDAK dapat diperpanjang dgn paket yang sama — toast + catatan UI + server 403). Tanpa schema change (months/durationDays/discountPct di planSnapshot JSON) -> skip db push.
+- PRA-CHECK: lokal sw.js = darrell-soft-v321 + CURRENT_VERSION 2026-12-21-v321 ✓; produksi masih darrell-soft-v320 ✓ (konsisten); working tree bersih (hanya db WAL runtime); .vercel/ hilang lagi (sandbox restore) -> deploy pakai `--project darrellsoft -t` langsung (pola Task 159, tanpa perlu link).
+- EKSEKUSI: pola Task 159 — retry loop script max 8 attempt (timeout 150s/attempt, cooldown 30s), nohup background, `bunx vercel deploy --prod --yes --project darrellsoft -t $VERCEL_TOKEN` (token HANYA via env var, tidak pernah ditulis ke disk); deteksi sukses via URL regex org-suffix.
+  - Attempt 1 (02:25:18 UTC): deployment `darrellsoft-prwoaoi4m-koming711s-projects.vercel.app` sukses (exit 0, build ~92s); promote prod sempurna.
+- VERIFIKASI PASCA DEPLOY (semua hijau): / -> 200 (161KB, 0.93s); /sw.js -> darrell-soft-v321; /api/health -> 200 {"status":"ok","bootedAt":"2026-12-21T02:27:32Z","uptimeSec":11,"instanceId":"vfdqmkaj","region":"sin1","runtime":"warm","dbProbe":"skipped-by-design"} (instance baru = deployment live); anon /api/customers?phonebook=1 -> [] (tanpa kebocoran data); homepage memuat marker v321 (popup What's New akan tampil utk user); chunk produksi 3bf12472152eb2b5.js berisi marker fitur v321: "Bulan (Diskon" (label durasi-diskon) & "diperpanjang dengan paket yang sama" (pesan non-renewal Semi Basic) — fitur baru benar-benar LIVE.
+- CLEANUP: script deploy + attempt logs dihapus dari /home/z (token & residu tidak tertinggal di disk). Commit: worklog.md saja (pola Task 147/159).
+
+Stage Summary:
+- Produksi www.darrellsoft.com kini v321 (sebelumnya v320). LIVE: dropdown durasi langganan 1/3/6/12 bulan dgn diskon 0/5/10/15% utk paket Basic, Pro & Premium — di Pilih Paket, Konfirmasi, perpanjang di Langganan Saya, dan preview harga tier di Kelola Paket admin; harga total dihitung server (beku saat tagihan dibuat) dgn kode unik tetap konsisten; masa berlaku ikut durasi (90/180/360 hari) via planSnapshot; approval admin menambah endDate sesuai durasi dibayar (+90 hari terverifikasi E2E Task 160). Semi Basic (slug trial) tetap tanpa dropdown, durasi tetap 15 hari, dan TIDAK dapat diperpanjang dgn paket yang sama — UI pesan jelas mengarahkan pilih paket lain, server tolak 403.
+- Zero-downtime: health hijau, instance baru boot bersih (runtime warm), monitor cron lanjut memonitor via /api/health.
+
+---
 Task ID: 160
 Agent: Main
 Task: "di halaman kelola paket. untuk paket basic, pro dan premium. masing masing paket tambahkan dropdown 3 bulan (discount 5%), 6 bulan (discount 10%), 12 bulan (discount 15%) utuk dipilih. di paket semi basic tetap dan tidak bisa di perpanjang dengan paket yang sama. fix"
