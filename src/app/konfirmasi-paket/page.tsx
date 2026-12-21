@@ -22,12 +22,31 @@ import { Badge } from '@/components/ui/badge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { StepIndicator } from '@/components/darrellsoft/step-indicator'
 import { SiteFooter } from '@/components/darrellsoft/site-footer'
 import { useSession } from '@/hooks/use-session'
 import { useToast } from '@/hooks/use-toast'
 import { apiFetch, SubscriptionApiError } from '@/lib/subscription-client'
-import { formatRupiah, formatDuration, formatUniqueCode } from '@/lib/subscription-format'
+import {
+  DURATION_TIERS,
+  formatRupiah,
+  formatDuration,
+  formatUniqueCode,
+  getDurationTier,
+  isValidMonths,
+  planEligibleForDuration,
+  tierDurationDays,
+  tierOptionLabel,
+  tierOriginal,
+  tierTotal,
+} from '@/lib/subscription-format'
 import {
   AlertCircle,
   Check,
@@ -69,6 +88,9 @@ interface InvoiceCreated {
     dueDate: string
     isPlanChange: boolean
     freeActivated: boolean
+    months?: number
+    discountPct?: number
+    durationDays?: number
   }
 }
 
@@ -78,6 +100,9 @@ function KonfirmasiPaketContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const planId = searchParams.get('planId')
+  // Task 160 — durasi dari URL (?months=3|6|12); tidak valid → fallback 1 bulan
+  const monthsParam = Number(searchParams.get('months') ?? 1)
+  const initialMonths = isValidMonths(monthsParam) ? monthsParam : 1
   const { user, loading: sessionLoading } = useSession()
   const { toast } = useToast()
 
@@ -85,6 +110,7 @@ function KonfirmasiPaketContent() {
   const [fetchState, setFetchState] = useState<PlanState>('loading')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [months, setMonths] = useState<number>(initialMonths)
 
   // Tanpa planId di URL → langsung dianggap tidak ditemukan (state turunan, bukan efek)
   const planState: PlanState = !planId ? 'notfound' : fetchState
@@ -127,13 +153,22 @@ function KonfirmasiPaketContent() {
   const isTrial = plan?.slug === 'trial'
   const isFree = !!plan && plan.monthlyPrice <= 0
 
+  // Task 160 — dropdown durasi hanya utk paket berbayar non-Semi Basic;
+  // Semi Basic (trial) & paket gratis: durasi tetap 1 periode.
+  const durationEligible = !!plan && planEligibleForDuration(plan)
+  const effMonths = durationEligible ? months : 1
+  const tier = getDurationTier(effMonths)
+  const effDays = plan ? tierDurationDays(plan.durationDays, effMonths) : 0
+  const totalDue = plan ? tierTotal(plan.monthlyPrice, effMonths) : 0
+  const originalTotal = plan ? tierOriginal(plan.monthlyPrice, effMonths) : 0
+
   const handleKonfirmasi = async () => {
     if (!plan || submitting) return
     setSubmitting(true)
     setError(null)
     try {
       const res = await apiFetch<InvoiceCreated>('/api/subscription/invoice', {
-        json: { planId: plan.id },
+        json: { planId: plan.id, months: effMonths },
       })
       if (res.invoice?.freeActivated) {
         // Paket harga 0 → langsung aktif tanpa pembayaran
@@ -241,15 +276,47 @@ function KonfirmasiPaketContent() {
                       Trial
                     </Badge>
                   )}
+                  {effMonths > 1 && (
+                    <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100 dark:bg-amber-900/40 dark:text-amber-300">
+                      {effMonths} Bulan — Diskon {tier.discountPct}%
+                    </Badge>
+                  )}
                 </div>
                 <CardDescription>{plan.description}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
+                {/* Task 160 — dropdown durasi utk paket berbayar non-Semi Basic */}
+                {durationEligible && (
+                  <div className="space-y-1.5 rounded-lg border p-3">
+                    <p className="text-sm font-medium">Durasi langganan</p>
+                    <Select
+                      value={String(effMonths)}
+                      onValueChange={(v) => setMonths(Number(v))}
+                    >
+                      <SelectTrigger className="w-full sm:max-w-xs" aria-label="Durasi langganan">
+                        <SelectValue placeholder="Pilih durasi" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {DURATION_TIERS.map((t) => (
+                          <SelectItem key={t.months} value={String(t.months)}>
+                            {tierOptionLabel(t.months)} — {formatRupiah(tierTotal(plan.monthlyPrice, t.months))}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {effMonths > 1 && (
+                      <p className="text-xs text-muted-foreground">
+                        Semakin panjang durasi, semakin besar diskonnya — total {formatRupiah(totalDue)} untuk {effMonths} bulan.
+                      </p>
+                    )}
+                  </div>
+                )}
                 <div className="grid grid-cols-2 gap-3">
                   <div className="rounded-lg bg-muted p-3">
                     <p className="text-xs text-muted-foreground">Durasi</p>
                     <p className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold">
-                      <Clock className="h-4 w-4 text-emerald-600" /> {formatDuration(plan.durationDays)}
+                      <Clock className="h-4 w-4 text-emerald-600" /> {formatDuration(effDays)}
+                      {effMonths > 1 && <span className="text-xs font-normal text-muted-foreground">({effMonths} bulan)</span>}
                     </p>
                   </div>
                   <div className="rounded-lg bg-muted p-3">
@@ -282,20 +349,39 @@ function KonfirmasiPaketContent() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
-                <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Harga paket</span>
-                  <span>{isFree ? 'Gratis' : formatRupiah(plan.monthlyPrice)}</span>
-                </div>
-                {discount > 0 && plan.originalPrice !== null && (
+                {effMonths > 1 ? (
                   <>
                     <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">Harga normal</span>
-                      <span className="line-through">{formatRupiah(plan.originalPrice)}</span>
+                      <span className="text-muted-foreground">Harga normal ({effMonths} × {formatRupiah(plan.monthlyPrice)})</span>
+                      <span className="line-through">{formatRupiah(originalTotal)}</span>
                     </div>
                     <div className="flex justify-between text-sm font-medium text-emerald-600">
-                      <span>Diskon</span>
-                      <span>-{discount}%</span>
+                      <span>Diskon durasi ({effMonths} bulan)</span>
+                      <span>-{tier.discountPct}%</span>
                     </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Harga setelah diskon</span>
+                      <span>{formatRupiah(totalDue)}</span>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Harga paket</span>
+                      <span>{isFree ? 'Gratis' : formatRupiah(plan.monthlyPrice)}</span>
+                    </div>
+                    {discount > 0 && plan.originalPrice !== null && (
+                      <>
+                        <div className="flex justify-between text-sm">
+                          <span className="text-muted-foreground">Harga normal</span>
+                          <span className="line-through">{formatRupiah(plan.originalPrice)}</span>
+                        </div>
+                        <div className="flex justify-between text-sm font-medium text-emerald-600">
+                          <span>Diskon</span>
+                          <span>-{discount}%</span>
+                        </div>
+                      </>
+                    )}
                   </>
                 )}
                 {!isFree && (
@@ -308,9 +394,14 @@ function KonfirmasiPaketContent() {
                 <div className="flex items-baseline justify-between">
                   <span className="font-medium">Total</span>
                   <span className={`text-2xl font-bold ${!isFree ? 'text-primary' : ''}`}>
-                    {isFree ? 'Gratis' : formatRupiah(plan.monthlyPrice)}
+                    {isFree ? 'Gratis' : formatRupiah(totalDue)}
                   </span>
                 </div>
+                {effMonths > 1 && !isFree && (
+                  <p className="text-xs text-muted-foreground">
+                    ≈ {formatRupiah(Math.round(totalDue / effMonths))}/bulan — lebih hemat dibanding bayar bulanan.
+                  </p>
+                )}
 
                 {!isFree ? (
                   <Alert className="border-violet-200 bg-violet-50 dark:border-violet-900 dark:bg-violet-950/40">

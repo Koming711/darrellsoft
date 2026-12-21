@@ -1,4 +1,37 @@
 ---
+Task ID: 160
+Agent: Main
+Task: "di halaman kelola paket. untuk paket basic, pro dan premium. masing masing paket tambahkan dropdown 3 bulan (discount 5%), 6 bulan (discount 10%), 12 bulan (discount 15%) utuk dipilih. di paket semi basic tetap dan tidak bisa di perpanjang dengan paket yang sama. fix"
+
+Work Log:
+- PERMINTAAN OWNER: paket Basic/Pro/Premium dapat dropdown durasi langganan 3 bulan (diskon 5%), 6 bulan (10%), 12 bulan (15%) utk dipilih pelanggan; paket Semi Basic tetap TANPA dropdown dan TIDAK bisa diperpanjang dgn paket yang sama.
+- DATA: 4 paket di DB — Semi Basic = plan slug "trial" (Rp25.000, 15 hari), Basic (Rp119.000/30 hari), Pro (Rp199.000/30 hari), Premium (Rp299.000/30 hari). Identifikasi "Semi Basic" = slug 'trial' (bukan nama DB) supaya robust.
+- LIB BARU (subscription-format.ts): DURATION_TIERS [{1,0%},{3,5%},{6,10%},{12,15%}] + helper getDurationTier/isValidMonths/tierTotal (round(harga × bulan × (1-diskon)))/tierOriginal/tierDurationDays (base × months: 90/180/360)/tierLabel/tierOptionLabel/planEligibleForDuration (paid && slug!=='trial').
+- API POST /api/subscription/invoice: param `months` (default 1; invalid → 400 dgn daftar pilihan); months>1 hanya utk paket berbayar non-trial (400 lainnya); amount = tierTotal + kode unik (beku, dihitung server); originalPrice utk months>1 = harga normal N bulan (menyorot diskon durasi); planSnapshot + {months, discountPct, durationDays: base×months, baseTotal}; setAccessValidUntil (belum_aktif) pakai durasi efektif; audit + notif admin menyebut "Basic — 3 Bulan (Diskon 5%) (90 hari)"; pesan trialUsed diperbarui: "Paket {nama} hanya dapat dipilih satu kali dan TIDAK dapat diperpanjang dengan paket yang sama. Silakan pilih paket lain (Basic, Pro, atau Premium)...".
+- APPROVAL (subscription.ts reviewPayment): durationDays kini dari planSnapshot tagihan (beku saat dibuat; fallback plan.durationDays utk snapshot lama/rusak) → Basic 3 bulan = endDate +90 hari.
+- API GET /api/subscription/my: subscription + planSlug & planDurationDays; tiap invoice + months & discountPct (dari snapshot) utk label durasi daftar tagihan.
+- UI /pilih-paket: dropdown durasi di kartu Basic/Pro/Premium (Select "1 Bulan", "3 Bulan (Diskon 5%)", "6 Bulan (Diskon 10%)", "12 Bulan (Diskon 15%)") — harga utama = total durasi terpilih, months>1 tampil coret harga normal + badge Diskon N% + "≈ Rp/bulan"; masa berlaku per pembayaran ikut durasi; Pilih Paket → /konfirmasi-paket?planId&months=N; Semi Basic TANPA dropdown (tampilan tetap).
+- UI /konfirmasi-paket: baca ?months (validasi, fallback 1); dropdown durasi bisa diubah (opsi dgn total harga); badge "N Bulan — Diskon N%"; kartu Durasi = formatDuration(base×months); rincian "Harga normal (N × Rp…)" coret + "Diskon durasi (-N%)" + total; POST {planId, months}.
+- UI /langganan-saya: dropdown durasi perpanjang (utk paket berbayar non-trial) + hint "Total Rp X — berlaku Y hari"; Perpanjang mengirim months; paket slug trial (Semi Basic): TANPA dropdown, catatan "Paket Semi Basic tidak dapat diperpanjang dengan paket yang sama — silakan pilih paket lain.", klik Perpanjang → toast penolakan (tanpa server call); daftar Tagihan label "· 3 Bulan (-5%)".
+- UI /langganan/pembayaran/[id]: Paket + "N Bulan (Diskon N%)", Durasi "90 hari (3 bulan)" dari planSnapshot (fallback durasi dasar utk tagihan lama).
+- UI panel-admin kelola-paket: dropdown "Harga per durasi" di tiap kartu berbayar non-trial (opsi "3 Bulan (Diskon 5%) — Rp 339.150" dst, preview live harga tier); kartu Semi Basic: catatan "Durasi tetap 15 hari — paket ini tidak dapat diperpanjang dengan paket yang sama."
+- Tanpa schema change (months/durationDays/discountPct disimpan di planSnapshot JSON) → skip db push.
+- VERIFIKASI E2E (agent-browser, akun sekali-pakai e2edurasi (user+Pembeli+CalonPembeli) & e2eadmin, password bcrypt):
+  * PILIH PAKET: 4 kartu, dropdown hanya di Basic/Pro/Premium ✓; pilih "3 Bulan (Diskon 5%)" di Basic → "Rp339.150 total 3 bulan", coret Rp357.000, Diskon 5%, "≈ Rp113.050/bulan", "Masa berlaku 3 bulan per pembayaran" ✓.
+  * KONFIRMASI ?months=3: badge "3 Bulan — Diskon 5%", dropdown opsi dgn total, rincian lengkap, Total Rp339.150 ✓; URL langsung Premium months=12 → Rp3.049.800 ✓.
+  * TAGIHAN DIBUAT: SUB-2612-R1JA amount 339.610 (= 339.150 + kode unik 460), originalPrice 357.000, snapshot {durationDays:90, months:3, discountPct:5} ✓; halaman pembayaran tampil "Basic 3 Bulan (Diskon 5%)" + "90 hari (3 bulan)" + coret ✓.
+  * APPROVAL ADMIN: approve → endDate = 2027-03-21 (+90 hari dari snapshot) ✓, sub aktif, grace +7, billingPeriod 90 hari ✓ (BUKTI: durasi multi-bulan benar-benar menambah masa aktif).
+  * LANGGANAN SAYA (Basic aktif): dropdown perpanjang + pilih 3 Bulan → hint "Total Rp 339.150 — berlaku 90 hari"; klik Perpanjang (masih >7 hari) → toast pesan jendela Task 105, tanpa navigasi ✓; daftar Tagihan "Basic · 3 Bulan (-5%)" ✓.
+  * SEMI BASIC (sub diubah ke trial): catatan non-renewable tampil, TANPA dropdown; klik Perpanjang → toast "Paket Semi Basic tidak dapat diperpanjang dengan paket yang sama. Silakan pilih paket lain (Basic, Pro, atau Premium)..." tanpa navigasi/server call ✓; server 403 trialUsed juga sudah pakai pesan sama ✓.
+  * KELOLA PAKET (admin): dropdown harga per durasi di 3 kartu — "1 Bulan — Rp 119.000", "3 Bulan — Rp 339.150", "6 Bulan — Rp 642.600", "12 Bulan — Rp 1.213.800" (semua hitungan benar); pilih 6 bulan → "Masa berlaku 180 hari per pembayaran"; Semi Basic → catatan durasi tetap ✓.
+  * MOBILE 390x844: 4 kartu + 3 dropdown, TANPA overflow horizontal ✓; console 0 error; popup "Versi Baru! v321" tampil dgn changelog baru ✓.
+- CLEANUP: akun e2e (pengguna ×2, pembeli, calonPembeli, sub, invoice, payment, notif, audit) DIHAPUS — residu 0; 1 notif broadcast stale lama (SUB-2612-SBE0, invoice sudah tiada) ikut dibersihkan; 2 notif lama milik akun lain DIBIARKAN.
+- VERSION BUMP: changelog 2026-12-20-v320 → 2026-12-21-v321 + entri "Durasi Langganan 3/6/12 Bulan dengan Diskon untuk Basic, Pro & Premium" (bilingual, 2 butir); sw.js CACHE_NAME → darrell-soft-v321; eslint 0 error pada 9 file berubah; tsc: file berubah bersih (error tsc hanya di file lama lainnya — subscribeRealtime 2-arg pre-existing, folder backups).
+- CATATAN: belum di-deploy — menunggu perintah deploy eksplisit owner (v321 siap).
+
+Stage Summary: Paket Basic, Pro, dan Premium kini punya dropdown durasi langganan — 1 Bulan, 3 Bulan (Diskon 5%), 6 Bulan (Diskon 10%), 12 Bulan (Diskon 15%) — di halaman Pilih Paket, Konfirmasi, saat perpanjang di Langganan Saya, dan sebagai preview harga tier di Kelola Paket admin. Harga total dihitung server (beku saat tagihan dibuat), masa berlaku ikut durasi (3/6/12 bulan = 90/180/360 hari), dan approval admin menambah endDate sesuai durasi yang dibayar (terverifikasi +90 hari). Paket Semi Basic tetap tanpa dropdown (durasi tetap 15 hari) dan kini TIDAK dapat diperpanjang dengan paket yang sama — UI menampilkan pesan jelas dan mengarahkan memilih paket lain, server menolak 403. v321 siap deploy.
+
+---
 Task ID: 159
 Agent: Main
 Task: "lanjutkan, deploy ke www.darrellsoft.com. vcp_82u6..."

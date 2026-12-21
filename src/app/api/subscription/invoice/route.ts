@@ -32,6 +32,16 @@ import {
   INVOICE_STATUS,
   SUB_STATUS,
 } from '@/lib/subscription'
+import {
+  DURATION_TIERS,
+  getDurationTier,
+  isValidMonths,
+  planEligibleForDuration,
+  tierDurationDays,
+  tierLabel,
+  tierOriginal,
+  tierTotal,
+} from '@/lib/subscription-format'
 
 export const dynamic = 'force-dynamic'
 
@@ -51,10 +61,40 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Paket belum dipilih' }, { status: 400 })
     }
 
+    // Task 160 — durasi langganan (bulan): 1 | 3 | 6 | 12. Default 1 bulan.
+    // 3 bulan = diskon 5%, 6 bulan = 10%, 12 bulan = 15% (tier fix, tidak diatur admin).
+    const rawMonths = body?.months
+    const months =
+      rawMonths === undefined || rawMonths === null || rawMonths === ''
+        ? 1
+        : typeof rawMonths === 'string'
+          ? Number(rawMonths)
+          : rawMonths
+    if (!isValidMonths(months)) {
+      return NextResponse.json(
+        { error: `Durasi tidak valid — pilihan yang tersedia: ${DURATION_TIERS.map((t) => t.months).join(', ')} bulan.` },
+        { status: 400 },
+      )
+    }
+
     const plan = await db.subscriptionPlan.findUnique({ where: { id: planId } })
     if (!plan || !plan.isActive) {
       return NextResponse.json({ error: 'Paket tidak tersedia atau tidak aktif' }, { status: 400 })
     }
+
+    // Durasi > 1 bulan hanya utk paket berbayar selain Semi Basic (slug "trial") —
+    // Semi Basic durasinya tetap dan tidak bisa diperpanjang dgn paket yang sama.
+    if (months > 1 && !planEligibleForDuration(plan)) {
+      return NextResponse.json(
+        { error: `Paket ${plan.name} tidak tersedia dgn durasi ${months} bulan — durasi paket ini tetap.` },
+        { status: 400 },
+      )
+    }
+
+    const tier = getDurationTier(months)
+    const effDurationDays = tierDurationDays(plan.durationDays, months)
+    const baseTotal = tierOriginal(plan.monthlyPrice, months) // harga normal N bulan (sebelum diskon durasi)
+    const discountedTotal = tierTotal(plan.monthlyPrice, months) // setelah diskon durasi
 
     const settings = await getPaymentSettings()
     const now = new Date()
@@ -138,8 +178,11 @@ export async function POST(request: NextRequest) {
         name: plan.name,
         slug: plan.slug,
         features: JSON.parse(plan.features || '[]'),
-        durationDays: plan.durationDays,
+        durationDays: effDurationDays, // Task 160: durasi efektif (base × months) — dipakai approval utk endDate
         maxAccounts: plan.maxAccounts,
+        months: tier.months,
+        discountPct: tier.discountPct,
+        baseTotal,
       }
 
       // ===== 4A. Paket GRATIS (harga 0) → aktifkan langsung tanpa pembayaran =====
@@ -179,7 +222,11 @@ export async function POST(request: NextRequest) {
 
       // ===== 4B. Paket berbayar → alokasi kode unik + nominal final beku =====
       const uniqueCode = await allocateUniqueCode(tx)
-      const amount = plan.monthlyPrice + (uniqueCode ?? 0)
+      // Task 160: nominal = total N bulan SETELAH diskon durasi + kode unik — dihitung server, beku.
+      const amount = discountedTotal + (uniqueCode ?? 0)
+      // Strikethrough utk durasi > 1 bulan = harga normal N bulan (menyorot diskon durasi);
+      // utk 1 bulan tetap pakai originalPrice paket (harga coret lama).
+      const originalSnapshot = months > 1 ? baseTotal : plan.originalPrice
 
       const invoice = await tx.subscriptionInvoice.create({
         data: {
@@ -188,9 +235,9 @@ export async function POST(request: NextRequest) {
           planId: plan.id,
           subscriptionId: sub.id,
           planName: plan.name,
-          amount, // BEKU = harga + kode unik — tidak ikut perubahan harga paket
+          amount, // BEKU = total diskon + kode unik — tidak ikut perubahan harga paket
           uniqueCode,
-          originalPrice: plan.originalPrice,
+          originalPrice: originalSnapshot,
           planSnapshot: JSON.stringify(snapshot),
           status: INVOICE_STATUS.MENUNGGU_PEMBAYARAN,
           dueDate,
@@ -210,7 +257,8 @@ export async function POST(request: NextRequest) {
         // BELUM pernah aktif (pendaftar baru); akun aktif/kedaluwarsa tidak
         // disentuh di sini — perpanjangan tetap melalui approval admin agar
         // akses tidak bisa diperpanjang tanpa pembayaran terverifikasi.
-        const accessEnd = new Date(now.getTime() + plan.durationDays * 24 * 3600_000)
+        // Task 160: durasi efektif ikut jumlah bulan yang dipilih (mis. 3 bulan = 90 hari).
+        const accessEnd = new Date(now.getTime() + effDurationDays * 24 * 3600_000)
         await setAccessValidUntil(tx, user.id, accessEnd)
       }
 
@@ -229,8 +277,10 @@ export async function POST(request: NextRequest) {
     }
 
     if ('trialUsed' in result && result.trialUsed) {
+      // Task 160 — permintaan owner: pesan menyebut aturan perpanjangan Semi Basic
+      // secara eksplisit (paket trial/Semi Basic tidak bisa diperpanjang dgn paket sama).
       return NextResponse.json(
-        { error: 'Paket Trial hanya dapat dipilih satu kali untuk setiap akun. Silakan pilih paket berbayar untuk melanjutkan.' },
+        { error: `Paket ${plan.name} hanya dapat dipilih satu kali dan TIDAK dapat diperpanjang dengan paket yang sama. Silakan pilih paket lain (Basic, Pro, atau Premium) untuk melanjutkan.` },
         { status: 403 },
       )
     }
@@ -249,6 +299,7 @@ export async function POST(request: NextRequest) {
     const invoice = result.invoice!
 
     // ===== Audit + notifikasi (non-fatal, di luar transaksi) =====
+    const durationSuffix = months > 1 ? ` — ${tierLabel(months)} (Diskon ${tier.discountPct}%)` : ''
     await addAuditLog({
       userId: user.id,
       subscriptionId: sub.id,
@@ -256,7 +307,7 @@ export async function POST(request: NextRequest) {
       action: 'invoice_created',
       newStatus: invoice.status,
       performedBy: user.id,
-      notes: `Tagihan ${invoiceNumber} — ${plan.name} Rp ${invoice.amount.toLocaleString('id-ID')}${typeof invoice.uniqueCode === 'number' ? ` (kode unik ${String(invoice.uniqueCode).padStart(3, '0')})` : ''}${isPlanChange ? ' (ganti paket)' : ''}`,
+      notes: `Tagihan ${invoiceNumber} — ${plan.name}${durationSuffix} Rp ${invoice.amount.toLocaleString('id-ID')}${typeof invoice.uniqueCode === 'number' ? ` (kode unik ${String(invoice.uniqueCode).padStart(3, '0')})` : ''}${isPlanChange ? ' (ganti paket)' : ''}`,
     })
 
     if ('freeActivated' in result && result.freeActivated) {
@@ -290,7 +341,7 @@ export async function POST(request: NextRequest) {
       await addNotification({
         userId: '',
         title: 'Tagihan Baru Dibuat',
-        body: `Tagihan ${invoiceNumber} — paket ${plan.name}. Menunggu pembayaran pelanggan.`,
+        body: `Tagihan ${invoiceNumber} — paket ${plan.name}${durationSuffix} (${effDurationDays} hari). Menunggu pembayaran pelanggan.`,
         type: 'payment',
         link: '/panel-admin/pembayaran?tab=verifikasi',
       })
@@ -302,7 +353,7 @@ export async function POST(request: NextRequest) {
         id: invoice.id,
         invoiceNumber: invoice.invoiceNumber,
         amount: invoice.amount,
-        basePrice: plan.monthlyPrice,
+        basePrice: discountedTotal,
         uniqueCode: invoice.uniqueCode,
         originalPrice: invoice.originalPrice,
         planName: invoice.planName,
@@ -310,6 +361,9 @@ export async function POST(request: NextRequest) {
         dueDate: invoice.dueDate,
         isPlanChange: invoice.isPlanChange,
         freeActivated: 'freeActivated' in result && result.freeActivated,
+        months: tier.months,
+        discountPct: tier.discountPct,
+        durationDays: effDurationDays,
       },
     })
   } catch (error) {

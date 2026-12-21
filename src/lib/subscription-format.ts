@@ -61,3 +61,60 @@ export function formatDuration(days: number): string {
   }
   return `${days} hari`;
 }
+
+// ===== TIER DURASI LANGGANAN (Task 160 — permintaan owner) =====
+// Paket Basic / Pro / Premium bisa dibeli dlm durasi panjang dgn diskon:
+// 3 bulan (5%), 6 bulan (10%), 12 bulan (15%). Paket Semi Basic (slug "trial")
+// TIDAK punya dropdown — durasinya tetap (15 hari) dan tidak bisa diperpanjang
+// dgn paket yang sama.
+export interface DurationTier {
+  months: number;
+  discountPct: number;
+}
+
+export const DURATION_TIERS: DurationTier[] = [
+  { months: 1, discountPct: 0 },
+  { months: 3, discountPct: 5 },
+  { months: 6, discountPct: 10 },
+  { months: 12, discountPct: 15 },
+];
+
+export function getDurationTier(months: number): DurationTier {
+  return DURATION_TIERS.find((t) => t.months === months) ?? DURATION_TIERS[0];
+}
+
+export function isValidMonths(n: unknown): n is number {
+  return typeof n === "number" && Number.isInteger(n) && DURATION_TIERS.some((t) => t.months === n);
+}
+
+/** Total harga paket utk N bulan SETELAH diskon durasi (dibulatkan ke rupiah). */
+export function tierTotal(monthlyPrice: number, months: number): number {
+  const tier = getDurationTier(months);
+  return Math.round(monthlyPrice * tier.months * (1 - tier.discountPct / 100));
+}
+
+/** Harga normal N bulan (SEBELUM diskon durasi) — tampil dicoret. */
+export function tierOriginal(monthlyPrice: number, months: number): number {
+  return Math.round(monthlyPrice * getDurationTier(months).months);
+}
+
+/** Masa berlaku efektif N bulan (durasi dasar paket × N bulan). */
+export function tierDurationDays(baseDurationDays: number, months: number): number {
+  return Math.round(baseDurationDays * getDurationTier(months).months);
+}
+
+/** Label singkat: 1 → "1 Bulan", 12 → "12 Bulan". */
+export function tierLabel(months: number): string {
+  return `${getDurationTier(months).months} Bulan`;
+}
+
+/** Label + diskon utk dropdown: "3 Bulan (Diskon 5%)" / "1 Bulan". */
+export function tierOptionLabel(months: number): string {
+  const tier = getDurationTier(months);
+  return tier.discountPct > 0 ? `${tier.months} Bulan (Diskon ${tier.discountPct}%)` : `${tier.months} Bulan`;
+}
+
+/** Apakah paket ini mendapat dropdown durasi — semua paket berbayar KECUALI Semi Basic (slug trial). */
+export function planEligibleForDuration(plan: { slug: string; monthlyPrice: number }): boolean {
+  return plan.monthlyPrice > 0 && plan.slug !== "trial";
+}

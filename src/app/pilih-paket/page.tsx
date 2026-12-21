@@ -15,11 +15,29 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { StepIndicator } from '@/components/darrellsoft/step-indicator'
 import { SiteFooter } from '@/components/darrellsoft/site-footer'
 import { useSession } from '@/hooks/use-session'
 import { apiFetch } from '@/lib/subscription-client'
-import { formatRupiah, formatDuration, formatUniqueCode } from '@/lib/subscription-format'
+import {
+  DURATION_TIERS,
+  formatRupiah,
+  formatDuration,
+  formatUniqueCode,
+  getDurationTier,
+  planEligibleForDuration,
+  tierDurationDays,
+  tierOptionLabel,
+  tierOriginal,
+  tierTotal,
+} from '@/lib/subscription-format'
 import {
   AlertTriangle,
   ArrowRight,
@@ -114,6 +132,9 @@ export default function PilihPaketPage() {
   const [plansError, setPlansError] = useState<string | null>(null)
   const [myData, setMyData] = useState<MyData | null>(null)
   const [showCompare, setShowCompare] = useState(false)
+  // Task 160 — durasi terpilih per paket (bulan): default 1 bulan. Dropdown 3/6/12
+  // bulan hanya tampil utk paket berbayar non-Semi Basic (slug trial).
+  const [monthsByPlan, setMonthsByPlan] = useState<Record<string, number>>({})
 
   // Guard: belum login → login dengan next (admin/superadmin tetap boleh melihat)
   useEffect(() => {
@@ -202,7 +223,9 @@ export default function PilihPaketPage() {
       router.push('/login?next=/pilih-paket')
       return
     }
-    router.push(`/konfirmasi-paket?planId=${plan.id}`)
+    // Task 160: ikutkan durasi terpilih (default 1 bulan) ke halaman konfirmasi
+    const months = planEligibleForDuration(plan) ? (monthsByPlan[plan.id] ?? 1) : 1
+    router.push(`/konfirmasi-paket?planId=${plan.id}&months=${months}`)
   }
 
   return (
@@ -318,6 +341,8 @@ export default function PilihPaketPage() {
                   key={plan.id}
                   plan={plan}
                   trialBlocked={plan.slug === 'trial' && trialUsed}
+                  months={planEligibleForDuration(plan) ? (monthsByPlan[plan.id] ?? 1) : 1}
+                  onMonthsChange={(id, m) => setMonthsByPlan((prev) => ({ ...prev, [id]: m }))}
                   onSelect={() => handlePilih(plan)}
                 />
               ))}
@@ -418,15 +443,26 @@ export default function PilihPaketPage() {
 function PlanCard({
   plan,
   trialBlocked,
+  months,
+  onMonthsChange,
   onSelect,
 }: {
   plan: Plan
   trialBlocked: boolean
+  months: number
+  onMonthsChange: (planId: string, months: number) => void
   onSelect: () => void
 }) {
   const isTrial = plan.slug === 'trial'
   const isFree = plan.monthlyPrice <= 0
   const disc = discountPercent(plan.monthlyPrice, plan.originalPrice)
+  // Task 160 — dropdown durasi (1/3/6/12 bulan) hanya utk paket berbayar non-Semi Basic.
+  // Paket Semi Basic tetap tanpa dropdown — durasinya tetap & tidak bisa diperpanjang sama.
+  const eligible = planEligibleForDuration(plan)
+  const tier = getDurationTier(months)
+  const effDays = tierDurationDays(plan.durationDays, months)
+  const total = tierTotal(plan.monthlyPrice, months)
+  const originalTotal = tierOriginal(plan.monthlyPrice, months)
 
   return (
     <Card
@@ -450,13 +486,27 @@ function PlanCard({
         </div>
         <p className="mt-1 min-h-[40px] text-xs text-muted-foreground">{plan.description}</p>
 
+        {/* Harga — ikut durasi terpilih (total N bulan setelah diskon durasi) */}
         <div className="mt-4 flex items-end gap-2">
           <span className="text-3xl font-extrabold tracking-tight">
-            {isFree ? 'Gratis' : formatRupiah(plan.monthlyPrice)}
+            {isFree ? 'Gratis' : formatRupiah(total)}
           </span>
-          {!isFree && <span className="pb-1 text-sm text-muted-foreground">/bulan</span>}
+          {!isFree && (
+            <span className="pb-1 text-sm text-muted-foreground">
+              {months > 1 ? `total ${months} bulan` : '/bulan'}
+            </span>
+          )}
         </div>
-        {plan.originalPrice && plan.originalPrice > plan.monthlyPrice && (
+        {eligible && months > 1 && (
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <span className="text-sm text-muted-foreground line-through">{formatRupiah(originalTotal)}</span>
+            <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100 dark:bg-amber-900/40 dark:text-amber-300">
+              Diskon {tier.discountPct}%
+            </Badge>
+            <span className="text-xs text-muted-foreground">≈ {formatRupiah(Math.round(total / months))}/bulan</span>
+          </div>
+        )}
+        {(!eligible || months === 1) && plan.originalPrice && plan.originalPrice > plan.monthlyPrice && (
           <div className="mt-1 flex items-center gap-2">
             <span className="text-sm text-muted-foreground line-through">{formatRupiah(plan.originalPrice)}</span>
             {disc && (
@@ -464,6 +514,28 @@ function PlanCard({
                 Hemat {disc}%
               </Badge>
             )}
+          </div>
+        )}
+
+        {/* Task 160 — dropdown durasi: 1 Bulan, 3 Bulan (Diskon 5%), 6 Bulan (Diskon 10%), 12 Bulan (Diskon 15%) */}
+        {eligible && (
+          <div className="mt-4 space-y-1.5">
+            <p className="text-xs font-medium text-muted-foreground">Pilih durasi langganan:</p>
+            <Select
+              value={String(months)}
+              onValueChange={(v) => onMonthsChange(plan.id, Number(v))}
+            >
+              <SelectTrigger className="w-full" aria-label={`Durasi langganan paket ${plan.name}`}>
+                <SelectValue placeholder="Pilih durasi" />
+              </SelectTrigger>
+              <SelectContent>
+                {DURATION_TIERS.map((t) => (
+                  <SelectItem key={t.months} value={String(t.months)}>
+                    {tierOptionLabel(t.months)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         )}
 
@@ -481,7 +553,7 @@ function PlanCard({
             <Users className="h-3.5 w-3.5" /> Maks {plan.maxAccounts} akun pengguna
           </div>
           <div className="flex items-center gap-2">
-            <CalendarClock className="h-3.5 w-3.5" /> Masa berlaku {formatDuration(plan.durationDays)} per
+            <CalendarClock className="h-3.5 w-3.5" /> Masa berlaku {formatDuration(effDays)} per
             pembayaran
           </div>
         </div>

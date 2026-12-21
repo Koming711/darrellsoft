@@ -82,6 +82,7 @@ type Invoice = {
   dueDate: string
   isPlanChange: boolean
   createdAt: string
+  planSnapshot?: string
   plan: { name: string; features: string[]; durationDays: number; maxAccounts: number }
 }
 
@@ -212,6 +213,35 @@ function PembayaranContent() {
       ? invoice.amount - invoice.uniqueCode
       : invoice.amount
     : 0
+
+  // Task 160 — durasi tagihan dari planSnapshot (base × months). Snapshot lama
+  // (sebelum fitur) tetap aman: pakai durasi dasar paket.
+  const invMonths = (() => {
+    if (!invoice?.planSnapshot) return 1
+    try {
+      const snap = JSON.parse(invoice.planSnapshot) as { months?: unknown; durationDays?: unknown }
+      if (typeof snap.months === 'number' && snap.months > 0) return snap.months
+    } catch { /* abaikan */ }
+    return 1
+  })()
+  const invDiscountPct = (() => {
+    if (!invoice?.planSnapshot) return 0
+    try {
+      const snap = JSON.parse(invoice.planSnapshot) as { discountPct?: unknown }
+      if (typeof snap.discountPct === 'number') return snap.discountPct
+    } catch { /* abaikan */ }
+    return 0
+  })()
+  const invDurationDays = (() => {
+    if (!invoice) return 0
+    if (invoice.planSnapshot) {
+      try {
+        const snap = JSON.parse(invoice.planSnapshot) as { durationDays?: unknown }
+        if (typeof snap.durationDays === 'number' && snap.durationDays > 0) return snap.durationDays
+      } catch { /* abaikan */ }
+    }
+    return invoice.plan.durationDays
+  })()
 
   // Polling otomatis: selama tagihan belum selesai, periksa status tiap 10 detik.
   // Begitu admin MENYETUJUI pembayaran, halaman otomatis berpindah ke
@@ -459,11 +489,20 @@ function PembayaranContent() {
                   <div className="space-y-2 rounded-lg border p-4">
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">Paket</span>
-                      <span className="font-medium">{invoice.planName}</span>
+                      <span className="font-medium">
+                        {invoice.planName}
+                        {invMonths > 1 && (
+                          <span className="ml-1.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
+                            {invMonths} Bulan{invDiscountPct > 0 ? ` (Diskon ${invDiscountPct}%)` : ''}
+                          </span>
+                        )}
+                      </span>
                     </div>
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">Durasi</span>
-                      <span>{invoice.plan.durationDays} hari</span>
+                      <span>
+                        {invDurationDays} hari{invMonths > 1 ? ` (${invMonths} bulan)` : ''}
+                      </span>
                     </div>
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">Harga paket</span>

@@ -53,16 +53,28 @@ export async function GET(request: NextRequest) {
     ])
 
     // Serialisasi ringan
-    const invoicesSafe = invoices.map((inv) => ({
+    const invoicesSafe = invoices.map((inv) => {
+      // Task 160: ekstrak months/discountPct dari snapshot utk label durasi di daftar tagihan
+      let invMonths: number | null = null
+      let invDiscountPct: number | null = null
+      try {
+        const snap = JSON.parse(inv.planSnapshot || '{}') as { months?: unknown; discountPct?: unknown }
+        if (typeof snap.months === 'number' && snap.months > 0) invMonths = snap.months
+        if (typeof snap.discountPct === 'number') invDiscountPct = snap.discountPct
+      } catch { /* snapshot rusak → tanpa label durasi */ }
+      return {
       ...inv,
       planSnapshot: undefined,
+      months: invMonths,
+      discountPct: invDiscountPct,
       status: derivedInvoiceStatus(inv),
       payments: payments.filter((p) => p.invoiceId === inv.id).map((p) => ({
         ...p,
         proofFileUrl: p.proofFileUrl ? 'present' : '', // jangan kirim base64 besar dalam list
         hasProof: !!p.proofFileUrl,
       })),
-    }))
+      }
+    })
 
     // PERMINTAAN OWNER (Task 107): nama paket tampil di beranda juga selagi
     // MENUNGGU VERIFIKASI — utk pendaftar baru sub.planId masih null (diset saat
@@ -78,6 +90,10 @@ export async function GET(request: NextRequest) {
         ...sub,
         planName: sub.plan?.name ?? null,
         planPrice: sub.plan?.monthlyPrice ?? null,
+        // Task 160: slug + durasi dasar paket — dipakai Langganan Saya utk dropdown
+        // durasi perpanjang (paket berbayar non-trial) & blok perpanjang Semi Basic.
+        planSlug: sub.plan?.slug ?? null,
+        planDurationDays: sub.plan?.durationDays ?? null,
         status,
         daysLeft: subscriptionDaysLeft(sub.endDate),
       },

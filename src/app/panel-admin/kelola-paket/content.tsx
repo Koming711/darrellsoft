@@ -32,6 +32,20 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { authFetch } from '@/lib/auth-fetch'
+import {
+  DURATION_TIERS,
+  formatRupiah,
+  tierDurationDays,
+  tierOptionLabel,
+  tierTotal,
+} from '@/lib/subscription-format'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { toast } from 'sonner'
 import {
   Check,
@@ -99,6 +113,9 @@ export function KelolaPaketContent() {
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState<Plan | null>(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
+  // Task 160 — preview harga per durasi (dropdown di kartu): 1 bulan default.
+  // Paket Basic/Pro/Premium berbayar punya tier 3/6/12 bulan dgn diskon 5/10/15%.
+  const [previewMonths, setPreviewMonths] = useState<Record<string, number>>({})
 
   const load = useCallback(async () => {
     try {
@@ -304,6 +321,39 @@ export function KelolaPaketContent() {
                     </div>
                   )}
                 </div>
+
+                {/* Task 160 — dropdown harga per durasi (pelanggan memilih 1/3/6/12 bulan
+                    saat beli; diskon tier fix: 3=5%, 6=10%, 12=15%). Paket Semi Basic
+                    (slug trial) tanpa dropdown — durasi tetap & tak bisa diperpanjang sama. */}
+                {p.monthlyPrice > 0 && p.slug !== 'trial' ? (
+                  <div className="mt-2.5">
+                    <Select
+                      value={String(previewMonths[p.id] ?? 1)}
+                      onValueChange={(v) => setPreviewMonths((prev) => ({ ...prev, [p.id]: Number(v) }))}
+                    >
+                      <SelectTrigger className="h-8 w-full text-xs" aria-label={`Harga per durasi paket ${p.name}`}>
+                        <SelectValue placeholder="Pilih durasi" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {DURATION_TIERS.map((t) => (
+                          <SelectItem key={t.months} value={String(t.months)} className="text-xs">
+                            {tierOptionLabel(t.months)} — {rupiah(tierTotal(p.monthlyPrice, t.months))}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {(previewMonths[p.id] ?? 1) > 1 && (
+                      <p className="mt-1 text-[10px] text-muted-foreground">
+                        Masa berlaku {tierDurationDays(p.durationDays, previewMonths[p.id] ?? 1)} hari per pembayaran —
+                        dipilih pelanggan saat beli/perpanjang.
+                      </p>
+                    )}
+                  </div>
+                ) : p.slug === 'trial' ? (
+                  <p className="mt-2.5 rounded-lg bg-muted/60 px-2.5 py-1.5 text-[10px] text-muted-foreground">
+                    Durasi tetap {p.durationDays} hari — paket ini tidak dapat diperpanjang dengan paket yang sama.
+                  </p>
+                ) : null}
 
                 <ul className="mt-3 space-y-1.5">
                   {(p.features ?? []).slice(0, 6).map((f, i) => (

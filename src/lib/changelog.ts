@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-12-20-v320'
+export const CURRENT_VERSION = '2026-12-21-v321'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,24 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-12-21-v321',
+    date: { id: '21 Desember 2026', en: '21 December 2026' },
+    title: {
+      id: 'Durasi Langganan 3/6/12 Bulan dengan Diskon untuk Basic, Pro & Premium',
+      en: '3/6/12-Month Subscription Durations with Discounts for Basic, Pro & Premium',
+    },
+    items: [
+      {
+        id: 'Paket Basic, Pro, dan Premium kini punya dropdown durasi langganan: 1 Bulan, 3 Bulan (Diskon 5%), 6 Bulan (Diskon 10%), dan 12 Bulan (Diskon 15%). Harga total langsung menyesuaikan durasi yang dipilih, masa berlaku ikut diperpanjang (mis. 3 bulan = 90 hari), dan dropdown juga tersedia saat perpanjang langganan di halaman Langganan Saya.',
+        en: 'Basic, Pro, and Premium plans now have a duration dropdown: 1 Month, 3 Months (5% off), 6 Months (10% off), and 12 Months (15% off). The total price instantly follows the chosen duration, validity extends accordingly (e.g. 3 months = 90 days), and the same dropdown appears when renewing on the My Subscription page.',
+      },
+      {
+        id: 'Paket Semi Basic tetap tanpa dropdown (durasi tetap 15 hari) dan sekarang jelas tidak dapat diperpanjang dengan paket yang sama — saat diklik muncul pesan "Paket Semi Basic tidak dapat diperpanjang dengan paket yang sama" yang mengarahkan memilih paket lain (Basic, Pro, atau Premium).',
+        en: 'The Semi Basic plan stays without a dropdown (fixed 15-day duration) and is now clearly non-renewable with the same package — clicking shows the message "Semi Basic cannot be renewed with the same package" directing you to pick another plan (Basic, Pro, or Premium).',
+      },
+    ],
+  },
   {
     version: '2026-12-20-v320',
     date: { id: '20 Desember 2026', en: '20 December 2026' },

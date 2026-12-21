@@ -785,7 +785,15 @@ export async function reviewPayment(
     // Perpanjangan dari tanggal berakhir tercatat HANYA bila: paket sama, belum berakhir, tidak ditangguhkan
     const extendFromEnd = !isPlanChange && !subSuspended && endStillFuture
     const base = extendFromEnd && sub.endDate ? new Date(sub.endDate) : now
-    const durationDays = plan?.durationDays ?? 30
+    // Task 160: durasi efektif diambil dari planSnapshot tagihan (base × months yang dibayar,
+    // mis. Basic 3 bulan = 90 hari) — bukan durasi dasar paket, dan beku saat tagihan dibuat.
+    // Snapshot lama (sebelum fitur ini) sudah selalu menyimpan durationDays, jadi kompatibel.
+    let snapDurationDays = 0
+    try {
+      const snap = JSON.parse(invoice.planSnapshot || '{}') as { durationDays?: unknown }
+      if (typeof snap.durationDays === 'number' && snap.durationDays > 0) snapDurationDays = snap.durationDays
+    } catch { /* snapshot rusak → fallback ke plan */ }
+    const durationDays = snapDurationDays || plan?.durationDays || 30
     const newEnd = new Date(base.getTime() + durationDays * DAY_MS)
     const graceEnd = new Date(newEnd.getTime() + graceDays * DAY_MS)
     const newStart = extendFromEnd && sub.startDate ? sub.startDate : now

@@ -16,6 +16,13 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -27,6 +34,13 @@ import { getAuthUser } from '@/lib/auth'
 import { subscribeRealtime, type RealtimeNotification } from '@/lib/realtime-client'
 import { authFetch } from '@/lib/auth-fetch'
 import { apiFetch, SubscriptionApiError } from '@/lib/subscription-client'
+import {
+  DURATION_TIERS,
+  planEligibleForDuration,
+  tierDurationDays,
+  tierOptionLabel,
+  tierTotal,
+} from '@/lib/subscription-format'
 import { toast } from 'sonner'
 import {
   AlertTriangle,
@@ -86,6 +100,9 @@ interface SubData {
   status: string
   planId?: string | null
   planName?: string | null
+  planSlug?: string | null
+  planPrice?: number | null
+  planDurationDays?: number | null
   startDate?: string | null
   endDate?: string | null
   daysLeft?: number | null
@@ -101,6 +118,8 @@ interface InvoiceItem {
   dueDate: string
   createdAt: string
   isPlanChange: boolean
+  months?: number | null
+  discountPct?: number | null
   payments: PaymentItem[]
 }
 
@@ -142,6 +161,8 @@ export default function LanggananSayaPage() {
   const [proofLoading, setProofLoading] = useState(false)
   // Perpanjang langganan — true selagi tagihan perpanjangan dibuat (klik → langsung pembayaran)
   const [renewing, setRenewing] = useState(false)
+  // Task 160 — durasi perpanjangan (bulan): 1 default; 3/6/12 dgn diskon utk paket berbayar non-trial
+  const [renewMonths, setRenewMonths] = useState(1)
 
   const load = useCallback(async () => {
     if (!getAuthUser()) {
@@ -216,7 +237,10 @@ export default function LanggananSayaPage() {
 
   // ===== PERPANJANG LANGGGAN (permintaan owner) — klik → LANGSUNG masuk halaman
   // pembayaran utk paket yang sedang dipakai (tagihan dibuat via POST
-  // /api/subscription/invoice {planId}); "Ganti Paket" tetap ke /pilih-paket.
+  // /api/subscription/invoice {planId, months}); "Ganti Paket" tetap ke /pilih-paket.
+  // Task 160: paket berbayar non-Semi Basic bisa memilih durasi 3/6/12 bulan (diskon);
+  // paket Semi Basic (slug trial) TIDAK bisa diperpanjang dgn paket yang sama —
+  // klik menampilkan pesan jelas dan mengarahkan ke pilih paket lain.
   // Server menolak (403) bila jendela perpanjangan belum terbuka (>7 hari sebelum
   // berakhir) — pesan server ditampilkan apa adanya; 409 tagihan terbuka →
   // langsung diarahkan ke halaman pembayaran tagihan tersebut.
@@ -229,11 +253,19 @@ export default function LanggananSayaPage() {
       router.push('/pilih-paket')
       return
     }
+    // Task 160 — PERMINTAAN OWNER: Semi Basic tidak bisa diperpanjang dgn paket yang sama.
+    if (subscription?.planSlug === 'trial') {
+      toast.error(
+        `Paket ${subscription.planName ?? 'Semi Basic'} tidak dapat diperpanjang dengan paket yang sama. Silakan pilih paket lain (Basic, Pro, atau Premium) untuk melanjutkan.`,
+        { duration: 7000 },
+      )
+      return
+    }
     setRenewing(true)
     try {
       const res = await apiFetch<{ invoice?: { id: string; planName?: string; freeActivated?: boolean } }>(
         '/api/subscription/invoice',
-        { json: { planId } },
+        { json: { planId, months: renewMonths } },
       )
       if (res.invoice?.freeActivated) {
         // Paket harga 0 → langsung aktif tanpa pembayaran
@@ -270,6 +302,15 @@ export default function LanggananSayaPage() {
   const status = subscription?.status ?? 'belum_aktif'
   const meta = SUB_META[status] ?? SUB_META.belum_aktif
   const openInvoice = invoices.find((i) => i.status === 'menunggu_pembayaran' || i.status === 'menunggu_verifikasi')
+
+  // Task 160 — paket saat ini dapat memakai dropdown durasi perpanjang?
+  const renewEligible =
+    !!subscription?.planSlug &&
+    subscription.planSlug !== 'trial' &&
+    (subscription.planPrice ?? 0) > 0 &&
+    !!subscription.planDurationDays
+  const renewEffDays = subscription?.planDurationDays ? tierDurationDays(subscription.planDurationDays, renewMonths) : 0
+  const renewTotal = subscription?.planPrice ? tierTotal(subscription.planPrice, renewMonths) : 0
 
   // ===== KUITANSI =====
   const ReceiptDialog = () => {
@@ -419,6 +460,30 @@ export default function LanggananSayaPage() {
                         </div>
                       </div>
                       <div className="flex flex-col gap-2">
+                        {renewEligible && (
+                          <div className="space-y-1">
+                            <Select value={String(renewMonths)} onValueChange={(v) => setRenewMonths(Number(v))}>
+                              <SelectTrigger
+                                className="w-[210px]"
+                                aria-label="Durasi perpanjangan langganan"
+                              >
+                                <SelectValue placeholder="Pilih durasi" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {DURATION_TIERS.map((t) => (
+                                  <SelectItem key={t.months} value={String(t.months)}>
+                                    {tierOptionLabel(t.months)}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            {renewMonths > 1 && (
+                              <p className="text-[11px] text-muted-foreground">
+                                Total {`Rp ${Math.round(renewTotal).toLocaleString('id-ID')}`} — berlaku {renewEffDays} hari
+                              </p>
+                            )}
+                          </div>
+                        )}
                         <Button
                           className="gap-1.5 bg-emerald-600 hover:bg-emerald-700"
                           onClick={() => { void handlePerpanjangLangganan() }}
@@ -426,6 +491,11 @@ export default function LanggananSayaPage() {
                         >
                           {renewing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCcw className="h-4 w-4" />} Perpanjang Langganan
                         </Button>
+                        {subscription?.planSlug === 'trial' && (
+                          <p className="max-w-[220px] text-[11px] text-muted-foreground">
+                            Paket Semi Basic tidak dapat diperpanjang dengan paket yang sama — silakan pilih paket lain.
+                          </p>
+                        )}
                         <Button variant="outline" className="gap-1.5" asChild>
                           <Link href="/pilih-paket"><Repeat className="h-4 w-4" /> Ganti Paket</Link>
                         </Button>
@@ -505,6 +575,11 @@ export default function LanggananSayaPage() {
                                   <td className="px-4 py-3 font-mono text-xs">{inv.invoiceNumber}</td>
                                   <td className="px-4 py-3">
                                     {inv.planName}
+                                    {!!inv.months && inv.months > 1 && (
+                                      <span className="ml-1 text-[10px] font-medium text-amber-700 dark:text-amber-300">
+                                        · {inv.months} Bulan{inv.discountPct ? ` (-${inv.discountPct}%)` : ''}
+                                      </span>
+                                    )}
                                     {inv.isPlanChange && <span className="ml-1 text-[10px] text-sky-600">(ganti paket)</span>}
                                   </td>
                                   <td className="px-4 py-3">
