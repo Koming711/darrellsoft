@@ -1,4 +1,19 @@
 ---
+Task ID: 166
+Agent: Main
+Task: Owner: "kolom durasi di halaman pengguna dipindahin ke sebelah kanan kolom role"
+
+Work Log:
+- KONTEKS: penempatan ulang kolom Durasi di halaman Kelola Pengguna (Task 165) — owner minta kolom Durasi berada tepat di sebelah KANAN kolom Role.
+- UI (kelola-pelanggan/content.tsx): header th "Durasi" dipindah dari setelah "Tanggal Expired" → setelah "Role"; td durasi dipindah dari setelah td expired → setelah td Role. Urutan kolom kini: Nama, Email, No. HP, Perusahaan, Role, Durasi, Bergabung, Tanggal Expired, Aksi. Kartu mobile tidak berubah (baris Durasi tetap setelah tanggal expired).
+- VERSION BUMP v326: changelog.ts CURRENT_VERSION '2026-12-22-v326' + entri bilingual (1 butir); sw.js CACHE_NAME darrell-soft-v326.
+- eslint 2 file berubah (kelola-pelanggan/content.tsx, changelog.ts) = 0 error.
+- E2E (agent-browser via gateway :81, login admin sementara — hash dipulihkan): header tabel terverifikasi [Nama, Email, No. HP, Perusahaan, Role, Durasi, Bergabung, Tanggal Expired, Aksi]; kolom Durasi tepat di kanan Role, sel terisi benar ("121 bulan", "11 bulan", "-" utk tanpa langganan); mobile card tetap benar. Screenshot: download/demo-durasi-pengguna/03-desktop-v326.png.
+- CATATAN: v326 belum di-deploy — menunggu perintah deploy eksplisit owner (v323-v325 masih antri).
+
+Stage Summary: Kolom Durasi di halaman Kelola Pengguna kini tepat di kanan kolom Role sesuai permintaan owner; data & kartu mobile tidak berubah → v326 siap lokal, menunggu perintah deploy.
+
+---
 Task ID: 165
 Agent: Main
 Task: Owner: "dihalaman kelola pengguna, tambahkan kolom durasi"

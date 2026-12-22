@@ -870,10 +870,10 @@ export function KelolaPelangganContent() {
                   <th className="p-2">No. HP</th>
                   <th className="p-2">Perusahaan</th>
                   <th className="p-2">Role</th>
+                  {/* PERMINTAAN USER (Task 166): kolom Durasi dipindah ke sebelah kanan kolom Role */}
+                  <th className="p-2">Durasi</th>
                   <th className="p-2">Bergabung</th>
                   <th className="p-2">Tanggal Expired</th>
-                  {/* PERMINTAAN USER (Task 165): kolom Durasi — periode langganan pelanggan */}
-                  <th className="p-2">Durasi</th>
                   <th className="p-2 text-center">Aksi</th>
                 </tr>
               </thead>
@@ -924,13 +924,13 @@ export function KelolaPelangganContent() {
                             {u.role}
                           </Badge>
                         </td>
+                        {/* PERMINTAAN USER (Task 166): kolom Durasi tepat di kanan Role — periode langganan (start → end) */}
+                        <td className="p-2 text-xs text-muted-foreground">
+                          {u.durasiLabel ? <span className="font-semibold text-foreground">{u.durasiLabel}</span> : '-'}
+                        </td>
                         <td className="p-2 text-xs text-muted-foreground">{fmtDate(u.registeredAt)}</td>
                         <td className={cn('p-2 text-xs', expiryInfo(expiredTampil(u)).className)}>
                           {expiryInfo(expiredTampil(u)).text}
-                        </td>
-                        {/* PERMINTAAN USER (Task 165): kolom Durasi — periode langganan (start → end) */}
-                        <td className="p-2 text-xs text-muted-foreground">
-                          {u.durasiLabel ? <span className="font-semibold text-foreground">{u.durasiLabel}</span> : '-'}
                         </td>
                         <td className="p-2" onClick={(e) => e.stopPropagation()}>
                           <div className="flex items-center justify-center gap-1">

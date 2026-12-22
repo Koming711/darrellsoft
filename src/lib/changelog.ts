@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-12-22-v325'
+export const CURRENT_VERSION = '2026-12-22-v326'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,20 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-12-22-v326',
+    date: { id: '22 Desember 2026', en: '22 December 2026' },
+    title: {
+      id: 'Kolom Durasi di Kelola Pengguna Dipindah ke Sebelah Kanan Kolom Role',
+      en: 'Duration Column on Manage Users Moved Next to the Role Column',
+    },
+    items: [
+      {
+        id: 'Di halaman Kelola Pengguna, kolom Durasi kini berada tepat di sebelah kanan kolom Role (sebelumnya di sebelah kanan Tanggal Expired) — urutan kolom: Nama, Email, No. HP, Perusahaan, Role, Durasi, Bergabung, Tanggal Expired, Aksi.',
+        en: 'On the Manage Users page, the Duration column now sits directly to the right of the Role column (previously right of Expiry Date) — column order: Name, Email, Phone, Company, Role, Duration, Joined, Expiry Date, Actions.',
+      },
+    ],
+  },
   {
     version: '2026-12-22-v325',
     date: { id: '22 Desember 2026', en: '22 December 2026' },
