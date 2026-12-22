@@ -9,9 +9,10 @@ Work Log:
 - VERSION BUMP v326: changelog.ts CURRENT_VERSION '2026-12-22-v326' + entri bilingual (1 butir); sw.js CACHE_NAME darrell-soft-v326.
 - eslint 2 file berubah (kelola-pelanggan/content.tsx, changelog.ts) = 0 error.
 - E2E (agent-browser via gateway :81, login admin sementara — hash dipulihkan): header tabel terverifikasi [Nama, Email, No. HP, Perusahaan, Role, Durasi, Bergabung, Tanggal Expired, Aksi]; kolom Durasi tepat di kanan Role, sel terisi benar ("121 bulan", "11 bulan", "-" utk tanpa langganan); mobile card tetap benar. Screenshot: download/demo-durasi-pengguna/03-desktop-v326.png.
-- CATATAN: v326 belum di-deploy — menunggu perintah deploy eksplisit owner (v323-v325 masih antri).
+- DEPLOY (perintah owner, 22 Des 2026 21:18 WIB): bunx vercel deploy --prod --yes --project darrellsoft — sukses attempt-1 (CLI 69.7.0, build ±2m, Next 16.1.3, prisma swap otomatis ke postgresql Supabase via prepare-build.js). Production https://darrellsoft-r1pjl6jda-koming711s-projects.vercel.app → Aliased https://www.darrellsoft.com (inspect: VDaPerm4p3nXSKs7zQ3YDKiKnB9T). Deploy ini membawa v323 + v324 + v325 + v326 sekaligus.
+- VERIFIKASI PASCA-DEPLOY: /api/health 200 {"status":"ok","region":"sin1","bootedAt":"2026-12-22T14:18:05Z","instanceId":"bk25w998"} (instance baru = build baru); sw.js CACHE_NAME = 'darrell-soft-v326' (cache-buster ?v=326); homepage 200. v323-v326 kini LIVE di www.darrellsoft.com.
 
-Stage Summary: Kolom Durasi di halaman Kelola Pengguna kini tepat di kanan kolom Role sesuai permintaan owner; data & kartu mobile tidak berubah → v326 siap lokal, menunggu perintah deploy.
+Stage Summary: Kolom Durasi di halaman Kelola Pengguna kini tepat di kanan kolom Role sesuai permintaan owner; v323-v326 telah di-deploy produksi & terverifikasi (health 200 sin1, sw.js v326) di www.darrellsoft.com.
 
 ---
 Task ID: 165
