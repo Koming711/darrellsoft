@@ -8,6 +8,7 @@
 // Tanpa secret valid → 403.
 import { NextRequest, NextResponse } from 'next/server'
 import { runExpiryReminderSweep } from '@/lib/subscription-reminders'
+import { runExpiredWaReminderSweep } from '@/lib/expired-wa-reminders'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -26,7 +27,26 @@ export async function GET(request: NextRequest) {
     }
 
     const created = await runExpiryReminderSweep(true)
-    return NextResponse.json({ success: true, created, ranAt: new Date().toISOString() })
+
+    // PERMINTAAN OWNER: WA ajakan daftar/aktifkan kembali utk akun yang TIDAK
+    // diperpanjang — 7 & 30 hari setelah berakhir, ke nomor WhatsApp terdaftar.
+    let waSent = 0
+    let waFailed = 0
+    try {
+      const wa = await runExpiredWaReminderSweep(true)
+      waSent = wa.sent
+      waFailed = wa.failed
+    } catch (waErr) {
+      console.error('Cron expired-WA-reminders error:', waErr)
+    }
+
+    return NextResponse.json({
+      success: true,
+      created,
+      waSent,
+      waFailed,
+      ranAt: new Date().toISOString(),
+    })
   } catch (error) {
     console.error('Cron subscription-reminders error:', error)
     return NextResponse.json({ success: false, error: 'Cron gagal' }, { status: 500 })

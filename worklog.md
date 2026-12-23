@@ -1,4 +1,23 @@
 ---
+Task ID: 167
+Agent: Main
+Task: Owner: "buat akun yang tidak diperpanjang dikirim secara otomatis ke nomor whatsapp yang didaftar untuk ajakan daftar akun lagi. setelah 7 hari dan 30 hari dari expired. check and fix"
+
+Work Log:
+- KONTEKS: cek & buat pengingat WhatsApp OTOMATIS untuk akun yang TIDAK diperpanjang — dikirim ke nomor WhatsApp terdaftar pada 7 & 30 hari SETELAH langganan berakhir (ajakan aktifkan kembali / daftar akun lagi). CHECK: belum ada fitur ini — pengingat lama (lib/subscription-reminders) hanya notifikasi in-app h7/h3/h1/h0/habis tanpa WA & tanpa jadwal +7/+30 → dibuat baru.
+- LIB BARU (src/lib/expired-wa-reminders.ts): runExpiredWaReminderSweep() — langganan endDate dalam 45 hari ke belakang (tahan cron bolong) & sudah lewat; skip status ditangguhkan/dibatalkan/belum_aktif; skip yang sedang proses perpanjangan (ada tagihan menunggu_pembayaran/menunggu_verifikasi dibuat pada/setelah endDate); kind kumulatif: ≥7 hari → h7, ≥30 hari → h30; MAX 100 langganan/run (sisa ditangani run berikutnya).
+- PENERIMA & PENGIRIM: nomor WA terdaftar pemilik langganan (Pengguna.nomorHP, fallback CalonPembeli.nomorHP), dikirim nyata via sendWhatsAppMessage (Fonnte — Setting wa_api_key/wa_api_url, infrastruktur yang sama dengan OTP & lupa sandi). Pesan WA: ajakan aktifkan kembali (buka situs → pilih paket & bayar → aktif otomatis) + link daftar ulang https://www.darrellsoft.com/daftar.
+- IDEMPOTEN: marker = baris Notification refKey [ref:wa-exp-{h7|h30}:{plan}:{endDate}] — dibuat HANYA setelah WA sukses (kirim gagal → tanpa marker → otomatis dicoba ulang sweep berikutnya; tanpa duplikat). Marker sekaligus tampil sbg notifikasi in-app pelanggan & admin (jejak audit).
+- TRIGGER: /api/cron/subscription-reminders (cron harian Vercel 08:00 WIB, sudah ada) — route kini juga menjalankan sweep WA dan mengembalikan waSent/waFailed. Sweep fallback dashboard/per-user sengaja TIDAK mengirim WA agar jam kirim terprediksi.
+- VERSION BUMP v327: changelog.ts CURRENT_VERSION '2026-12-23-v327' + entri bilingual (1 butir); sw.js CACHE_NAME darrell-soft-v327.
+- eslint 3 file berubah (expired-wa-reminders.ts, cron/subscription-reminders/route.ts, changelog.ts) = 0 error.
+- E2E (lokal, mock gateway Fonnte di 127.0.0.1:3031 + 4 akun uji): Rina (expired 7 hari) & Citra (10 hari) → 1 WA h7; Budi (30 hari) → 2 WA (h7 + h30, kumulatif benar); Dedi (8 hari + tagihan menggantung) → 0 (skip benar). Nomor dinormalisasi 08xx → 628xx. RUN kedua: waSent 0, hit mock tetap 4 → idempoten. Marker ref benar di Notification. Data uji & mock dibersihkan; Setting WA dan .env dipulihkan byte-per-byte.
+- DEBUG NOTE: (1) restart dev dengan kill keras membuat cache Turbopack .next korup → banyak route API 404; fix rm -rf .next + restart. (2) Prisma SQLite menyimpan DateTime sbg INTEGER epoch ms — seed manual berformat TEXT ISO tidak kena filter lt/gte (aturan tipe SQLite); data uji dikonversi ke epoch ms. Keduanya lokal saja — produksi Postgres tidak terpengaruh.
+- CATATAN: v327 belum di-deploy — menunggu perintah deploy eksplisit owner.
+
+Stage Summary: Akun yang tidak diperpanjang kini otomatis di-WA-kan ajakan aktifkan kembali / daftar ulang ke nomor WhatsApp terdaftar pada 7 & 30 hari setelah langganan berakhir (idempoten, skip yang sedang proses perpanjang, gagal kirim otomatis retry) → v327 siap lokal, menunggu perintah deploy.
+
+---
 Task ID: 166
 Agent: Main
 Task: Owner: "kolom durasi di halaman pengguna dipindahin ke sebelah kanan kolom role"

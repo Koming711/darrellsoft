@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-12-22-v326'
+export const CURRENT_VERSION = '2026-12-23-v327'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,20 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-12-23-v327',
+    date: { id: '23 Desember 2026', en: '23 December 2026' },
+    title: {
+      id: 'WhatsApp Otomatis untuk Akun yang Tidak Diperpanjang',
+      en: 'Automatic WhatsApp for Non-Renewed Accounts',
+    },
+    items: [
+      {
+        id: 'Akun yang tidak diperpanjang kini otomatis menerima pesan WhatsApp ajakan aktifkan kembali / daftar akun lagi ke nomor WhatsApp yang didaftarkan — dikirim 7 hari dan 30 hari setelah masa langganan berakhir. Pesan hanya dikirim sekali per tahap (aman dari duplikat) dan otomatis berhenti bila akun diperpanjang.',
+        en: 'Non-renewed accounts now automatically receive a WhatsApp message inviting them to reactivate / register again, sent to the registered WhatsApp number — 7 days and 30 days after their subscription expired. Each stage is sent only once (duplicate-safe) and stops automatically once the account is renewed.',
+      },
+    ],
+  },
   {
     version: '2026-12-22-v326',
     date: { id: '22 Desember 2026', en: '22 December 2026' },
