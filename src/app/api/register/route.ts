@@ -261,6 +261,7 @@ export async function POST(request: NextRequest) {
           body:
             `Ada pengguna baru yang berhasil mendaftar dan membutuhkan verifikasi.\n\n` +
             `Nama Pengguna: ${namaLengkap}\n` +
+            `Username: ${username}\n` +
             `Email: ${email}\n` +
             `Nomor WhatsApp: ${nomorHP}\n` +
             `Nama Perusahaan: -\n` +
@@ -280,6 +281,7 @@ export async function POST(request: NextRequest) {
           reg: {
             regId: calon.id,
             nama: namaLengkap,
+            username,
             perusahaan: '',
             email,
             wa: nomorHP,

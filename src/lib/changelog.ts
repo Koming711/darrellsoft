@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-12-24-v331'
+export const CURRENT_VERSION = '2026-12-24-v332'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,24 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-12-24-v332',
+    date: { id: '24 Desember 2026', en: '24 December 2026' },
+    title: {
+      id: 'Notifikasi Pendaftaran Akun Baru ala WhatsApp',
+      en: 'WhatsApp-Style New Account Registration Notification',
+    },
+    items: [
+      {
+        id: 'Penyempurnaan: notifikasi pendaftaran akun baru (hanya Admin & Super Admin) kini menampilkan Username pendaftar — di popup dalam aplikasi, di notifikasi sistem (OS), dan di detail notifikasi dalam daftar notifikasi.',
+        en: 'Improvement: the new-account registration notification (Admin & Super Admin only) now shows the registrant Username — in the in-app popup, in the OS system notification, and in the notification detail.',
+      },
+      {
+        id: 'Penyempurnaan: judul notifikasi OS menjadi "DARRELLSOFT – PENDAFTARAN AKUN BARU!" dengan isi ringkas ala WhatsApp: pesan verifikasi + Nama, Username, Email, Paket, dan Tanggal pendaftaran.',
+        en: 'Improvement: the OS notification title is now "DARRELLSOFT – PENDAFTARAN AKUN BARU!" with WhatsApp-style concise content: verification message + Name, Username, Email, Package, and registration Date.',
+      },
+    ],
+  },
   {
     version: '2026-12-24-v331',
     date: { id: '24 Desember 2026', en: '24 December 2026' },

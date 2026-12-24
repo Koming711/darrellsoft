@@ -39,6 +39,8 @@ import { isSecurityNotifType } from '@/lib/security-notif'
 interface RegSummary {
   regId: string
   nama: string
+  /** username pendaftar (Task 173) — tampil di baris Username popup */
+  username?: string
   perusahaan: string
   email: string
   wa: string
@@ -345,6 +347,12 @@ export function NotificationPopupHost() {
           body: String(p.body || ''),
           link: String(p.link || ''),
           createdAt: new Date().toISOString(),
+          // FIX Task 173: ikutkan ringkasan `reg` dari payload push — tanpa ini
+          // popup saat app FOKUS jatuh ke kartu generik (hilang detail
+          // Nama/Username/Email/Paket/Tanggal & tombol VERIFIKASI AKUN) bila
+          // pesan push SW menang race dgn event socket (dedupe id mengambil
+          // yang pertama datang). Socket & push kini sama-sama membawa reg.
+          reg: (p.reg as RegSummary | undefined) || undefined,
         })
       } else if (data.type === 'NOTIF_NAVIGATE' && data.payload?.link) {
         router.push(String(data.payload.link))
@@ -531,6 +539,14 @@ export function NotificationPopupHost() {
               <dt className="w-28 flex-shrink-0 text-muted-foreground">Nama Pengguna</dt>
               <dd className="min-w-0 flex-1 break-words font-medium text-foreground">{reg.nama || '-'}</dd>
             </div>
+            {/* Username (Task 173) — baris hanya tampil bila data tersedia
+                (event lama sebelum fitur ini tidak punya field username). */}
+            {reg.username ? (
+              <div className="flex gap-2">
+                <dt className="w-28 flex-shrink-0 text-muted-foreground">Username</dt>
+                <dd className="min-w-0 flex-1 break-words text-foreground">{reg.username}</dd>
+              </div>
+            ) : null}
             <div className="flex gap-2">
               <dt className="w-28 flex-shrink-0 text-muted-foreground">Nama Perusahaan</dt>
               <dd className="min-w-0 flex-1 break-words text-foreground">{reg.perusahaan || '-'}</dd>

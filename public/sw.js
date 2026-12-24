@@ -1,4 +1,4 @@
-const CACHE_NAME = 'darrell-soft-v331';
+const CACHE_NAME = 'darrell-soft-v332';
 // Cache data API TIDAK ikut versi deploy → data yang pernah dibuka
 // tetap tersedia offline meskipun aplikasi baru di-deploy.
 // v2: kunci cache kini PER-USER (lihat apiCacheKeyRequest) — cache lama
@@ -418,9 +418,11 @@ self.addEventListener('push', (event) => {
   var soundOn = payload.sound !== false;
 
   // Judul OS untuk notifikasi pendaftaran akun baru (khusus Admin/Super Admin)
+  // Task 173: “PENDAFTARAN AKUN BARU!” — selaras dgn prompt notifikasi ala
+  // WhatsApp (sebelumnya “PENDAFTARAN USER BARU!”).
   var osTitle = payload.title || 'Darrellsoft';
   if (payload.type === 'registration') {
-    osTitle = 'DARRELLSOFT – PENDAFTARAN USER BARU!';
+    osTitle = 'DARRELLSOFT – PENDAFTARAN AKUN BARU!';
   }
   // FIX Task 170: judul OS khusus konfirmasi pembayaran (bukti transfer
   // dikirim & tombol "Kirim Konfirmasi Pembayaran" ditekan) — selaras dgn
@@ -442,13 +444,27 @@ self.addEventListener('push', (event) => {
     osTitle = 'DARRELLSOFT – TES PUSH BERHASIL!';
   }
 
-  // Body OS ringkas ala WhatsApp utk pendaftaran (nama pengguna + pesan
-  // perlu verifikasi + paket). Payload.reg disertakan server (notify-fanout)
-  // khusus type registration; fallback = body lengkap dari server.
+  // Body OS ringkas ala WhatsApp utk pendaftaran — struktur sesuai prompt
+  // owner (Task 173): pesan + detail Nama/Username/Email/Paket/Tanggal.
+  // Payload.reg disertakan server (notify-fanout) khusus type registration;
+  // fallback = body lengkap dari server (juga sudah memuat Username).
   var osBody = payload.body || '';
   if (payload.type === 'registration' && payload.reg && payload.reg.nama) {
-    var regPaket = payload.reg.paket ? ' (' + payload.reg.paket + ')' : '';
-    osBody = payload.reg.nama + regPaket + ' berhasil mendaftar dan membutuhkan verifikasi.';
+    var regLines = [
+      '\uD83D\uDD14 Ada pengguna baru yang berhasil mendaftar.',
+      'Akun ini membutuhkan verifikasi Admin.',
+      '',
+      'Nama: ' + payload.reg.nama
+    ];
+    if (payload.reg.username) regLines.push('Username: ' + payload.reg.username);
+    if (payload.reg.email) regLines.push('Email: ' + payload.reg.email);
+    if (payload.reg.paket) regLines.push('Paket: ' + payload.reg.paket);
+    if (payload.reg.tanggal) {
+      try {
+        regLines.push('Tanggal: ' + new Date(payload.reg.tanggal).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' }));
+      } catch (e) { /* tanggal ISO mentah tidak masalah */ }
+    }
+    osBody = regLines.join('\n');
   }
 
   // Tombol aksi ala notifikasi WhatsApp: VERIFIKASI AKUN / LIHAT DETAIL.

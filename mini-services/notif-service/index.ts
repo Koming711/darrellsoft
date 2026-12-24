@@ -208,7 +208,7 @@ const internalServer = createServer((req, res) => {
         if (data.reg && typeof data.reg === 'object' && !Array.isArray(data.reg)) {
           const src = data.reg as Record<string, unknown>
           const out: Record<string, string> = {}
-          for (const k of ['regId', 'nama', 'perusahaan', 'email', 'wa', 'tanggal', 'paket', 'status']) {
+          for (const k of ['regId', 'nama', 'username', 'perusahaan', 'email', 'wa', 'tanggal', 'paket', 'status']) {
             const v = src[k]
             if (v !== undefined && v !== null && String(v).length > 0) {
               out[k] = String(v).slice(0, 200)

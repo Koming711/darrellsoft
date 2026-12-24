@@ -12,6 +12,8 @@ export interface RegistrationEventInfo {
   /** id CalonPembeli — dipakai dedupe event & deep-link verifikasi */
   regId: string
   nama: string
+  /** username pendaftar (Task 173: wajib tampil di popup & notifikasi OS) */
+  username?: string
   /** nama perusahaan (registrasi mandiri belum mengisi → string kosong) */
   perusahaan: string
   email: string

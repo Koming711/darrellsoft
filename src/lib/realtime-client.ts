@@ -26,6 +26,8 @@ export interface RealtimeNotification {
   reg?: {
     regId: string
     nama: string
+    /** username pendaftar (Task 173) */
+    username?: string
     perusahaan: string
     email: string
     wa: string
