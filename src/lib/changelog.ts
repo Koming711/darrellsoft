@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-12-24-v329'
+export const CURRENT_VERSION = '2026-12-24-v330'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,24 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-12-24-v330',
+    date: { id: '24 Desember 2026', en: '24 December 2026' },
+    title: {
+      id: 'Popup Verifikasi Pas di Ponsel + Notifikasi Hasil Verifikasi Terkirim',
+      en: 'Mobile-Fit Verification Popup + Verification Result Notification Delivered',
+    },
+    items: [
+      {
+        id: 'Perbaikan: popup "Aplikasi Belum Dapat Digunakan" kini pas di layar ponsel — lebih ringkas, tidak terpotong, dan kontennya bisa digulir bila layar pendek.',
+        en: 'Fix: the "App Not Yet Usable" popup now fits phone screens — more compact, never cut off, and its content scrolls on short screens.',
+      },
+      {
+        id: 'Perbaikan: saat Admin memverifikasi pendaftaran (menyetujui/menolak pembayaran), pelanggan kini menerima notifikasi lengkap — popup dalam aplikasi, daftar notifikasi, DAN notifikasi sistem (OS) yang muncul walau aplikasi ditutup ("PEMBAYARAN DISETUJUI!" / "PEMBAYARAN DITOLAK"). Sebelumnya notifikasi hasil verifikasi tidak pernah terkirim sebagai push.',
+        en: 'Fix: when an Admin verifies a registration (approves/rejects the payment), the customer now receives the full notification — in-app popup, notification list, AND the OS-level notification that appears even when the app is closed ("PAYMENT APPROVED!" / "PAYMENT REJECTED"). Previously the verification result was never sent as a push.',
+      },
+    ],
+  },
   {
     version: '2026-12-24-v329',
     date: { id: '24 Desember 2026', en: '24 December 2026' },

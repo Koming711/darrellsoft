@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getServerUser, isAdmin, requireAdmin } from '@/lib/server-auth'
 import { createPaymentNotification, formatRupiah } from '@/lib/payment-manual'
+import { fanoutNotification } from '@/lib/notify-fanout'
 import { sanitizeError } from '@/lib/api-error'
 
 // POST /api/payment-manual/verify — admin SETUJUI / TOLAK pembayaran
@@ -94,6 +95,20 @@ export async function POST(request: NextRequest) {
         link: '/riwayat-langganan',
         emailTo: transaction.customerEmail,
       })
+
+      // FIX Task 171: hasil verifikasi kini juga sampai ke PELANGGAN sebagai
+      // WEB PUSH (notifikasi OS, tampil walau app ditutup) + popup realtime —
+      // jalur fanout yang sama dengan konfirmasi pembayaran (Task 170).
+      if (transaction.userId) {
+        void fanoutNotification({
+          userIds: [transaction.userId],
+          title: `Pembayaran ${transaction.transactionNumber} ditolak`,
+          body: `Alasan: ${rejectReason}. Silakan unggah ulang bukti pembayaran yang benar.`,
+          refKey: `[ref:paymanrej:${id}]`,
+          type: 'payment',
+          link: '/riwayat-langganan',
+        }).catch(() => undefined)
+      }
 
       return NextResponse.json({ success: true, status: 'REJECTED' })
     }
@@ -301,6 +316,21 @@ export async function POST(request: NextRequest) {
       type: 'success',
       link: '/riwayat-langganan',
     })
+
+    // FIX Task 171: hasil verifikasi kini juga sampai ke PELANGGAN sebagai
+    // WEB PUSH (notifikasi OS "PEMBAYARAN DISETUJUI", tampil walau app
+    // ditutup) + popup realtime — jalur fanout yang sama dengan konfirmasi
+    // pembayaran (Task 170). Satu push per verifikasi (bukan dua).
+    if (activatedUserId) {
+      void fanoutNotification({
+        userIds: [activatedUserId],
+        title: `Pembayaran ${transaction.transactionNumber} disetujui`,
+        body: `Paket ${transaction.planName} aktif sampai ${newEndDate.toLocaleDateString('id-ID')}. Terima kasih!`,
+        refKey: `[ref:paymanok:${id}]`,
+        type: 'payment',
+        link: '/riwayat-langganan',
+      }).catch(() => undefined)
+    }
 
     return NextResponse.json({ success: true, status: 'PAID', activatedUserId, endDate: newEndDate })
   } catch (error) {

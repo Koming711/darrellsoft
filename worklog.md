@@ -1,4 +1,27 @@
 ---
+Task ID: 171
+Agent: Main
+Task: Owner: "popup Aplikasi Belum Dapat Digunakan di perkecil dibuat fit to mobile. phone. notifikasi verifikasi pendaftaran tidak muncul. check and fix"
+
+Work Log:
+- CHECK 1 (popup): SubscriptionWaitingPopup (Dialog beranda /pembukaan saat pembayaran menunggu verifikasi) memakai padding besar p-6, ikon 56px, judul text-lg TANPA guard tinggi — di layar ponsel konten bisa melebihi viewport dan RADIX dialog fixed-center TIDAK BISA di-scroll → terpotong.
+- FIX 1 (subscription-waiting-popup.tsx, FIT-TO-MOBILE): konten kini `max-h-[85dvh] overflow-y-auto` (desktop sm:max-h-[90vh]) sehingga TIDAK PERNAH terpotong — konten panjang jadi bisa digulir; padding p-4 (sm:p-7), ikon 48px (sm:56px), judul text-base (sm:text-lg), deskripsi 13px, kartu tagihan p-3 dengan baris rapat, tombol tetap h-11 (target sentuh 44px). Tampilan desktop TIDAK berubah (sm: = gaya lama).
+- CHECK 2 (notifikasi verifikasi pendaftaran): jalur Admin menyetujui/menolak pembayaran pendaftar (/panel-admin/verifikasi-pembayaran → POST /api/panel-admin/payments/review → reviewPayment di lib/subscription.ts) HANYA menulis baris Notification + emitRealtime socket — TANPA Web Push sama sekali (approve maupun reject). Produksi tanpa socket (polling 45-60 detik) → pelanggan TIDAK PERNAH menerima notifikasi OS saat pendaftarannya diverifikasi = keluhan owner persis. Jalur /api/payment-manual/verify (verifikasi checkout manual) juga tanpa push (hanya baris DB + email opsional).
+- FIX 2 (lib/subscription.ts reviewPayment): tx.notification.create + realtimeRef DIGANTI fanoutNotification SETELAH transaksi commit — jalur identik dgn pendaftaran (Task 168) & konfirmasi pembayaran (Task 170): baris DB per penerima + popup realtime + WEB PUSH + ledger NotificationDelivery + dedupe refKey idempoten [ref:payok:<paymentId>] / [ref:payrej:<paymentId>]. Judul 'Pembayaran Disetujui' (body: nominal, nomor tagihan, paket, aktif hingga <tanggal>) / 'Pembayaran Ditolak' (body: alasan admin), link /langganan-saya. Fire-and-forget: kegagalan kirim tidak pernah menggagalkan hasil review.
+- FIX 3 (public/sw.js): judul OS type 'payment' kini PER-STATUS — payload.title mengandung 'disetujui' → "DARRELLSOFT – PEMBAYARAN DISETUJUI!", 'ditolak' → "DARRELLSOFT – PEMBAYARAN DITOLAK", selain itu "DARRELLSOFT – PEMBAYARAN MENUNGGU VERIFIKASI" (penerima admin, Task 170, tidak berubah). CACHE_NAME darrell-soft-v329 → v330.
+- FIX 4 (/api/payment-manual/verify): fanoutNotification yang sama ditambahkan untuk pelanggan (approve + reject, refKey [ref:paymanok/paymanrej:<id>], judul mengandung disetujui/ditolak → judul OS benar) — createPaymentNotification lama tetap berjalan (baris administrasi + email).
+- VERSION BUMP v330: changelog.ts CURRENT_VERSION '2026-12-24-v330' + entri bilingual (2 butir).
+- eslint (subscription-waiting-popup.tsx, subscription.ts, payment-manual/verify/route.ts, changelog.ts, sw.js) = 0 error.
+- E2E REAL PUSH (Chrome 158 headless CDP 9222; izin notifications via profil Preferences — catatan: deny auto-record menimpa injeksi, diperbaiki dgn menghapus entri deny + pola allow ganda lalu restart; PushDevice via PushManager.subscribe VAPID asli):
+  * Popup mobile: 390x844 → dialog 358x567 fits X&Y (padding 16px, judul 16px, tanpa scroll); 360x640 → 328x546 fits, konten scrollable (max-h 544px) TIDAK terpotong; screenshot .tmp-e2e diverifikasi visual.
+  * APPROVE: akun uji e2everif01 (OTP dev) → tagihan Basic SUB-2612-XO7W Rp 119.117 → POST payment (bukti PNG) → admin approve → OS notification "DARRELLSOFT – PEMBAYARAN DISETUJUI!" TAMPIL di SW getNotifications() (silent=true, app aktif; tag=id baris notif) + popup "Aplikasi Belum Dapat Digunakan" HILANG otomatis + gate terbuka (langganan aktif hingga 23 Jan 2027).
+  * REJECT: akun uji e2everif02 → tagihan Pro SUB-2612-WQT9 → admin reject dgn alasan → OS notification "DARRELLSOFT – PEMBAYARAN DITOLAK" TAMPIL dgn alasan di body.
+  * DB: TEPAT 1 Notification per kejadian per pelanggan (refKey unik, nol duplikat); ledger push e2everif01 & e2everif02 'sent'; guard idempoten: review ulang payment diproses → 409 idempotent TANPA notifikasi baru.
+  * CLEANUP: PushDevice uji dihapus; Chrome CDP & profil /tmp dihapus; folder .tmp-e2e dihapus; akun uji e2everif01 (aktif) & e2everif02 (ditolak) DISISAKAN di DB lokal utk inspeksi owner. prisma:error di dev.log = noise seed lama (duplicate column kategoriId), bukan dari perubahan ini.
+
+Stage Summary: Akar masalah = (1) popup verifikasi tanpa guard tinggi/padding besar → terpotong di ponsel; (2) hasil verifikasi pendaftaran (approve/reject) tidak pernah dikirim sebagai Web Push — hanya baris DB + realtime socket yang absen di produksi. FIX: popup fit-to-mobile (kompak + max-h dvh scrollable, desktop tak berubah); kedua jalur verifikasi (reviewPayment + payment-manual/verify) kini fanout ke pelanggan — popup in-app + daftar notifikasi + OS push "DARRELLSOFT – PEMBAYARAN DISETUJUI!"/"PEMBAYARAN DITOLAK" (sw.js v330 per-status), idempoten + ledger. Terverifikasi E2E push OS nyata approve & reject + popup mobile 2 viewport + guard 409. **v330 SIAP DEPLOY — menunggu perintah owner (pesan Task 171 tidak menyebut deploy).**
+
+---
 Task ID: 170
 Agent: Main
 Task: Owner: "notifikasi muncul apabila bukti transfer sudah di kirim dan tombol kirim konfirmasi pembayaran sudah ditekan. check and fix. deploy"

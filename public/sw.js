@@ -1,4 +1,4 @@
-const CACHE_NAME = 'darrell-soft-v329';
+const CACHE_NAME = 'darrell-soft-v330';
 // Cache data API TIDAK ikut versi deploy → data yang pernah dibuka
 // tetap tersedia offline meskipun aplikasi baru di-deploy.
 // v2: kunci cache kini PER-USER (lihat apiCacheKeyRequest) — cache lama
@@ -378,8 +378,18 @@ self.addEventListener('push', (event) => {
   // FIX Task 170: judul OS khusus konfirmasi pembayaran (bukti transfer
   // dikirim & tombol "Kirim Konfirmasi Pembayaran" ditekan) — selaras dgn
   // pendaftaran; notifikasi OS tampil di semua kondisi (sejak v328).
+  // FIX Task 171: pelanggan juga menerima HASIL VERIFIKASI admin via push
+  // (reviewPayment approve/reject) — judul OS beda per status supaya tidak
+  // salah baca "MENUNGGU VERIFIKASI" padahal sudah disetujui/ditolak.
   if (payload.type === 'payment') {
-    osTitle = 'DARRELLSOFT – PEMBAYARAN MENUNGGU VERIFIKASI';
+    var payTitle = String(payload.title || '').toLowerCase();
+    if (payTitle.indexOf('disetujui') !== -1) {
+      osTitle = 'DARRELLSOFT – PEMBAYARAN DISETUJUI!';
+    } else if (payTitle.indexOf('ditolak') !== -1) {
+      osTitle = 'DARRELLSOFT – PEMBAYARAN DITOLAK';
+    } else {
+      osTitle = 'DARRELLSOFT – PEMBAYARAN MENUNGGU VERIFIKASI';
+    }
   }
   if (payload.type === 'test') {
     osTitle = 'DARRELLSOFT – TES PUSH BERHASIL!';

@@ -48,10 +48,13 @@ export function SubscriptionWaitingPopup({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
+      {/* FIX Task 171 (permintaan owner): popup DIPERKECIL & FIT-TO-MOBILE —
+          padding/ikon/teks lebih kompak di ponsel, konten panjang bisa
+          di-scroll (max-h dvh) sehingga tidak terpotong di layar pendek. */}
       <DialogContent className="sm:max-w-md gap-0 p-0 overflow-hidden rounded-2xl" aria-describedby="sub-waiting-desc">
-        <div className="p-6 text-center sm:p-7">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-900/40">
-            <Hourglass className="h-7 w-7 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+        <div className="max-h-[85dvh] overflow-y-auto p-4 text-center sm:max-h-[90vh] sm:p-7">
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-900/40 sm:mb-4 sm:h-14 sm:w-14">
+            <Hourglass className="h-6 w-6 text-amber-600 dark:text-amber-400 sm:h-7 sm:w-7" aria-hidden="true" />
           </div>
 
           <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
@@ -60,10 +63,10 @@ export function SubscriptionWaitingPopup({
           </span>
 
           <DialogHeader className="space-y-0 sm:text-center">
-            <DialogTitle className="mt-3 text-lg font-bold text-foreground">
+            <DialogTitle className="mt-2 text-base font-bold text-foreground sm:mt-3 sm:text-lg">
               Aplikasi Belum Dapat Digunakan
             </DialogTitle>
-            <DialogDescription id="sub-waiting-desc" className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            <DialogDescription id="sub-waiting-desc" className="mt-1.5 text-[13px] leading-snug text-muted-foreground sm:mt-2 sm:text-sm sm:leading-relaxed">
               {info?.message ||
                 'Konfirmasi pembayaran Anda sedang diverifikasi admin. Aplikasi dapat digunakan setelah pembayaran disetujui.'}
             </DialogDescription>
@@ -71,20 +74,20 @@ export function SubscriptionWaitingPopup({
 
           {/* Ringkasan tagihan */}
           {invoice && (
-            <div className="mt-5 rounded-xl border bg-muted/40 p-4 text-left">
+            <div className="mt-4 rounded-xl border bg-muted/40 p-3 text-left sm:mt-5 sm:p-4">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs text-muted-foreground">Nomor Tagihan</span>
-                <span className="font-mono text-sm font-semibold text-foreground">{invoice.invoiceNumber}</span>
+                <span className="font-mono text-[13px] font-semibold text-foreground sm:text-sm">{invoice.invoiceNumber}</span>
               </div>
-              <div className="mt-2 flex items-center justify-between gap-2">
+              <div className="mt-1.5 flex items-center justify-between gap-2 sm:mt-2">
                 <span className="text-xs text-muted-foreground">Paket</span>
-                <span className="text-sm font-medium text-foreground">{invoice.planName}</span>
+                <span className="text-[13px] font-medium text-foreground sm:text-sm">{invoice.planName}</span>
               </div>
-              <div className="mt-2 flex items-center justify-between gap-2">
+              <div className="mt-1.5 flex items-center justify-between gap-2 sm:mt-2">
                 <span className="text-xs text-muted-foreground">Total Tagihan</span>
-                <span className="text-sm font-semibold text-foreground">{rupiah(invoice.amount)}</span>
+                <span className="text-[13px] font-semibold text-foreground sm:text-sm">{rupiah(invoice.amount)}</span>
               </div>
-              <div className="mt-2 flex items-center justify-between gap-2">
+              <div className="mt-1.5 flex items-center justify-between gap-2 sm:mt-2">
                 <span className="text-xs text-muted-foreground">Status</span>
                 <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${INVOICE_STATUS_TEXT[invoice.status]?.cls ?? 'bg-muted text-foreground'}`}>
                   {INVOICE_STATUS_TEXT[invoice.status]?.label ?? invoice.status}
@@ -94,7 +97,7 @@ export function SubscriptionWaitingPopup({
           )}
 
           {/* Aksi */}
-          <div className="mt-5 space-y-2.5">
+          <div className="mt-4 space-y-2 sm:mt-5 sm:space-y-2.5">
             <Button
               type="button"
               onClick={onRecheck}
@@ -128,7 +131,7 @@ export function SubscriptionWaitingPopup({
             </Button>
           </div>
 
-          <p className="mt-4 flex items-start justify-center gap-1.5 text-center text-xs leading-relaxed text-muted-foreground">
+          <p className="mt-3 flex items-start justify-center gap-1.5 text-center text-[11px] leading-relaxed text-muted-foreground sm:mt-4 sm:text-xs">
             <Hourglass className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
             <span>
               Status diperiksa otomatis — popup hilang sendiri begitu admin menyetujui pembayaran Anda.

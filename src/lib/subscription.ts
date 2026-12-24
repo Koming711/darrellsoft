@@ -7,7 +7,7 @@
 import { Prisma } from '@prisma/client'
 
 import { db } from '@/lib/db'
-import { emitRealtime } from '@/lib/realtime-notify'
+import { fanoutNotification } from '@/lib/notify-fanout'
 
 // ===== STATUS CONSTANTS =====
 export const INVOICE_STATUS = {
@@ -688,9 +688,16 @@ export async function reviewPayment(
   adminUsername: string,
   reason = '',
 ): Promise<ReviewResult> {
-  // Notifikasi realtime dikirim SETELAH transaksi commit (fire-and-forget).
-  // Holder object agar TypeScript tidak menyempitkan tipe dari assignment di dalam callback.
-  const realtimeRef: { current: { userId: string; title: string; body: string } | null } = { current: null }
+  // Notifikasi verifikasi dikirim SETELAH transaksi commit (fire-and-forget)
+  // lewat fanoutNotification — SATU jalur yang sama dengan pendaftaran &
+  // konfirmasi pembayaran (Task 168/170): baris DB per penerima + popup
+  // realtime in-app + WEB PUSH (notifikasi OS, tampil walau app ditutup)
+  // + ledger NotificationDelivery + dedupe refKey. FIX Task 171 (keluhan
+  // owner "notifikasi verifikasi pendaftaran tidak muncul"): versi lama
+  // HANYA menulis baris DB + realtime socket — tanpa Web Push sama sekali,
+  // sehingga di produksi (tanpa socket, polling 45-60 detik) pelanggan tidak
+  // pernah melihat notifikasi saat pendaftarannya diverifikasi admin.
+  const fanoutRef: { current: { userId: string; title: string; body: string; refKey: string; link: string } | null } = { current: null }
 
   const result = await db.$transaction(async (tx) => {
     const payment = await tx.subscriptionPayment.findUnique({
@@ -738,19 +745,12 @@ export async function reviewPayment(
           notes: reason,
         },
       })
-      await tx.notification.create({
-        data: {
-          userId: payment.userId,
-          title: 'Pembayaran Ditolak',
-          body: `Pembayaran untuk tagihan ${payment.invoice.invoiceNumber} ditolak. Alasan: ${reason || 'Tidak memenuhi ketentuan'}. Silakan ajukan ulang dengan bukti yang benar.`,
-          type: 'payment',
-          link: '/langganan-saya',
-        },
-      })
-      realtimeRef.current = {
+      fanoutRef.current = {
         userId: payment.userId,
         title: 'Pembayaran Ditolak',
-        body: `Pembayaran untuk tagihan ${payment.invoice.invoiceNumber} ditolak oleh admin. Alasan: ${reason || 'Tidak memenuhi ketentuan'}.`,
+        body: `Pembayaran untuk tagihan ${payment.invoice.invoiceNumber} ditolak. Alasan: ${reason || 'Tidak memenuhi ketentuan'}. Silakan ajukan ulang dengan bukti yang benar.`,
+        refKey: `[ref:payrej:${paymentId}]`,
+        link: '/langganan-saya',
       }
       return { ok: true, httpStatus: 200, message: 'Pembayaran ditolak.' }
     }
@@ -962,20 +962,12 @@ export async function reviewPayment(
       console.error('reviewPayment group activation error:', grupError)
     }
 
-    await tx.notification.create({
-      data: {
-        userId: payment.userId,
-        title: 'Pembayaran Disetujui',
-        body: `Pembayaran ${rupiah(payment.amount)} untuk tagihan ${invoice.invoiceNumber} disetujui. Langganan ${invoice.planName} aktif hingga ${formatDate(newEnd)}.`,
-        type: 'payment',
-        link: '/langganan-saya',
-      },
-    })
-
-    realtimeRef.current = {
+    fanoutRef.current = {
       userId: payment.userId,
       title: 'Pembayaran Disetujui',
       body: `Pembayaran ${rupiah(payment.amount)} untuk tagihan ${invoice.invoiceNumber} disetujui. Langganan ${invoice.planName} aktif hingga ${formatDate(newEnd)}.`,
+      refKey: `[ref:payok:${paymentId}]`,
+      link: '/langganan-saya',
     }
 
     return {
@@ -988,16 +980,18 @@ export async function reviewPayment(
     }
   })
 
-  // Flush notifikasi realtime (di luar transaksi — tidak mempengaruhi hasil)
-  const rt = realtimeRef.current
-  if (result.ok && rt) {
-    emitRealtime({
+  // Kirim notifikasi verifikasi ke pelanggan SETELAH transaksi commit —
+  // gagal kirim TIDAK PERNAH menggagalkan hasil review (idempoten via refKey).
+  if (result.ok && fanoutRef.current) {
+    const f = fanoutRef.current
+    void fanoutNotification({
+      userIds: [f.userId],
+      title: f.title,
+      body: f.body,
+      refKey: f.refKey,
       type: 'payment',
-      title: rt.title,
-      body: rt.body,
-      link: '/langganan-saya',
-      userId: rt.userId,
-    })
+      link: f.link,
+    }).catch(() => undefined)
   }
 
   return result
