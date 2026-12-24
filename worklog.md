@@ -1,4 +1,24 @@
 ---
+Task ID: 169
+Agent: Main
+Task: Owner: "notifikasi pendaftaran akun tanpa membuka aplikasi hanya muncul di offline. di online tidak muncul. muncul apabila aplikasi dibuka. check an fix"
+
+Work Log:
+- CHECK/DIAGNOSA: jalur server BERSIH (register → fanout → sendWebPushToUser selalu menembak semua device aktif, tanpa cek presence; ledger push admin 'sent'). Akar masalah ada di handler 'push' public/sw.js: notifikasi OS DITAHAN TOTAL bila ada client dgn visibilityState==='visible' || focused — cukup SATU tab app "kelihatan aktif" (window tertutup window lain / multi-monitor / tab latar yang di banyak platform tetap 'visible'; headless bahkan melaporkan SEMUA tab 'visible') → notifikasi OS tidak pernah dibuat & payload hanya di-postMessage ke tab yang justru TIDAK terlihat owner → keluhan persis: "di online tidak muncul; muncul apabila aplikasi dibuka (popup via polling); hanya muncul saat browser ditutup (offline)".
+- FIX (public/sw.js, gaya WhatsApp): showNotification kini SELALU dipanggil di SEMUA kondisi (app fokus/background/ditutup) — tidak lagi bergantung pada sinyal visibility/focused yang tidak reliable; popup in-app TETAP dikirim via postMessage ke client aktif (tampilan rich dgn tombol VERIFIKASI AKUN/LIHAT DETAIL tetap berfungsi, jalur sesi admin tidak berubah). Saat app aktif: silent=true + vibrate dibuang → suara/getar OS dibisukan agar tidak dobel dgn ringtone popup in-app (yang tetap berbunyi); saat app tidak aktif: suara OS penuh sesuai preferensi user. Komentar desain sw.js + header notification-popup-host.tsx diperbarui.
+- VERSION BUMP v328: changelog.ts CURRENT_VERSION '2026-12-24-v328' + entri bilingual (1 butir); sw.js CACHE_NAME darrell-soft-v327 → darrell-soft-v328 (SW wajib naik versi agar perangkat ter-cache menerima handler baru).
+- eslint (changelog.ts, notification-popup-host.tsx, public/sw.js) = 0 error.
+- E2E REAL PUSH (Chrome 158 headless via CDP 9222 — setsid agar persisten; izin notifications=granted disuntik via profil Preferences; subscribe jalur ASLI aplikasi: register /sw.js + PushManager.subscribe dgn VAPID dari /api/notifications/vapid-public → PushDevice aktif utk user-admin dgn endpoint FCM nyata; SW v328 terkonfirmasi via caches.keys):
+  * KONDISI A (tab app terbuka/aktif): registrasi nyata via API (otp_dev_mode → demoCode → /api/auth/register) e2epushfix01 → OS notification "DARRELLSOFT – PENDAFTARAN USER BARU!" TAMPIL di SW getNotifications() dgn silent=true — kode LAMA menghasilkan NOL notifikasi di kondisi persis ini (inti bug yang dilaporkan owner). Popup in-app memang tidak ada di halaman publik (host popup hanya dimount di dashboard-layout/admin-panel — perilaku benar).
+  * KONDISI B (tanpa window client — tab dipindah ke about:blank = app "ditutup"): registrasi kedua e2epushfix02 → OS notification TAMPIL dgn silent=false (suara OS penuh, sesuai preferensi).
+  * DB: role matrix ketat — 2 pendaftaran → TEPAT 1 Notification type=registration per user-admin & per user-superadmin per pendaftaran (nol duplikat); ledger push: user-admin 'sent' ×2 (device uji), user-superadmin 'skipped no_active_device' (benar — lokal memang tanpa device).
+  * Catatan teknik: notifikasi OS di Chrome headless auto-dismiss oleh sistem setelah beberapa detik (normal) — keberadaan & parameter (title/silent/tag) diverifikasi via SW getNotifications() tepat setelah push; getNotifications() kini async (perlu .then di Chrome 158+).
+- CLEANUP: PushDevice uji dihapus; akun uji e2epushfix01/02 + notifikasinya DISISAKAN di DB lokal utk inspeksi owner (bukan produksi — konsisten Task 168); chrome CDP dimatikan & profil /tmp dihapus; folder .tmp-e2e dihapus; dev.log bersih.
+- BELUM DIDEPLY — menunggu perintah deploy owner (v328).
+
+Stage Summary: Akar masalah "notifikasi pendaftaran hanya muncul saat offline" = sw.js menahan notifikasi OS bila ada tab app yang dianggap 'visible'/focused (sinyal tidak reliable — window yang tertinggal di latar tetap 'visible'), sehingga payload hanya menjadi popup di tab yang tidak terlihat owner. FIX: notifikasi OS pendaftaran kini SELALU tampil di semua kondisi (app aktif → silent agar tidak dobel suara dgn popup in-app; app latar/ditutup → suara penuh), popup in-app tetap berfungsi; terverifikasi E2E push OS sungguhan di 2 kondisi + role matrix & ledger bersih → v328 siap, menunggu perintah deploy owner.
+
+---
 Task ID: 168
 Agent: Main
 Task: Owner prompt "NOTIFIKASI PENDAFTARAN AKUN SEPERTI WHATSAPP" — push OS-level utk pendaftaran baru, khusus Admin/Super Admin, tombol VERIFIKASI AKUN, FCM/Web Push/APNs, hemat kuota. Implementasikan langsung, jangan simulasi.

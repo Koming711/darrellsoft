@@ -4,8 +4,10 @@
 //
 // Sumber notifikasi (dedupe anti-ganda antar kanal & antar tab):
 //   1. Realtime socket.io  (event 'notif:new' — saat app aktif, TANPA polling DB)
-//   2. Service Worker push (postMessage 'NOTIF_NEW' — app fokus; SW tidak
-//      menampilkan notifikasi sistem saat app fokus → tidak dobel)
+//   2. Service Worker push (postMessage 'NOTIF_NEW' — saat app fokus; SW
+//      SELALU menampilkan notifikasi sistem juga — visual toast OS dijamin
+//      tampil di semua kondisi; saat app fokus suara OS dibisukan agar
+//      tidak dobel, popup in-app yang berbunyi)
 //   3. Polling ringan 60s  (GET /api/notifications?since= — fallback)
 //
 // POPUP PENDAFTARAN AKUN BARU (admin/superadmin) — kartu terstruktur ala

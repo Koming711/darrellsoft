@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-12-23-v327'
+export const CURRENT_VERSION = '2026-12-24-v328'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,20 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-12-24-v328',
+    date: { id: '24 Desember 2026', en: '24 December 2026' },
+    title: {
+      id: 'Notifikasi Pendaftaran Kini Selalu Muncul Walau Aplikasi Terbuka',
+      en: 'Registration Notification Now Always Appears Even When App Is Open',
+    },
+    items: [
+      {
+        id: 'Perbaikan: notifikasi sistem (OS) pendaftaran akun baru kini SELALU tampil di semua kondisi — aplikasi terbuka, di latar belakang, maupun ditutup. Sebelumnya notifikasi tidak muncul saat aplikasi/browser terbuka di latar belakang, sehingga pendaftaran bisa terlewat. Popup dalam aplikasi tetap muncul saat aplikasi aktif, dan suara tidak berbunyi dobel.',
+        en: 'Fix: the OS-level notification for new account registrations now ALWAYS appears in every state — app open, in background, or closed. Previously the notification was suppressed while the app/browser was open in the background, so registrations could be missed. The in-app popup still appears when the app is active, and sounds never double up.',
+      },
+    ],
+  },
   {
     version: '2026-12-23-v327',
     date: { id: '23 Desember 2026', en: '23 December 2026' },

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'darrell-soft-v327';
+const CACHE_NAME = 'darrell-soft-v328';
 // Cache data API TIDAK ikut versi deploy → data yang pernah dibuka
 // tetap tersedia offline meskipun aplikasi baru di-deploy.
 // v2: kunci cache kini PER-USER (lihat apiCacheKeyRequest) — cache lama
@@ -319,15 +319,24 @@ self.addEventListener('fetch', (event) => {
 // ============================================================
 // WEB PUSH NOTIFICATION — notifikasi sistem saat app di background
 // ============================================================
-// - App FOKUS (terbuka & terlihat)  → JANGAN tampilkan notifikasi sistem
-//   (hindari dobel dengan popup in-app); teruskan payload ke halaman via
-//   postMessage → popup in-app yang menampilkan.
-// - App di background / ditutup → tampilkan notifikasi sistem (push OS).
+// - SELALU tampilkan notifikasi sistem (push OS) di SEMUA kondisi — app
+//   fokus, background, maupun ditutup (ala WhatsApp). Alasan (keluhan
+//   owner): versi lama MENAHAN notifikasi OS saat ada tab app 'visible'
+//   atau 'focused' — padahal sinyal tersebut TIDAK reliable (window yang
+//   tertutup window lain / multi-monitor / tab latar tetap 'visible' di
+//   banyak platform; headless bahkan melaporkan SEMUA tab 'visible'),
+//   akibatnya popup in-app tidak terlihat & pendaftaran TERLEWAT saat
+//   app/browser "online". Kini notifikasi OS dijamin tampil; popup in-app
+//   TETAP ditampilkan via postMessage saat app aktif (tampilan rich dgn
+//   tombol VERIFIKASI AKUN / LIHAT DETAIL).
+// - App aktif (tab terlihat/fokus) → suara & getar notifikasi OS DIBISUKAN
+//   (popup in-app yang berbunyi) supaya tidak dobel suara; visual toast OS
+//   tetap tampil sebagai jaring pengaman.
 // - type 'registration' → judul OS spesifik per permintaan owner (Task 60):
 //   "DARRELLSOFT – PENDAFTARAN USER BARU!" (judul popup in-app TIDAK berubah).
-// - type 'test' → SELALU tampil sebagai notifikasi sistem (bypass cek fokus)
-//   karena tujuannya MENGETES jalur push OS: layar kunci, app lain, browser
-//   background. Judul: "DARRELLSOFT – TES PUSH BERHASIL!".
+// - type 'test' → sama: notifikasi sistem SELALU tampil (tujuannya MENGETES
+//   jalur push OS: layar kunci, app lain, browser background). Judul:
+//   "DARRELLSOFT – TES PUSH BERHASIL!".
 // - payload.sound === false → notifikasi senyap (silent) — menghormati
 //   pengaturan suara notifikasi user (Pengaturan → Notifikasi). Mode senyap
 //   & Do Not Disturb perangkat TETAP dihormati OS secara otomatis.
@@ -412,21 +421,24 @@ self.addEventListener('push', (event) => {
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (clientList) {
-      // type 'test' → TIDAK melewati jalur popup in-app: tampilkan SELALU
-      // notifikasi sistem agar tes push benar-benar menguji jalur OS.
-      if (payload.type !== 'test') {
-        var focused = clientList.filter(function (c) {
-          return c.visibilityState === 'visible' || c.focused;
+      var active = clientList.filter(function (c) {
+        return c.visibilityState === 'visible' || c.focused;
+      });
+      if (active.length > 0) {
+        // App aktif → popup in-app tetap muncul via postMessage (tampilan
+        // rich dgn tombol). Dipisah dari notifikasi OS — bukan pengganti.
+        active.forEach(function (c) {
+          try { c.postMessage({ type: 'NOTIF_NEW', payload: payload }); } catch (e) {}
         });
-        if (focused.length > 0) {
-          // App aktif → popup in-app saja (tanpa notifikasi sistem = tidak dobel)
-          focused.forEach(function (c) {
-            c.postMessage({ type: 'NOTIF_NEW', payload: payload });
-          });
-          return;
-        }
       }
-      return self.registration.showNotification(osTitle, options);
+      // NOTIFIKASI SISTEM SELALU TAMPIL (ala WhatsApp) — TIDAK lagi ditahan
+      // walau app terbuka (lihat komentar blok di atas utk alasannya).
+      // Saat app aktif: silent=true (tanpa suara/getar OS — popup in-app yang
+      // berbunyi) agar tidak dobel suara; visual toast OS tetap tampil.
+      var optsShow = active.length > 0
+        ? Object.assign({}, options, { silent: true, vibrate: undefined })
+        : options;
+      return self.registration.showNotification(osTitle, optsShow);
     })
   );
 });
