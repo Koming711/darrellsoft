@@ -7,6 +7,7 @@ import {
   createPaymentNotification,
   effectivePaymentStatus,
 } from '@/lib/payment-manual'
+import { fanoutNotification } from '@/lib/notify-fanout'
 import { sanitizeError } from '@/lib/api-error'
 
 // POST /api/payment-manual/confirm — pelanggan kirim konfirmasi + bukti transfer (multipart)
@@ -128,6 +129,29 @@ export async function POST(request: NextRequest) {
       type: 'warning',
       link: '/administrasi/pembayaran-manual',
     })
+
+    // FIX Task 170: notifikasi admin/superadmin kini juga via fanout —
+    // baris per penerima + realtime popup per-user + WEB PUSH (notifikasi
+    // OS, muncul walau app ditutup/di latar). Sebelumnya hanya broadcast
+    // tanpa push → tidak muncul di luar aplikasi. Idempoten per pengiriman
+    // via refKey [ref:payman:<id konfirmasi>].
+    try {
+      const adminIds = (
+        await db.pengguna.findMany({ where: { role: { in: ['superadmin', 'admin'] } }, select: { id: true } })
+      ).map((a) => a.id)
+      if (adminIds.length > 0) {
+        await fanoutNotification({
+          userIds: adminIds,
+          title: 'PEMBAYARAN MENUNGGU VERIFIKASI',
+          body: `${senderName} mengirim konfirmasi pembayaran ${senderBank} untuk paket ${transaction.planName} (${transferAmount}) — menunggu verifikasi admin.`,
+          refKey: `[ref:payman:${confirmation.id}]`,
+          type: 'payment',
+          link: '/administrasi/pembayaran-manual',
+        })
+      }
+    } catch (e) {
+      console.warn('payment-manual fanout admin error (diabaikan):', e)
+    }
 
     return NextResponse.json({
       success: true,

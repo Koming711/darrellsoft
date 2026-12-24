@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-12-24-v328'
+export const CURRENT_VERSION = '2026-12-24-v329'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,20 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-12-24-v329',
+    date: { id: '24 Desember 2026', en: '24 December 2026' },
+    title: {
+      id: 'Notifikasi Konfirmasi Pembayaran Kini Muncul untuk Admin',
+      en: 'Payment Confirmation Notification Now Reaches Admins',
+    },
+    items: [
+      {
+        id: 'Perbaikan: saat pelanggan mengirim bukti transfer dan menekan tombol Kirim Konfirmasi Pembayaran, Admin dan Super Admin kini menerima notifikasi lengkap — popup dalam aplikasi, daftar notifikasi, DAN notifikasi sistem (OS) yang muncul walau aplikasi ditutup. Sebelumnya notifikasi ini tidak pernah terkirim sebagai push.',
+        en: 'Fix: when a customer submits their transfer proof and presses Send Payment Confirmation, Admins and Super Admins now receive the full notification — in-app popup, notification list, AND the OS-level notification that appears even when the app is closed. Previously this notification was never sent as a push.',
+      },
+    ],
+  },
   {
     version: '2026-12-24-v328',
     date: { id: '24 Desember 2026', en: '24 December 2026' },

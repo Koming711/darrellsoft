@@ -1,4 +1,27 @@
 ---
+Task ID: 170
+Agent: Main
+Task: Owner: "notifikasi muncul apabila bukti transfer sudah di kirim dan tombol kirim konfirmasi pembayaran sudah ditekan. check and fix. deploy"
+
+Work Log:
+- CHECK/DIAGNOSA: dua jalur konfirmasi pembayaran pelanggan TIDAK PERNAH mengirim WEB PUSH ke admin — (1) /api/subscription/payment (halaman /langganan/pembayaran/[invoiceId], tombol "Kirim Konfirmasi Pembayaran"): hanya addNotification broadcast userId:"" (baris terlihat di daftar notifikasi admin via query userId in [''] tapi TANPA push) + emitRealtime TANPA userId (routing room tidak pasti) dan TANPA sendWebPushToUser sama sekali; (2) /api/payment-manual/confirm: createPaymentNotification userId:"" juga tanpa push. Bandingkan alur pendaftaran (Task 168) yang pakai fanoutNotification → baris per admin + realtime per-user + Web Push. Inilah akar masalah "notifikasi harus muncul saat bukti transfer dikirim & tombol konfirmasi ditekan" — notifikasi OS tidak pernah dibuat utk pembayaran.
+- FIX 1 (/api/subscription/payment): broadcast userId:"" + emitRealtime DIHAPUS, diganti fanoutNotification ke SEMUA role superadmin/admin — judul "PEMBAYARAN MENUNGGU VERIFIKASI", body terstruktur (nama pelanggan, nomor tagihan, nominal rupiah, metode QRIS/Transfer Bank, status menunggu verifikasi), refKey idempoten [ref:pay:<id SubscriptionPayment>] (kirim ulang setelah penolakan = kejadian baru = notifikasi baru), type 'payment', link /panel-admin/pembayaran?tab=verifikasi. Nama pelanggan dicari dgn fallback Pengguna.namaLengkap → CalonPembeli.nama → username (pendaftar demo tersimpan sbg CalonPembeli — E2E menangkap kasus "tanpa nama" dan dibenahi sebelum deploy).
+- FIX 2 (/api/payment-manual/confirm): fanoutNotification yang sama ditambahkan SETELAH createPaymentNotification (store payment-manual tetap berjalan untuk halaman administrasi) — refKey [ref:payman:<id PaymentConfirmation>], link /administrasi/pembayaran-manual.
+- FIX 3 (public/sw.js): judul OS khusus type 'payment' → "DARRELLSOFT – PEMBAYARAN MENUNGGU VERIFIKASI" (selaras branding pendaftaran; notifikasi OS tampil di semua kondisi sejak v328 — app aktif → silent, app latar/ditutup → suara penuh). CACHE_NAME darrell-soft-v328 → v329.
+- VERSION BUMP v329: changelog.ts CURRENT_VERSION '2026-12-24-v329' + entri bilingual (1 butir).
+- eslint (2 route + changelog.ts + sw.js) = 0 error.
+- E2E REAL PUSH (Chrome 158 headless CDP 9222 + izin notifications via Preferences; SW v329 aktif via caches.keys; PushDevice aktif utk user-admin dgn endpoint FCM nyata):
+  * Pelanggan uji e2epayfix01 didaftarkan via API (OTP dev) → tagihan Basic 1 bulan dibuat (SUB-2612-30CT, Rp 119.559 kode unik 559) → POST /api/subscription/payment (transfer_bank + bukti PNG) sukses → OS notification "DARRELLSOFT – PEMBAYARAN MENUNGGU VERIFIKASI" TAMPIL di SW getNotifications() (silent=true — app aktif; kode lama = nol push).
+  * Pengujian kedua (QRIS, tagihan Pro SUB-2612-6R8C) → OS notification tampil dgn body "Pelanggan E2E Payfix Pelanggan mengirim konfirmasi pembayaran..." (nama benar via fallback CalonPembeli).
+  * DB: 2 pembayaran → TEPAT 1 Notification per user-admin & per user-superadmin per pembayaran (refKey unik per kejadian, nol duplikat); ledger push: admin 'sent' ×2 (device FCM stale otomatis isActive=0 via 410 — logika push-server bekerja), superadmin 'skipped no_active_device' (benar).
+  * Guard: kirim ulang tagihan yg sudah menunggu verifikasi → 409 (tidak ada notifikasi ganda).
+  * Catatan: terdeteksi pendaftaran nyata lain ("amung", 08:43) di DB lokal saat pengujian — event terpisah dgn refKey sendiri, dedupe aman; akun uji e2epayfix01 DISISAKAN di DB lokal utk inspeksi owner (bukan produksi).
+- CLEANUP: PushDevice uji dihapus; browser CDP & profil /tmp dihapus; folder .tmp-e2e dihapus.
+- DEPLOY: dijalankan setelah commit (perintah owner sudah ada) — catatan di bawah.
+
+Stage Summary: Akar masalah = alur konfirmasi pembayaran tidak pernah mengirim Web Push (hanya baris broadcast tanpa penerima + realtime tanpa routing). FIX: kedua jalur (tagihan langganan + payment-manual) kini fanout ke semua admin/superadmin — baris notifikasi per penerima + popup realtime per-user + notifikasi OS "DARRELLSOFT – PEMBAYARAN MENUNGGU VERIFIKASI" yang tampil walau app ditutup (mekanisme v328), idempoten per pengiriman; terverifikasi E2E push OS nyata 2 metode (transfer bank & QRIS) + role matrix & guard 409 bersih → v329.
+
+---
 Task ID: 169
 Agent: Main
 Task: Owner: "notifikasi pendaftaran akun tanpa membuka aplikasi hanya muncul di offline. di online tidak muncul. muncul apabila aplikasi dibuka. check an fix"

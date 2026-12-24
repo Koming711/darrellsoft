@@ -8,7 +8,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getServerUser } from '@/lib/server-auth'
-import { emitRealtime } from '@/lib/realtime-notify'
 import {
   addAuditLog,
   addNotification,
@@ -17,6 +16,7 @@ import {
   PAYMENT_METHODS,
   rupiah,
 } from '@/lib/subscription'
+import { fanoutNotification } from '@/lib/notify-fanout'
 
 export const dynamic = 'force-dynamic'
 
@@ -142,20 +142,42 @@ export async function POST(request: NextRequest) {
       type: 'payment',
       link: '/langganan-saya',
     })
-    await addNotification({
-      userId: '',
-      title: 'Pembayaran Menunggu Verifikasi',
-      body: `Tagihan ${invoice.invoiceNumber} (${rupiah(invoice.amount)}) menunggu verifikasi.`,
-      type: 'payment',
-      link: '/panel-admin/pembayaran?tab=verifikasi',
-    })
-    // Realtime → semua admin: konfirmasi pembayaran baru masuk
-    emitRealtime({
-      type: 'payment',
-      title: 'Pembayaran Menunggu Verifikasi',
-      body: `Tagihan ${invoice.invoiceNumber} (${rupiah(invoice.amount)}) menunggu verifikasi.`,
-      link: '/panel-admin/pembayaran?tab=verifikasi',
-    })
+
+    // FIX Task 170: notifikasi admin/superadmin kini via fanoutNotification —
+    // 1 baris notifikasi per penerima + realtime popup per-user (room
+    // user:<id>, tidak bocor ke role lain) + WEB PUSH (notifikasi OS yang
+    // muncul walau app ditutup / di latar — mekanisme v328). Sebelumnya
+    // hanya 1 baris broadcast userId:"" + emitRealtime tanpa userId dan
+    // TANPA push sama sekali → notifikasi konfirmasi pembayaran tidak
+    // pernah muncul di luar aplikasi. Sesuai permintaan owner: notifikasi
+    // harus muncul saat bukti transfer dikirim & tombol "Kirim Konfirmasi
+    // Pembayaran" ditekan. Idempoten per pengiriman via refKey [ref:pay:<id>].
+    const [adminRows, payerPengguna, payerCalon] = await Promise.all([
+      db.pengguna.findMany({ where: { role: { in: ['superadmin', 'admin'] } }, select: { id: true } }),
+      db.pengguna.findUnique({ where: { id: user.id }, select: { namaLengkap: true, username: true } }),
+      // Pendaftar mandiri berstatus demo tersimpan sbg CalonPembeli (bukan
+      // Pengguna) — fallback nama agar notifikasi admin selalu menyebut nama
+      // pelanggan (bukan "tanpa nama").
+      db.calonPembeli.findUnique({ where: { id: user.id }, select: { nama: true, username: true } }),
+    ])
+    const payerNama =
+      payerPengguna?.namaLengkap || payerCalon?.nama || payerPengguna?.username || payerCalon?.username || 'tanpa nama'
+    const methodLabel = method === PAYMENT_METHODS.QRIS ? 'QRIS' : 'Transfer Bank'
+    if (adminRows.length > 0) {
+      await fanoutNotification({
+        userIds: adminRows.map((a) => a.id),
+        title: 'PEMBAYARAN MENUNGGU VERIFIKASI',
+        body:
+          `Pelanggan ${payerNama} mengirim konfirmasi pembayaran.\n\n` +
+          `Tagihan: ${invoice.invoiceNumber}\n` +
+          `Nominal: ${rupiah(invoice.amount)}\n` +
+          `Metode: ${methodLabel}\n` +
+          `Status: Menunggu verifikasi bukti transfer oleh admin.`,
+        refKey: `[ref:pay:${payment.id}]`,
+        type: 'payment',
+        link: '/panel-admin/pembayaran?tab=verifikasi',
+      })
+    }
 
     return NextResponse.json({
       success: true,

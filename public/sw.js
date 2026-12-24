@@ -1,4 +1,4 @@
-const CACHE_NAME = 'darrell-soft-v328';
+const CACHE_NAME = 'darrell-soft-v329';
 // Cache data API TIDAK ikut versi deploy → data yang pernah dibuka
 // tetap tersedia offline meskipun aplikasi baru di-deploy.
 // v2: kunci cache kini PER-USER (lihat apiCacheKeyRequest) — cache lama
@@ -374,6 +374,12 @@ self.addEventListener('push', (event) => {
   var osTitle = payload.title || 'Darrellsoft';
   if (payload.type === 'registration') {
     osTitle = 'DARRELLSOFT – PENDAFTARAN USER BARU!';
+  }
+  // FIX Task 170: judul OS khusus konfirmasi pembayaran (bukti transfer
+  // dikirim & tombol "Kirim Konfirmasi Pembayaran" ditekan) — selaras dgn
+  // pendaftaran; notifikasi OS tampil di semua kondisi (sejak v328).
+  if (payload.type === 'payment') {
+    osTitle = 'DARRELLSOFT – PEMBAYARAN MENUNGGU VERIFIKASI';
   }
   if (payload.type === 'test') {
     osTitle = 'DARRELLSOFT – TES PUSH BERHASIL!';
