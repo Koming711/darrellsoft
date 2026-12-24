@@ -23,11 +23,13 @@
 //   (permintaan di tab biasa iOS tidak pernah mengizinkan push). Panduan
 //   ini mengikuti cadence yang sama sehingga diulang tiap 3 hari sampai
 //   PWA benar-benar dipasang.
-// - AUTO-ENSURE (admin/superadmin): bila izin sudah granted tapi perangkat
-//   belum terdaftar di server (mis. setelah logout menghapus registrasi,
-//   atau data device hilang), daftarkan ULANG secara senyap sekali per
-//   sesi — tanpa prompt, tanpa mengganggu (Task 60: setiap admin yang
-//   sudah mengaktifkan izin harus terus menerima notifikasi pendaftaran).
+// - AUTO-ENSURE (SEMUA ROLE, Task 172): bila izin sudah granted tapi perangkat
+//   belum terdaftar / dimatikan di server (mis. setelah logout menghapus
+//   registrasi, endpoint 410, atau subscription dibatalkan push service),
+//   daftarkan ULANG secara senyap — sekali per sesi + berulang tiap 15 menit
+//   + saat kembali online — tanpa prompt, tanpa mengganggu. Sebelumnya hanya
+//   admin/superadmin: pelanggan tidak pernah didaftarkan ulang → notifikasi
+//   OS mati, hanya popup in-app yang hidup.
 
 import { useEffect, useState } from 'react'
 import { Bell, BellOff, Share2, ShieldCheck, X } from 'lucide-react'
@@ -78,23 +80,36 @@ export function EnableNotificationPrompt() {
       // Panel Admin Langganan)
       const user = getAuthUser()
       if (!user?.id) return
-      const isAdminRole = user.role === 'admin' || user.role === 'superadmin'
 
-      // ---- AUTO-ENSURE: admin/superadmin + izin granted → pastikan device
-      // terdaftar (sekali per sesi browser per user). Fire-and-forget.
-      if (isAdminRole && isPushSupported() && currentPermission() === 'granted') {
+      // ---- AUTO-ENSURE (SEMUA ROLE — FIX Task 172): izin granted → pastikan
+      // device terdaftar & AKTIF di server. Sebelumnya hanya admin/superadmin —
+      // akibatnya pelanggan (role user/owner/demo) yang logout (device dihapus)
+      // atau devicenya dimatikan server (endpoint 410) TIDAK PERNAH menerima
+      // notifikasi OS lagi: popup in-app (polling) tetap jalan → keluhan owner
+      // "notifikasi hanya muncul di dalam aplikasi". Kini:
+      //  1. sekali per sesi saat masuk aplikasi (flag sessionStorage),
+      //  2. berulang tiap 15 MENIT selagi app terbuka (heal device yang mati
+      //     di tengah sesi — murah: 1 GET subscription + 1 POST upsert),
+      //  3. langsung saat kembali online.
+      if (isPushSupported() && currentPermission() === 'granted') {
         const ensuredKey = `${ENSURED_PREFIX}${user.id}`
-        if (!sessionStorage.getItem(ensuredKey)) {
-          sessionStorage.setItem(ensuredKey, '1')
+        const ensure = (force = false): void => {
+          if (!force && sessionStorage.getItem(ensuredKey)) return
+          try { sessionStorage.setItem(ensuredKey, '1') } catch {}
           subscribePush()
             .then((res) => {
-              if (res.ok) console.log('Push device terdaftar (auto-ensure)')
-              else sessionStorage.removeItem(ensuredKey) // coba lagi berikutnya
+              if (!res.ok) {
+                try { sessionStorage.removeItem(ensuredKey) } catch {}
+              }
             })
             .catch(() => {
               try { sessionStorage.removeItem(ensuredKey) } catch {}
             })
         }
+        ensure()
+        const healInterval = setInterval(() => ensure(true), 15 * 60 * 1000)
+        window.addEventListener('online', () => ensure(true))
+        return () => clearInterval(healInterval)
       }
 
       // Izin sudah diputuskan (granted/denied) → JANGAN tampilkan kartu lagi:

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'darrell-soft-v330';
+const CACHE_NAME = 'darrell-soft-v331';
 // Cache data API TIDAK ikut versi deploy → data yang pernah dibuka
 // tetap tersedia offline meskipun aplikasi baru di-deploy.
 // v2: kunci cache kini PER-USER (lihat apiCacheKeyRequest) — cache lama
@@ -18,6 +18,53 @@ const STATIC_ASSETS = [
   '/manifest.json',
   OFFLINE_URL,
 ];
+
+// Helper: dekode applicationServerKey VAPID (base64url) → Uint8Array
+function urlBase64ToUint8Array(base64String) {
+  var padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  var base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  var rawData = self.atob(base64);
+  var outputArray = new Uint8Array(rawData.length);
+  for (var i = 0; i < rawData.length; i++) outputArray[i] = rawData.charCodeAt(i);
+  return outputArray;
+}
+
+// PUSH SUBSCRIPTION CHANGE — push service (FCM) membatalkan/memutar
+// subscription (kadaluwarsa, rotasi token, clear data parsial). TANPA handler
+// ini device MATI DIAM-DIAM di server: popup in-app (polling) tetap jalan,
+// tapi notifikasi OS tidak pernah muncul lagi = keluhan owner "notifikasi
+// hanya muncul di dalam aplikasi". Kini SEGERA buat subscription baru +
+// daftarkan ulang ke server — browser menjalankan event ini WALAU aplikasi
+// ditutup. FIX Task 172.
+self.addEventListener('pushsubscriptionchange', (event) => {
+  event.waitUntil((async () => {
+    var oldEndpoint = '';
+    try { if (event.oldSubscription && event.oldSubscription.endpoint) oldEndpoint = event.oldSubscription.endpoint; } catch (e) {}
+    try {
+      var res = await fetch('/api/notifications/vapid-public');
+      if (!res.ok) return;
+      var j = await res.json();
+      if (!j || !j.publicKey) return;
+      var newSub = await self.registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(j.publicKey),
+      });
+      // Fetch same-origin dari SW otomatis menyertakan cookie sesi →
+      // device terdaftar ulang ke pemilik sesi yang masih sah.
+      await fetch('/api/notifications/devices', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subscription: newSub.toJSON() }),
+      });
+      if (oldEndpoint && oldEndpoint !== newSub.endpoint) {
+        fetch('/api/notifications/devices?endpoint=' + encodeURIComponent(oldEndpoint), { method: 'DELETE' }).catch(function () {});
+      }
+    } catch (e) {
+      // Gagal (mis. sesi habis) → biarkan auto-ensure berkala di halaman
+      // menyembuhkan lagi pada kunjungan berikutnya.
+    }
+  })());
+});
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

@@ -1,4 +1,30 @@
 ---
+Task ID: 172
+Agent: Main
+Task: Owner: "notifikasi hanya muncul di dalam aplikasi, buat notifikasi muncul di luar aplikasi"
+
+Work Log:
+- CHECK/diagnosa: produksi masih v329 — fix verifikasi v330 BELUM dideploy (menunggu perintah owner), jadi hasil verifikasi di produksi memang hanya muncul in-app (polling). Di luar itu, audit rantai push menemukan 3 CELAKA yang membuat notifikasi OS mati diam-diam sementara popup in-app (polling) tetap hidup = gejala persis keluhan owner:
+  (1) Auto-ensure device HANYA untuk role admin/superadmin (enable-notification-prompt) — pelanggan (user/owner/demo) yang logout (logout manual menghapus device + unsubscribe — Task 68) atau ganti perangkat TIDAK PERNAH didaftarkan ulang; izin tetap 'granted' → kartu enable tidak muncul lagi → device hilang selamanya → push OS mati, polling tetap jalan.
+  (2) Device yang dimatikan server (endpoint 410 di push-server) TIDAK pernah diaktifkan kembali di tengah sesi — auto-ensure hanya 1x per sesi browser (sessionStorage); app "selalu standby" berhari-hari terbuka = heal tidak pernah jalan.
+  (3) TIDAK ADA handler 'pushsubscriptionchange' di sw.js — subscription yang dibatalkan/diputar push service (FCM) tidak pernah dibuat ulang; device mati diam-diam walau app ditutup. (Diagnosa DB produksi: host Supabase IPv6-only, sandbox tanpa IPv6 → tidak bisa query langsung; diagnosis berbasis audit kode.)
+- FIX 1 (enable-notification-prompt.tsx): auto-ensure kini SEMUA ROLE (bukan hanya admin) — sekali per sesi + berulang tiap 15 MENIT selagi app terbuka (heal device mati di tengah sesi) + langsung saat event 'online'. Murah: 1 GET subscription + 1 POST upsert per siklus. Header komentar komponen diperbarui.
+- FIX 2 (/api/notifications/devices POST): respon kini menyertakan flag `reactivated` (row endpoint SEBELUMNYA nonaktif = kemungkinan endpoint mati di push service).
+- FIX 3 (lib/push-client.ts subscribePush): bila respon `reactivated` → paksa subscription BARU (endpoint baru), daftarkan ulang, lalu hapus baris endpoint lama — DELETE hanya SETELAH POST subscription baru sukses (guard race). Ditambah GUARD in-flight: panggilan subscribePush bersamaan (masuk app + event online + interval heal, termasuk StrictMode double-listener di dev) diledingkan jadi SATU eksekusi — race nyata ditemukan saat E2E pertama (dua flow paralel saling DELETE sampai 0 baris device).
+- FIX 4 (public/sw.js): handler 'pushsubscriptionchange' — browser menjalankannya WALAU app ditutup; SW membuat subscription baru (VAPID dari /api/notifications/vapid-public) + daftarkan ulang ke server (fetch SW menyertakan cookie sesi) + hapus baris endpoint lama. CACHE_NAME darrell-soft-v330 → v331.
+- VERSION BUMP v331: changelog.ts CURRENT_VERSION '2026-12-24-v331' + entri bilingual (2 butir).
+- eslint (sw.js, devices/route.ts, push-client.ts, enable-notification-prompt.tsx, changelog.ts) = 0 error; node --check sw.js OK.
+- E2E (Chrome 158 headless CDP 9222, izin notifications via profil):
+  * AUTO-ENSURE ALL ROLES: login e2everif01 (role 'user' — bukan admin) → device FCM TERCATAT otomatis di PushDevice TANPA klik apa pun (kode lama: tidak pernah).
+  * HEAL REACTIVATED: device dimatikan via DB (simulasi 410) → siklus online → ensure → POST terdeteksi reactivated → subscription BARU endpoint baru terdaftar → baris endpoint lama dihapus → TEPAT 1 device aktif, sinkron dgn subscription browser (caches: darrell-soft-v331 aktif).
+  * RANTAI PENUH: POST /api/notifications/test-push → {"sent":1,"failed":0} → OS notification "DARRELLSOFT – TES PUSH BERHASIL!" TAMPIL di SW getNotifications().
+  * Catatan E2E: login menampilkan dialog "Login 1 Perangkat" (sesi E2E sebelumnya) → diambil alih via "Gunakan Perangkat Ini".
+  * CLEANUP: device uji dihapus; Chrome CDP & profil /tmp dihapus; .tmp-e2e & .tmp-prod.env (env produksi) dihapus.
+- CATATAN DEPLOY: v330 (notifikasi verifikasi ke pelanggan) + v331 (self-heal OS) keduanya siap — produksi baru menerima semuanya setelah deploy; menunggu perintah owner.
+
+Stage Summary: Akar masalah "notifikasi hanya muncul di dalam aplikasi" = rantai device push yang mati diam-diam tanpa penyembuhan: auto-ensure hanya admin (pelanggan tidak pernah didaftarkan ulang), device 410 tidak pernah diaktifkan kembali di tengah sesi, dan subscription yang dibatalkan push service tidak pernah dibuat ulang. FIX v331: auto-ensure SEMUA role (1x sesi + tiap 15 menit + saat online), sinyal reactivated dari server → subscription baru dipaksa (endpoint baru) dgn DELETE lama yang aman dari race + guard in-flight, dan handler SW pushsubscriptionchange (berjalan walau app ditutup). Terverifikasi E2E: auto-ensure role 'user' otomatis, heal reactivated menghasilkan 1 device aktif sinkron dgn browser, dan test push OS nyata tampil. **v331 (termasuk v330) SIAP DEPLOY — menunggu perintah owner.**
+
+---
 Task ID: 171
 Agent: Main
 Task: Owner: "popup Aplikasi Belum Dapat Digunakan di perkecil dibuat fit to mobile. phone. notifikasi verifikasi pendaftaran tidak muncul. check and fix"

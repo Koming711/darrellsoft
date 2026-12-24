@@ -94,8 +94,23 @@ async function getAuthHeaders(): Promise<Record<string, string>> {
 /**
  * Subscribe push + daftarkan perangkat ke server.
  * Asumsi: izin sudah 'granted' (cek permission sebelum memanggil).
+ * GUARD Task 172: panggilan BERSAMAAN diledingkan jadi SATU eksekusi —
+ * auto-ensure bisa terpicu hampir bersamaan (masuk app + event online +
+ * interval heal); dua flow paralel saling meng-unsubscribe/DELETE dan
+ * bisa menghapus baris device yang baru dibuat (race nyata saat E2E).
  */
+let subscribeInFlight: Promise<PushSubscribeResult> | null = null
+
 export async function subscribePush(): Promise<PushSubscribeResult> {
+  if (subscribeInFlight) return subscribeInFlight
+  const p = doSubscribePush().finally(() => {
+    subscribeInFlight = null
+  })
+  subscribeInFlight = p
+  return p
+}
+
+async function doSubscribePush(): Promise<PushSubscribeResult> {
   if (!isPushSupported()) {
     return { ok: false, reason: 'unsupported', permission: 'unsupported' }
   }
@@ -151,6 +166,8 @@ export async function subscribePush(): Promise<PushSubscribeResult> {
       }),
     })
     if (!res.ok) return { ok: false, reason: 'server', permission: 'granted' }
+    const regJson = await res.json().catch(() => null)
+
     // Subscription baru berhasil didaftarkan → bersihkan device lama (endpoint mati)
     if (staleEndpoint) {
       fetch(`/api/notifications/devices?endpoint=${encodeURIComponent(staleEndpoint)}`, {
@@ -158,6 +175,40 @@ export async function subscribePush(): Promise<PushSubscribeResult> {
         headers,
       }).catch(() => {})
     }
+
+    // HEAL Task 172 — endpoint pernah DIMATIKAN server (pernah gagal 410):
+    // kemungkinan besar subscription ini sudah mati di push service (FCM),
+    // jadi memakai endpoint lama = push tidak pernah sampai ("notifikasi hanya
+    // muncul di dalam aplikasi"). Paksa subscription BARU (endpoint baru),
+    // daftarkan ulang, lalu hapus baris endpoint lama — DELETE hanya dilakukan
+    // SETELAH POST subscription baru BENAR-BENAR SUKSES (guard race).
+    if (regJson?.reactivated) {
+      try {
+        const fresh = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(publicKey) as BufferSource,
+        })
+        const freshRes = await fetch('/api/notifications/devices', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            subscription: fresh.toJSON(),
+            deviceType: detectDeviceType(),
+            userAgent: navigator.userAgent,
+          }),
+        })
+        // Hapus baris endpoint lama HANYA bila subscription baru terdaftar sukses
+        if (freshRes.ok && fresh.endpoint !== sub.endpoint) {
+          fetch(`/api/notifications/devices?endpoint=${encodeURIComponent(sub.endpoint)}`, {
+            method: 'DELETE',
+            headers,
+          }).catch(() => {})
+        }
+      } catch {
+        /* Gagal buat subscription baru → tetap pakai upsert pertama (sudah aktif) */
+      }
+    }
+
     return { ok: true, permission: 'granted' }
   } catch (e) {
     console.warn('subscribePush error:', e)

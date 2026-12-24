@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-12-24-v330'
+export const CURRENT_VERSION = '2026-12-24-v331'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,24 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-12-24-v331',
+    date: { id: '24 Desember 2026', en: '24 December 2026' },
+    title: {
+      id: 'Notifikasi Di Luar Aplikasi Kini Selalu Sembuh Sendiri',
+      en: 'Out-of-App Notifications Now Always Self-Heal',
+    },
+    items: [
+      {
+        id: 'Perbaikan: notifikasi sistem (OS) kini tidak pernah mati diam-diam lagi — perangkat yang sempat mati di server (endpoint kedaluwarsa) didaftarkan ulang otomatis saat aplikasi dibuka, tiap 15 menit selagi aplikasi terbuka, dan saat kembali online; subscription yang dibatalkan push service dibuat ulang otomatis walau aplikasi ditutup.',
+        en: 'Fix: OS-level notifications no longer die silently — devices that were deactivated server-side (expired endpoint) are re-registered automatically when the app opens, every 15 minutes while the app is open, and when back online; subscriptions revoked by the push service are rebuilt automatically even when the app is closed.',
+      },
+      {
+        id: 'Perbaikan: pelanggan (bukan hanya admin) kini juga didaftarkan ulang perangkatnya otomatis — sebelumnya pelanggan yang logout atau ganti perangkat tidak pernah menerima notifikasi OS lagi.',
+        en: 'Fix: customers (not only admins) now also get their device re-registered automatically — previously customers who logged out or switched devices never received OS notifications again.',
+      },
+    ],
+  },
   {
     version: '2026-12-24-v330',
     date: { id: '24 Desember 2026', en: '24 December 2026' },

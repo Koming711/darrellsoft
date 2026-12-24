@@ -71,6 +71,12 @@ export async function POST(request: NextRequest) {
     const userAgent = String(body?.userAgent || request.headers.get('user-agent') || '').slice(0, 300)
     const deviceType = detectDeviceType(userAgent, body?.deviceType)
 
+    // FIX Task 172: tandai apakah row device ini SEBELUMNYA nonaktif —
+    // artinya endpoint kemungkinan MATI di push service (pernah 410 dikirim
+    // server). Client memakai sinyal ini untuk memaksa subscription BARU
+    // (endpoint baru) sehingga push OS benar-benar sampai lagi.
+    const existing = await db.pushDevice.findUnique({ where: { endpoint }, select: { isActive: true } })
+
     const device = await db.pushDevice.upsert({
       where: { endpoint },
       update: {
@@ -92,7 +98,7 @@ export async function POST(request: NextRequest) {
       },
     })
 
-    return NextResponse.json({ success: true, id: device.id })
+    return NextResponse.json({ success: true, id: device.id, reactivated: !!existing && !existing.isActive })
   } catch (error) {
     console.error('Device register error:', error)
     return NextResponse.json({ error: 'Gagal mendaftarkan perangkat' }, { status: 500 })
