@@ -32,12 +32,13 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Bell, CalendarClock, ShieldAlert, UserPlus, X } from 'lucide-react'
+import { AlertTriangle, Bell, CalendarClock, ShieldAlert, UserPlus, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { authFetch } from '@/lib/auth-fetch'
 import { playNotifSound, unlockAudioOnInteraction, notifSoundKindFor, type NotifSoundKind } from '@/lib/notif-sound'
 import { subscribeRealtime, type RealtimeNotification } from '@/lib/realtime-client'
 import { isSecurityNotifType } from '@/lib/security-notif'
+import { useLanguage } from '@/contexts/language-context'
 
 interface RegSummary {
   regId: string
@@ -65,6 +66,9 @@ interface PopupItem {
 
 const POPUP_OFF_KEY = 'notif-popup-off'
 const SOUND_MUTE_KEY = 'notif-sound-muted'
+// Task 175: sekali per sesi browser — user menutup peringatan izin push,
+// push berikutnya yang gagal tampil tidak menampilkannya lagi sesi ini.
+const PUSH_WARN_DISMISSED_KEY = 'push-display-warn-dismissed'
 const DEDUPE_WINDOW_MS = 90_000
 // Jeda minimum antar bunyi jenis sama — beberapa pendaftaran masuk hampir
 // bersamaan digabung: popup tampil berurutan, RINGTONE cukup sekali.
@@ -108,8 +112,13 @@ function typeIconNode(type: string, className: string) {
 
 export function NotificationPopupHost() {
   const router = useRouter()
+  const { language } = useLanguage()
   const [current, setCurrent] = useState<PopupItem | null>(null)
   const [queue, setQueue] = useState<PopupItem[]>([])
+  // Task 175 — peringatan "push tidak dapat tampil di luar aplikasi": SW
+  // melaporkan showNotification gagal (umumnya izin notifikasi situs hilang/
+  // direset di level browser). Tanpa ini, push datang tapi TIDAK PERNAH
+  // tampil dan user tidak pernah tahu kenapa (in-app popup tetap normal).
 
   const seenRef = useRef<Map<string, number>>(new Map())
   const bcRef = useRef<BroadcastChannel | null>(null)
@@ -124,6 +133,7 @@ export function NotificationPopupHost() {
   const popupOffRef = useRef<boolean>(false)
   const soundMutedRef = useRef<boolean>(false)
   const [popupOff, setPopupOff] = useState(false)
+  const [pushDisplayBroken, setPushDisplayBroken] = useState(false)
 
   const readPrefs = useCallback(() => {
     popupOffRef.current = isPopupOff()
@@ -360,6 +370,18 @@ export function NotificationPopupHost() {
         })
       } else if (data.type === 'NOTIF_NAVIGATE' && data.payload?.link) {
         router.push(String(data.payload.link))
+      } else if (data.type === 'PUSH_DISPLAY_FAILED') {
+        // FIX Task 175: SW gagal menampilkan notifikasi sistem (izin situs
+        // hilang/blokir). Tampilkan peringatan sekali per sesi — user diarahkan
+        // ke Pengaturan → Notifikasi untuk mengaktifkan ulang.
+        try {
+          console.warn('[push] showNotification gagal:', data.reason)
+          if (sessionStorage.getItem(PUSH_WARN_DISMISSED_KEY) !== '1') {
+            setPushDisplayBroken(true)
+          }
+        } catch {
+          setPushDisplayBroken(true)
+        }
       }
     }
     navigator.serviceWorker?.addEventListener('message', handler)
@@ -462,10 +484,75 @@ export function NotificationPopupHost() {
     [markRead, closeCurrent, router]
   )
 
+  // Task 175 — banner peringatan push tidak dapat tampil (izin hilang).
+  // HARUS render walau tidak ada popup aktif (early return null) — kegagalan
+  // justru paling sering terjadi saat app terbuka tapi push datang dgn izin
+  // yang sudah hilang di level browser.
+  const dismissPushWarn = () => {
+    setPushDisplayBroken(false)
+    try { sessionStorage.setItem(PUSH_WARN_DISMISSED_KEY, '1') } catch {}
+  }
+  const warnBanner = pushDisplayBroken ? (
+    <div
+      className="fixed bottom-4 left-4 right-4 z-[105] mx-auto max-w-md animate-in slide-in-from-bottom-4 fade-in duration-300 md:left-4 md:right-auto"
+      role="alert"
+      aria-live="assertive"
+      data-testid="banner-push-gagal-tampil"
+    >
+      <div className="rounded-xl border border-amber-300 bg-amber-50 shadow-xl overflow-hidden dark:border-amber-800 dark:bg-amber-950/70">
+        <div className="flex items-start gap-3 p-4 pb-2">
+          <div className="mt-0.5 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-600 dark:bg-amber-900 dark:text-amber-300">
+            <AlertTriangle className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <h3 className="text-sm font-bold leading-snug text-amber-900 dark:text-amber-100">
+              {language === 'en'
+                ? 'System notifications cannot appear'
+                : 'Notifikasi sistem tidak dapat tampil'}
+            </h3>
+            <p className="mt-1 text-xs leading-relaxed text-amber-800 dark:text-amber-200">
+              {language === 'en'
+                ? 'Browser notification permission for Darrellsoft was lost or blocked, so push notifications outside the app will not appear. Open Settings → Notifications to re-enable it.'
+                : 'Izin notifikasi browser untuk Darrellsoft hilang atau diblokir, sehingga notifikasi di luar aplikasi tidak akan muncul. Buka Pengaturan → Notifikasi untuk mengaktifkan ulang.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={dismissPushWarn}
+            aria-label={language === 'en' ? 'Close' : 'Tutup'}
+            className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md text-amber-700 transition-colors hover:bg-amber-100 hover:text-amber-900 dark:text-amber-300 dark:hover:bg-amber-900"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="flex items-center gap-2 border-t border-amber-200 bg-amber-100/60 px-4 py-2.5 dark:border-amber-900 dark:bg-amber-900/40">
+          <button
+            type="button"
+            data-testid="banner-push-buka-pengaturan"
+            onClick={() => {
+              dismissPushWarn()
+              router.push('/administrasi/pengaturan/notifikasi')
+            }}
+            className="inline-flex h-8 items-center rounded-lg bg-amber-600 px-3 text-[11px] font-semibold text-white transition-colors hover:bg-amber-700"
+          >
+            {language === 'en' ? 'Open Settings' : 'Buka Pengaturan'}
+          </button>
+          <button
+            type="button"
+            onClick={dismissPushWarn}
+            className="inline-flex h-8 items-center rounded-lg px-3 text-[11px] font-medium text-amber-800 transition-colors hover:bg-amber-100 dark:text-amber-200 dark:hover:bg-amber-900"
+          >
+            {language === 'en' ? 'Later' : 'Nanti'}
+          </button>
+        </div>
+      </div>
+    </div>
+  ) : null
+
   // Jangan render apa pun bila popup dimatikan (suara tetap jalan di atas) —
   // KECUALI PERINGATAN KEAMANAN yang selalu wajib tampil.
-  if (!current) return null
-  if (popupOff && !isSecurityNotifType(current.type)) return null
+  if (!current) return warnBanner
+  if (popupOff && !isSecurityNotifType(current.type)) return warnBanner
 
   const created = new Date(current.createdAt)
   const timeLabel = isNaN(created.getTime())
@@ -497,15 +584,17 @@ export function NotificationPopupHost() {
           })
     })()
     return (
-      <div
-        // Mobile (spesifikasi ala WhatsApp): muncul di ATAS layar, selebar
-        // layar dikurangi margin 1rem, animasi slide dari atas. Desktop (md+):
-        // kanan-bawah, lebar max-w-sm, slide dari bawah — perilaku lama.
-        className="fixed left-4 right-4 top-4 z-[100] w-[calc(100vw-2rem)] max-w-sm animate-in slide-in-from-top-4 fade-in duration-300 md:left-auto md:top-auto md:bottom-4 md:right-4 md:w-auto md:slide-in-from-bottom-4"
-        role="alert"
-        aria-live="polite"
-        data-testid="popup-pendaftaran-baru"
-      >
+      <>
+        {warnBanner}
+        <div
+          // Mobile (spesifikasi ala WhatsApp): muncul di ATAS layar, selebar
+          // layar dikurangi margin 1rem, animasi slide dari atas. Desktop (md+):
+          // kanan-bawah, lebar max-w-sm, slide dari bawah — perilaku lama.
+          className="fixed left-4 right-4 top-4 z-[100] w-[calc(100vw-2rem)] max-w-sm animate-in slide-in-from-top-4 fade-in duration-300 md:left-auto md:top-auto md:bottom-4 md:right-4 md:w-auto md:slide-in-from-bottom-4"
+          role="alert"
+          aria-live="polite"
+          data-testid="popup-pendaftaran-baru"
+        >
         <div className="rounded-xl border border-amber-300 bg-background shadow-xl overflow-hidden dark:border-amber-800">
           {/* Baris app — ala notifikasi WhatsApp desktop: logo + nama aplikasi */}
           <div className="flex items-center gap-2 border-b border-amber-200 bg-amber-100 px-4 py-1.5 dark:border-amber-900 dark:bg-amber-950/60">
@@ -609,16 +698,19 @@ export function NotificationPopupHost() {
           </div>
         </div>
       </div>
+      </>
     )
   }
 
   return (
-    <div
-      // Mobile: atas layar (ala WhatsApp); desktop (md+): kanan-bawah.
-      className="fixed left-4 right-4 top-4 z-[100] w-[calc(100vw-2rem)] max-w-sm animate-in slide-in-from-top-4 fade-in duration-300 md:left-auto md:top-auto md:bottom-4 md:right-4 md:w-auto md:slide-in-from-bottom-4"
-      role="alert"
-      aria-live="polite"
-    >
+    <>
+      {warnBanner}
+      <div
+        // Mobile: atas layar (ala WhatsApp); desktop (md+): kanan-bawah.
+        className="fixed left-4 right-4 top-4 z-[100] w-[calc(100vw-2rem)] max-w-sm animate-in slide-in-from-top-4 fade-in duration-300 md:left-auto md:top-auto md:bottom-4 md:right-4 md:w-auto md:slide-in-from-bottom-4"
+        role="alert"
+        aria-live="polite"
+      >
       <div
         className={cn(
           'rounded-xl border bg-background shadow-xl overflow-hidden',
@@ -682,5 +774,6 @@ export function NotificationPopupHost() {
         </div>
       </div>
     </div>
+      </>
   )
 }

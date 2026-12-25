@@ -164,11 +164,21 @@ async function readPushSoundPref(userId: string): Promise<boolean> {
  *   layar mati — penting agar notifikasi pendaftaran muncul REALTIME.
  * - topic → pesan pending pada push service saling menggantikan (tidak
  *   menumpuk) untuk event yang sama.
+ *
+ * FIX Task 175 (keluhan "notif tidak muncul di luar aplikasi" utk pembayaran):
+ * type 'payment' sebelumnya urgency 'normal' → Android (Doze/battery saver)
+ * BOLEH menunda pengantaran push ber-urgency normal sampai perangkat
+ * "bangun" — akibatnya notifikasi pembayaran (konfirmasi pelanggan → admin
+ * "MENUNGGU VERIFIKASI", dan hasil setujui/tolak → pelanggan) sering TIDAK
+ * muncul saat app ditutup, padahal notifikasi pendaftaran (urgency high)
+ * selalu sampai. Kini payment juga urgency high + topic sendiri (ds-pay)
+ * agar antrian pembayaran menggantikan antar pembayaran, tidak dgn info lain.
  */
 function pushOptions(
   type: string
 ): { TTL: number; urgency?: 'very-low' | 'low' | 'normal' | 'high'; topic?: string } {
   if (type === 'registration') return { TTL: 2 * 60 * 60, urgency: 'high', topic: 'ds-reg' }
+  if (type === 'payment') return { TTL: 24 * 60 * 60, urgency: 'high', topic: 'ds-pay' }
   if (type === 'test') return { TTL: 10 * 60, urgency: 'high', topic: 'ds-test' }
   return { TTL: 24 * 60 * 60, urgency: 'normal', topic: 'ds-info' }
 }
@@ -278,6 +288,133 @@ export async function sendWebPushToUser(
     console.warn('sendWebPushToUser error (diabaikan):', e)
   }
   return out
+}
+
+// ============================================================
+// DIAGNOSTIK PUSH (Task 175) — keluhan "notif tidak muncul di luar
+// aplikasi" sulit dianalisa karena SEMUA kegagalan push bersifat
+// fire-and-forget (tidak terlihat di UI). Endpoint diagnostik membuka
+// data ini ke user yang login (isolasi per user):
+// - Kesehatan kunci VAPID (configured / pasangan public-private cocok)
+// - Perangkat push terdaftar (aktif vs nonaktif)
+// - Riwayat pengiriman terakhir (NotificationDelivery): sent / failed /
+//   skipped + kode error asli dari push service.
+// ============================================================
+
+export interface PushDiagnostics {
+  vapid: {
+    configured: boolean
+    /** true bila public key = hasil derive dari private key (satu pasangan) */
+    pairMatch: boolean
+    source: 'env' | 'db' | 'none'
+    /** awalan public key utk identifikasi (bukan secret) */
+    publicKeyPrefix: string
+    /** true bila public hasil derive DIPAKSA dipakai (pasangan env/db rusak) */
+    autoHealed: boolean
+  }
+  devices: {
+    total: number
+    active: number
+    rows: Array<{
+      deviceType: string
+      isActive: boolean
+      lastUsedAt: string | null
+      createdAt: string
+      endpointMasked: string
+    }>
+  }
+  deliveries: Array<{
+    notificationId: string
+    status: string
+    error: string
+    sentAt: string
+  }>
+}
+
+function maskEndpointDiag(endpoint: string): string {
+  try {
+    const u = new URL(endpoint)
+    return `${u.host}…${endpoint.slice(-8)}`
+  } catch {
+    return `…${endpoint.slice(-8)}`
+  }
+}
+
+export async function getPushDiagnostics(userId: string): Promise<PushDiagnostics> {
+  // --- VAPID ---
+  let publicKey = process.env.VAPID_PUBLIC_KEY?.trim() || ''
+  let privateKey = process.env.VAPID_PRIVATE_KEY?.trim() || ''
+  let source: 'env' | 'db' | 'none' = publicKey && privateKey ? 'env' : 'none'
+  if (!(publicKey && privateKey)) {
+    try {
+      const rows = await db.setting.findMany({
+        where: { key: { in: ['vapid_public', 'vapid_private'] } },
+      })
+      const map = new Map(rows.map((r) => [r.key, r.value]))
+      publicKey = publicKey || map.get('vapid_public') || ''
+      privateKey = privateKey || map.get('vapid_private') || ''
+      if (publicKey && privateKey) source = 'db'
+    } catch {
+      /* DB gagal — biarkan source 'none' */
+    }
+  }
+  const derived = privateKey ? derivePublicFromPrivate(privateKey) : ''
+  const configured = !!(publicKey && privateKey)
+  const pairMatch = !!(derived && publicKey && derived === publicKey)
+  const autoHealed = configured && !!derived && derived !== publicKey
+
+  // --- Perangkat ---
+  let deviceRows: PushDiagnostics['devices']['rows'] = []
+  try {
+    const devs = await db.pushDevice.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+    })
+    deviceRows = devs.map((d) => ({
+      deviceType: d.deviceType,
+      isActive: d.isActive,
+      lastUsedAt: d.lastUsedAt ? d.lastUsedAt.toISOString() : null,
+      createdAt: d.createdAt.toISOString(),
+      endpointMasked: maskEndpointDiag(d.endpoint),
+    }))
+  } catch {
+    /* biarkan kosong */
+  }
+
+  // --- Riwayat pengiriman ---
+  let deliveryRows: PushDiagnostics['deliveries'] = []
+  try {
+    const dels = await db.notificationDelivery.findMany({
+      where: { userId },
+      orderBy: { sentAt: 'desc' },
+      take: 12,
+    })
+    deliveryRows = dels.map((d) => ({
+      notificationId: d.notificationId,
+      status: d.status,
+      error: d.error,
+      sentAt: d.sentAt.toISOString(),
+    }))
+  } catch {
+    /* biarkan kosong */
+  }
+
+  return {
+    vapid: {
+      configured,
+      pairMatch,
+      source,
+      publicKeyPrefix: publicKey ? `${publicKey.slice(0, 12)}…` : '',
+      autoHealed,
+    },
+    devices: {
+      total: deviceRows.length,
+      active: deviceRows.filter((d) => d.isActive).length,
+      rows: deviceRows,
+    },
+    deliveries: deliveryRows,
+  }
 }
 
 /** Kirim push ke beberapa penerima sekaligus (paralel per user). */

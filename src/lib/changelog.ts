@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-12-24-v333'
+export const CURRENT_VERSION = '2026-12-25-v334'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,28 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-12-25-v334',
+    date: { id: '25 Desember 2026', en: '25 December 2026' },
+    title: {
+      id: 'Notifikasi Di Luar Aplikasi Lebih Andal + Diagnostik Push',
+      en: 'More Reliable Out-of-App Notifications + Push Diagnostics',
+    },
+    items: [
+      {
+        id: 'Perbaikan: notifikasi pembayaran (konfirmasi "sudah dibayar" untuk Admin dan hasil Disetujui/Ditolak untuk pelanggan) kini dikirim dengan prioritas TINGGI — sama seperti notifikasi pendaftaran — sehingga langsung muncul sebagai notifikasi sistem di luar aplikasi walau HP dalam mode hemat daya/Doze. Sebelumnya prioritas normal membuat Android boleh menunda pengantaran sehingga notifikasi sering tidak terlihat saat aplikasi ditutup.',
+        en: 'Fix: payment notifications (payment confirmation for Admins and the Approved/Rejected result for customers) are now sent with HIGH priority — same as registration notifications — so they appear immediately as system notifications outside the app even when the phone is in battery saver/Doze mode. Previously the normal priority allowed Android to delay delivery, so notifications often never showed while the app was closed.',
+      },
+      {
+        id: 'Perbaikan: bila izin notifikasi browser hilang/direset (mis. setelah update browser), push yang datang tidak pernah tampil tanpa penjelasan. Kini aplikasi menampilkan peringatan jelas "Notifikasi sistem tidak dapat tampil" dengan arahan mengaktifkan ulang lewat Pengaturan → Notifikasi.',
+        en: 'Fix: when the browser notification permission is lost or reset (e.g. after a browser update), incoming pushes silently never appeared. The app now shows a clear "System notifications cannot appear" warning with guidance to re-enable via Settings → Notifications.',
+      },
+      {
+        id: 'Fitur baru: panel Diagnostik Push di Pengaturan → Notifikasi — menampilkan kesehatan kunci server (VAPID), jumlah perangkat aktif, dan riwayat pengiriman push terakhir (Terkirim/Gagal/Dilewati beserta penyebabnya) sehingga masalah "notifikasi tidak muncul di luar aplikasi" bisa didiagnosa langsung dari dalam aplikasi.',
+        en: 'New feature: Push Diagnostics panel in Settings → Notifications — shows server key health (VAPID), active device count, and recent push delivery results (Sent/Failed/Skipped with reasons) so out-of-app notification issues can be diagnosed directly inside the app.',
+      },
+    ],
+  },
   {
     version: '2026-12-24-v333',
     date: { id: '24 Desember 2026', en: '24 December 2026' },

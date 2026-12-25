@@ -69,6 +69,52 @@ interface DeviceRow {
   endpointMasked: string
 }
 
+// Task 175 — data diagnostik Web Push dari /api/notifications/push-diagnostics
+interface DiagPayload {
+  ok: boolean
+  vapid: {
+    configured: boolean
+    pairMatch: boolean
+    source: string
+    publicKeyPrefix: string
+    autoHealed: boolean
+  }
+  devices: {
+    total: number
+    active: number
+  }
+  deliveries: Array<{
+    notificationId: string
+    status: string
+    error: string
+    sentAt: string
+  }>
+}
+
+// Terjemahkan kode error mentah dari push service menjadi penjelasan yang
+// bisa ditindaklanjuti user (tanpa harus paham protokol Web Push).
+function explainDeliveryError(err: string, lang: 'id' | 'en'): string {
+  if (!err) return ''
+  const e = err.toLowerCase()
+  if (e.includes('no_active_device'))
+    return lang === 'en'
+      ? 'No active push device was registered — enable notifications on the device that should receive them.'
+      : 'Tidak ada perangkat push aktif saat itu — aktifkan notifikasi pada perangkat yang harus menerima notifikasi.'
+  if (e.includes('webpush_module_unavailable'))
+    return lang === 'en'
+      ? 'Push module is unavailable on the server (deployment issue).'
+      : 'Modul push tidak tersedia di server (masalah deploy).'
+  if (e.includes('403') || e.includes('unauthorized'))
+    return lang === 'en'
+      ? 'The server key was rejected by the push service (VAPID mismatch).'
+      : 'Kunci server ditolak layanan push (kunci VAPID tidak cocok).'
+  if (e.includes('410') || e.includes('404'))
+    return lang === 'en'
+      ? 'Device subscription expired — it re-registers automatically when the app is opened.'
+      : 'Subscription perangkat kedaluwarsa — akan didaftarkan ulang otomatis saat aplikasi dibuka.'
+  return err
+}
+
 function deviceIcon(t: string) {
   if (t === 'android') return Smartphone
   if (t === 'ios') return Tablet
@@ -96,6 +142,10 @@ export default function PengaturanNotifikasiPage() {
   const [testPushBusy, setTestPushBusy] = useState(false)
   const [devices, setDevices] = useState<DeviceRow[]>([])
   const [loadingDevices, setLoadingDevices] = useState(true)
+  // Task 175 — diagnostik push
+  const [diag, setDiag] = useState<DiagPayload | null>(null)
+  const [diagError, setDiagError] = useState(false)
+  const [loadingDiag, setLoadingDiag] = useState(true)
   const volumeDemoTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const loadDevices = useCallback(async () => {
@@ -108,6 +158,25 @@ export default function PengaturanNotifikasiPage() {
       setDevices([])
     } finally {
       setLoadingDevices(false)
+    }
+  }, [])
+
+  // Task 175 — muat diagnostik push (VAPID + perangkat + riwayat kirim)
+  const loadDiag = useCallback(async () => {
+    setLoadingDiag(true)
+    try {
+      const res = await authFetch('/api/notifications/push-diagnostics')
+      const json = await res.json().catch(() => null)
+      if (res.ok && json && typeof json === 'object') {
+        setDiag(json as DiagPayload)
+        setDiagError(false)
+      } else {
+        setDiagError(true)
+      }
+    } catch {
+      setDiagError(true)
+    } finally {
+      setLoadingDiag(false)
     }
   }, [])
 
@@ -124,6 +193,7 @@ export default function PengaturanNotifikasiPage() {
       isPushSubscribed().then(setSubscribed)
     }
     loadDevices()
+    loadDiag()
     const onChange = () => {
       try {
         setPopupOn(localStorage.getItem(POPUP_OFF_KEY) !== '1')
@@ -137,7 +207,7 @@ export default function PengaturanNotifikasiPage() {
       window.removeEventListener('ds-notif-settings-changed', onChange)
       if (volumeDemoTimer.current) clearTimeout(volumeDemoTimer.current)
     }
-  }, [loadDevices])
+  }, [loadDevices, loadDiag])
 
   const saveToggle = (key: string, value: string) => {
     try {
@@ -634,6 +704,175 @@ export default function PengaturanNotifikasiPage() {
                 )
               })}
             </ul>
+          )}
+        </section>
+
+        {/* Diagnostik Push (Task 175) — keluhan "notif tidak muncul di luar
+            aplikasi" kini bisa didiagnosa dari dalam aplikasi: kesehatan kunci
+            server, perangkat terdaftar, dan riwayat pengiriman terakhir. */}
+        <section className="rounded-xl border bg-card p-4 md:p-6" data-testid="panel-diagnostik-push">
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold">
+              {language === 'en' ? 'Push Diagnostics' : 'Diagnostik Push'}
+            </h2>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={loadDiag}
+              disabled={loadingDiag}
+              aria-label={language === 'en' ? 'Refresh diagnostics' : 'Muat ulang diagnostik'}
+              data-testid="btn-muat-diagnostik"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loadingDiag ? 'animate-spin' : ''}`} />
+            </Button>
+          </div>
+          <p className="mb-4 text-xs text-muted-foreground">
+            {language === 'en'
+              ? 'Health check for system notifications (outside the app): server keys, registered devices, and recent delivery results.'
+              : 'Pemeriksaan kesehatan notifikasi sistem (di luar aplikasi): kunci server, perangkat terdaftar, dan hasil pengiriman terakhir.'}
+          </p>
+
+          {permission !== 'granted' && (
+            <div
+              className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300"
+              data-testid="diag-peringatan-izin"
+            >
+              <p className="font-semibold">
+                {language === 'en'
+                  ? 'Notification permission in this browser: '
+                  : 'Izin notifikasi browser ini: '}
+                {permissionLabel()}
+              </p>
+              <p className="mt-1">
+                {permission === 'denied'
+                  ? t('settings_notif_blocked_help')
+                  : language === 'en'
+                    ? 'System (OS) notifications will NOT appear outside the app until permission is granted. Tap "Enable Notifications" above, then re-send a test push.'
+                    : 'Notifikasi sistem (OS) TIDAK akan muncul di luar aplikasi selama izin belum diberikan. Tekan "Aktifkan Notifikasi" di atas, lalu kirim ulang Tes Push.'}
+              </p>
+            </div>
+          )}
+
+          {loadingDiag ? (
+            <div className="flex items-center justify-center py-6 text-muted-foreground">
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              {language === 'en' ? 'Loading…' : 'Memuat…'}
+            </div>
+          ) : diagError || !diag ? (
+            <div className="py-4 text-center text-xs text-muted-foreground">
+              {language === 'en'
+                ? 'Failed to load diagnostics. Try the refresh button.'
+                : 'Gagal memuat diagnostik. Coba tombol muat ulang.'}
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {/* Kunci server (VAPID) */}
+              <div className="flex items-start justify-between gap-3 rounded-lg border p-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold">
+                    {language === 'en' ? 'Server keys (VAPID)' : 'Kunci server (VAPID)'}
+                  </p>
+                  <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                    {diag.vapid.publicKeyPrefix
+                      ? `${diag.vapid.source === 'env' ? 'env' : 'database'} · ${diag.vapid.publicKeyPrefix}`
+                      : language === 'en'
+                        ? 'Not configured'
+                        : 'Belum dikonfigurasi'}
+                  </p>
+                  {diag.vapid.autoHealed && (
+                    <p className="mt-1 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                      {language === 'en'
+                        ? 'Key pair mismatch was auto-healed — update the VAPID_PUBLIC_KEY env to match the private key.'
+                        : 'Pasangan kunci tidak cocok & telah diperbaiki otomatis — perbarui env VAPID_PUBLIC_KEY agar sesuai private key.'}
+                    </p>
+                  )}
+                </div>
+                {diag.vapid.configured && diag.vapid.pairMatch ? (
+                  <span className="flex-shrink-0 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
+                    {language === 'en' ? 'OK' : 'Baik'}
+                  </span>
+                ) : (
+                  <span className="flex-shrink-0 rounded-full bg-red-100 px-2.5 py-0.5 text-[11px] font-semibold text-red-700 dark:bg-red-950 dark:text-red-400">
+                    {language === 'en' ? 'Broken' : 'Rusak'}
+                  </span>
+                )}
+              </div>
+
+              {/* Perangkat terdaftar */}
+              <div className="flex items-start justify-between gap-3 rounded-lg border p-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold">
+                    {language === 'en' ? 'Registered devices' : 'Perangkat terdaftar'}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">
+                    {language === 'en'
+                      ? `${diag.devices.active} active of ${diag.devices.total} total. Push is delivered only to active devices — see the list above.`
+                      : `${diag.devices.active} aktif dari ${diag.devices.total} total. Push hanya dikirim ke perangkat aktif — lihat daftar di atas.`}
+                  </p>
+                </div>
+                {diag.devices.active > 0 ? (
+                  <span className="flex-shrink-0 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
+                    {language === 'en' ? 'OK' : 'Baik'}
+                  </span>
+                ) : (
+                  <span className="flex-shrink-0 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 dark:bg-amber-950 dark:text-amber-400">
+                    {language === 'en' ? 'No device' : 'Kosong'}
+                  </span>
+                )}
+              </div>
+
+              {/* Riwayat pengiriman terakhir */}
+              <div className="rounded-lg border p-3">
+                <p className="text-xs font-semibold">
+                  {language === 'en' ? 'Recent delivery results' : 'Riwayat pengiriman terakhir'}
+                </p>
+                {diag.deliveries.length === 0 ? (
+                  <p className="mt-2 text-[11px] text-muted-foreground">
+                    {language === 'en'
+                      ? 'No push has been sent to this account yet. Send a "Test Push" above to check the delivery path.'
+                      : 'Belum ada push yang dikirim ke akun ini. Kirim "Tes Push" di atas untuk memeriksa jalur pengiriman.'}
+                  </p>
+                ) : (
+                  <ul className="mt-2 max-h-72 space-y-2 overflow-y-auto pr-1" data-testid="diag-riwayat-kirim">
+                    {diag.deliveries.map((d, i) => (
+                      <li key={`${d.notificationId}-${i}`} className="flex items-start justify-between gap-2 text-[11px]">
+                        <div className="min-w-0">
+                          <p className="font-medium">
+                            {new Date(d.sentAt).toLocaleString(language === 'en' ? 'en-GB' : 'id-ID')}
+                          </p>
+                          {d.error && (
+                            <p className="mt-0.5 break-words text-muted-foreground">
+                              {explainDeliveryError(d.error, language)}
+                            </p>
+                          )}
+                        </div>
+                        <span
+                          className={`flex-shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                            d.status === 'sent'
+                              ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400'
+                              : d.status === 'skipped'
+                                ? 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400'
+                                : 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-400'
+                          }`}
+                        >
+                          {d.status === 'sent'
+                            ? language === 'en'
+                              ? 'Sent'
+                              : 'Terkirim'
+                            : d.status === 'skipped'
+                              ? language === 'en'
+                                ? 'Skipped'
+                                : 'Dilewati'
+                              : language === 'en'
+                                ? 'Failed'
+                                : 'Gagal'}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
           )}
         </section>
       </div>

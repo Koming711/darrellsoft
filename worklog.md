@@ -1,4 +1,31 @@
 ---
+Task ID: 175
+Agent: Main
+Task: Owner: "notif tidak muncul diluar aplikasi. check and fix" — notifikasi OS (di luar aplikasi) tidak tampil
+
+Work Log:
+- AUDIT penuh pipeline push: notify-fanout → push-server (web-push/VAPID) → FCM → sw.js push handler → showNotification. Kode inti SUDAH benar sejak v328 (OS notif selalu tampil; E2E v330/v332 lolos). Keluhan berulang pada notifikasi PEMBAYARAN punya 2 akar masalah yang keduanya TAK TERLIHAT owner: (1) type 'payment' dikirim urgency 'normal' → Android (Doze/battery saver) BOLEH menunda pengantaran push normal-urgency sampai perangkat "bangun" — beda dgn registration (urgency high) yang selalu realtime; (2) SEMUA kegagalan push fire-and-forget (tanpa perangkat terdaftar, VAPID mismatch 403, subscription mati 410, showNotification gagal karena izin browser hilang/direset) hanya tercatat di DB/log server — owner tidak punya cara melihat penyebabnya, tampak seperti "push mati total" padahal popup in-app (socket/polling) tetap jalan.
+- FIX 1 (src/lib/push-server.ts): pushOptions — type 'payment' naik ke urgency 'high' + topic khusus 'ds-pay' (antrian pembayaran menggantikan antar pembayaran; TTL tetap 24 jam). Notifikasi "MENUNGGU VERIFIKASI" (konfirmasi pelanggan → admin) dan "DISETUJUI/DITOLAK" (hasil review → pelanggan) kini diantar segera walau HP hemat daya, setara notifikasi pendaftaran.
+- FIX 2 (src/lib/push-server.ts): ekspor getPushDiagnostics(userId) — kesehatan VAPID (configured/pairMatch via derivePublicFromPrivate/source env|db/publicKeyPrefix/autoHealed), perangkat terdaftar (total/aktif, endpoint masked), riwayat NotificationDelivery 12 terakhir per user (status sent|failed|skipped + error asli push service).
+- FIX 3 (API BARU /api/notifications/push-diagnostics): GET, requireAuth, isolasi per user — tidak pernah membocorkan data user lain/private key.
+- FIX 4 (public/sw.js): showNotification kini di-.catch — kegagalan tampil (paling umum: izin notifikasi situs hilang/direset di level browser; push datang tapi TIDAK PERNAH tampil tanpa penjelasan) dikirim ke semua tab terbuka via postMessage PUSH_DISPLAY_FAILED; CACHE_NAME darrell-soft-v333 → v334.
+- FIX 5 (notification-popup-host.tsx): handler PUSH_DISPLAY_FAILED → banner amber persisten "Notifikasi sistem tidak dapat tampil" + tombol "Buka Pengaturan" (router.push /administrasi/pengaturan/notifikasi) + "Nanti" (sekali per sesi via sessionStorage push-display-warn-dismissed); banner render walau tidak ada popup aktif (fragmen). useLanguage di-import utk teks bilingual.
+- FIX 6 (Pengaturan → Notifikasi): panel baru "Diagnostik Push" (data-testid panel-diagnostik-push) — peringatan izin browser bila permission !== granted (dgn arahan), kartu Kunci server (badge Baik/Rusak + catatan autoHealed), kartu Perangkat terdaftar (X aktif dari Y total), Riwayat pengiriman terakhir (badge Terkirim/Dilewati/Gagal + explainDeliveryError menerjemahkan no_active_device/403/410/webpush_module_unavailable jadi bahasa user; list max-h-72 overflow-y-auto), tombol muat ulang (btn-muat-diagnostik).
+- VERSION BUMP v334: changelog.ts CURRENT_VERSION '2026-12-25-v334' + entri bilingual 3 butir (urgency high, banner izin hilang, panel diagnostik).
+- eslint (push-server, push-diagnostics route, notification-popup-host, pengaturan/notifikasi, changelog) = 0 error. Catatan: sempat muncul "Parsing ecmascript failed" di dev.log dari kondisi ANTAR-EDITS popup host — file final seimbang, semua route 200 kembali.
+- E2E NYATA (Chrome 158 headless CDP 9222 + agent-browser, dua customer uji via OTP dev mode):
+  * PELAJARAN PENTING: dev mode meng-unregister SW saat halaman app dimount → notifikasi OS milik registrasi lama tak terbaca lagi; verifikasi dilakukan dari /offline.html (statis, tanpa mount app) agar SW tetap hidup. Sesi admin via injeksi manual kena kick "Login 1 Perangkat" — login admin valid via API forceTakeover + localStorage.
+  * ALUR SUDAH DIBAYAR end-to-end: customer e2epay175b (subscribe push FCM ASLI + POST devices) → invoice + POST /api/subscription/payment (transfer_bank + bukti PNG) → tab dipindah ke about:blank (APP TERTUTUP) → admin approve POST /api/panel-admin/payments/review → push 'sent' tercatat (NotificationDelivery status sent, error kosong) → GET getNotifications dari /offline.html: NOTIFIKASI OS "DARRELLSOFT – PEMBAYARAN DISETUJUI!" TAMPIL dgn silent:false (bersuara), body lengkap (nominal, tagihan SUB-2612-9KY5, masa aktif s/d 09 Jan 2027) ✓✓ — bukti jalur OS di luar aplikasi bekerja dgn sw.js v334.
+  * Diagnostik API (customer): vapid {configured, pairMatch true, source db, prefix BMbg4adtqg7E…}, devices 1/1 aktif, deliveries [{status sent}] ✓. Admin: riwayat memuat entri "Dilewati — Tidak ada perangkat push aktif saat itu…" (kasus no_active_device kini TERLIHAT) ✓.
+  * UI panel Diagnostik Push (admin): "Kunci server (VAPID) database · BMbg4adtqg7E… — Baik", "Perangkat terdaftar 1 aktif dari 10 total — Baik", riwayat 4x "Terkirim" + 2x "Dilewati" dgn penjelasan ✓; popup What's New v334 tampil (changelog baru terbaca) ✓; tanpa overflow horizontal, riwayat scroll max-h-72 ✓.
+  * BANNER izin hilang: simulasi MessageEvent PUSH_DISPLAY_FAILED pada navigator.serviceWorker → banner "Notifikasi sistem tidak dapat tampil" muncul dgn tombol Buka Pengaturan ✓; klik tombol → banner ditutup ✓ (SW-side catch terverifikasi ikut terpanggil saat sukses: showNotification sukses tidak men-trigger banner).
+  * Halaman pengaturan utk role customer gate FITUR PRO (perilaku lama, bukan regresi) — panel diuji via sesi admin.
+- BELUM DIDEPLY — menunggu perintah deploy owner (v334 naik bersama v333).
+
+Stage Summary:
+- Notifikasi "di luar aplikasi" kini andal utk pembayaran (urgency high seperti pendaftaran), kegagalan tampil akibat izin browser hilang kini diberitahukan ke user lewat banner, dan seluruh kesehatan push (VAPID/perangkat/riwayat kirim) bisa didiagnosa dari Pengaturan → Notifikasi. E2E nyata membuktikan notifikasi OS "PEMBAYARAN DISETUJUI!" muncul saat app ditutup. Versi v334 siap, menunggu perintah deploy.
+
+---
 Task ID: 174
 Agent: Main
 Task: Owner: "tambahkan suara ini untuk notif yang sudah dibayar check and fix" + file upload alexis_gaming_cam-bell-notification-337658.mp3

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'darrell-soft-v333';
+const CACHE_NAME = 'darrell-soft-v334';
 // Cache data API TIDAK ikut versi deploy → data yang pernah dibuka
 // tetap tersedia offline meskipun aplikasi baru di-deploy.
 // v2: kunci cache kini PER-USER (lihat apiCacheKeyRequest) — cache lama
@@ -520,7 +520,27 @@ self.addEventListener('push', (event) => {
       var optsShow = active.length > 0
         ? Object.assign({}, options, { silent: true, vibrate: undefined })
         : options;
-      return self.registration.showNotification(osTitle, optsShow);
+      // FIX Task 175 ("notif tidak muncul di luar aplikasi"): showNotification
+      // BISA gagal diam-diam — penyebab paling umum: izin notifikasi situs
+      // hilang/direset di level browser (site settings kembali ke default/
+      // blocked, Chrome update/clear data). Tanpa catch, push datang tapi
+      // TIDAK PERNAH tampil dan app tidak pernah tahu. Kini kegagalan diberi
+      // tahu ke semua tab terbuka (PUSH_DISPLAY_FAILED) agar app bisa
+      // menampilkan peringatan "aktifkan ulang notifikasi" ke user.
+      return self.registration.showNotification(osTitle, optsShow).catch(function (err) {
+        var reason = '';
+        try { reason = String((err && err.message) || err || ''); } catch (e) {}
+        return self.clients
+          .matchAll({ type: 'window', includeUncontrolled: true })
+          .then(function (cls) {
+            cls.forEach(function (c) {
+              try {
+                c.postMessage({ type: 'PUSH_DISPLAY_FAILED', reason: reason });
+              } catch (e) {}
+            });
+          })
+          .catch(function () {});
+      });
     })
   );
 });
