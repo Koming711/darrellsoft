@@ -25,6 +25,7 @@ import { getAuthUser } from '@/lib/auth'
 import { NotificationBell } from '@/components/notification-bell'
 import { NotificationPopupHost } from '@/components/notification-popup-host'
 import { EnableNotificationPrompt } from '@/components/enable-notification-prompt'
+import { PushStatusGuard } from '@/components/push-status-guard'
 import { HubTabs, type HubTab } from './hub-tabs'
 import { AdminSidebar, type AdminTab } from './admin-sidebar'
 import { BerandaContent } from './beranda-content'
@@ -207,6 +208,10 @@ function AdminPanelInner() {
           juga tersedia di Panel Admin Langganan — admin yang bekerja di panel
           tetap mendapat penawaran aktivasi push OS untuk pendaftaran baru. */}
       <EnableNotificationPrompt />
+
+      {/* Task 176: penjaga status push OS — admin yang bekerja di panel tetap
+          melihat peringatan + perbaikan 1 klik bila push perangkat ini mati. */}
+      <PushStatusGuard />
 
       <AdminSidebar
         open={drawerOpen}

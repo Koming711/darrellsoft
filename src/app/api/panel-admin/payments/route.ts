@@ -76,6 +76,22 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    // FIX (keluhan owner): akun dihapus di Kelola Pengguna TIDAK lagi
+    // menghapus baris pembayarannya — baris tetap tampil di Verifikasi
+    // Pembayaran. Identitas pelanggan baris orphan ditampilkan dari
+    // snapshot pengirim transfer (senderName), ditandai "(akun dihapus)"
+    // agar admin tetap tahu akunnya sudah tidak ada.
+    const customerOf = (p: { userId: string; senderName: string }) =>
+      userMap.get(p.userId) ?? {
+        id: p.userId,
+        username: '',
+        namaLengkap: p.senderName
+          ? `${p.senderName} (akun dihapus)`
+          : 'Akun dihapus',
+        email: '',
+        nomorHP: '',
+      }
+
     return NextResponse.json({
       payments: payments.map((p) => ({
         id: p.id,
@@ -89,7 +105,7 @@ export async function GET(request: NextRequest) {
         // Sumber: planSnapshot.durationDays (base × months, Task 160) — fallback plan aktif → 30 hari.
         durationDays: parseDurationDays(p.invoice.planSnapshot),
         userId: p.userId,
-        customer: userMap.get(p.userId) ?? null,
+        customer: customerOf(p),
         paymentMethod: p.paymentMethod,
         amount: p.amount,
         senderName: p.senderName,

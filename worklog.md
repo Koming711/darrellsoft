@@ -1,4 +1,51 @@
 ---
+Task ID: 176
+Agent: Main
+Task: Owner (prompt pendaftaran akun ala WhatsApp dikirim ulang + ringtone): "tambahkan ringtone di notif dengan file mp3 yg diupload" + keluhan berulang "notifikasi di luar aplikasi masih belum muncul, hanya ringtone saja" — fix & verifikasi menyeluruh
+
+Work Log:
+- FAKTA DEPLOY (penyebab utama keluhan berulang): produksi www.darrellsoft.com terkonfirmasi MASIH v332 (curl sw.js CACHE_NAME, header Vercel HIT) — perbaikan v333 (lonceng MP3), v334 (payment urgency high + banner izin hilang + panel Diagnostik Push), v335 (filter "app aktif" visible&&focused) SUDAH commit (4a55a96, 66693cb, e216563) tetapi BELUM PERNAH dideploy; owner menguji kode lama di produksi sehingga notifikasi OS memang belum pernah memakai perbaikan manapun. Pada v332, jendela app yang terlihat tapi tidak dihadapi membisukan notifikasi OS → yang terdengar hanya ringtone in-app = persis keluhan.
+- RINGTONE MP3 (permintaan eksplisit prompt): file upload owner alexis_gaming_cam-bell-notification-337658.mp3 diverifikasi identik dgn public/sounds/pembayaran-bell.mp3 (md5 a13283c31e80d70b88698267aa75117b, 59136 byte) — dipakai sebagai ringtone notifikasi. FIX (src/lib/notif-sound.ts): kind 'registration' kini memutar MP3 upload owner SEKALI (tanpa loop) via HTMLAudioElement — sebelumnya hanya kind 'payment' (Task 174) yang memakai MP3; fallback tetap kring sintesis ala chat (E6→G6→C7) bila autoplay ditolak/file gagal (dipisah jadi playRegistrationKringTones). Player digeneralisasi playRingtoneMp3(volume, onRejected). Volume/mute/ON-OFF tetap dihormati (getNotifVolume, notif-sound-muted, push_sound).
+- VERIFIKASI E2E NYATA (Chrome for Testing 143 headless CDP 9222 + agent-browser + FCM ASLI, dev server via gateway :81):
+  * Setup: izin notifikasi di-pre-seed via Preferences profil (headless auto-deny), login admin via API, SW v336 diregistrasi dari /offline.html (statis — dev mode app page meng-unregister SW, pelajaran Task 175), pushManager.subscribe → endpoint FCM ASLI (https://fcm.googleapis.com/preprod/wp/...) → POST /api/notifications/devices 200.
+  * UJI 1 — APP DITUTUP (tab dipindah ke about:blank): registrasi nyata via API (OTP dev mode) → DB: Notification 2 baris HANYA utk user-admin & user-superadmin (NOL role lain = uji 3/4/5 lolos), NotificationDelivery user-admin status "sent" (FCM nyata), user-superadmin "skipped no_active_device" (memang tanpa device); getNotifications() → notifikasi OS "DARRELLSOFT – PENDAFTARAN AKUN BARU!" TAMPIL, silent:false (SUARA PENUH ala WhatsApp), body 🔔 + Nama/Username/Email/Paket Trial 7 Hari/Tanggal, actions [Verifikasi Akun, Lihat Detail], data.link /panel-admin?tab=pelanggan&sub=baru&verifikasi=<id> (uji 6/8/9/10 lolos; no-duplikat 1 baris/penerima).
+  * UJI 2 — DEVICE MATI SELF-HEAL: device lama user-admin (endpoint FCM lama) menerima 410 → otomatis isActive=false oleh push-server (penyebab klasik "notifikasi tiba-tiba mati"); push berikutnya tetap "sent" via subscription baru.
+  * UJI 3 — POPUP IN-APP + RINGTONE MP3 (app terbuka, sesi admin): HTMLAudioElement.play di-patch; registrasi kedua via API → popup "PENDAFTARAN AKUN BARU" tampil dgn tombol VERIFIKASI AKUN + LIHAT DETAIL + detail Nama/Username/Paket lengkap; playLog mencatat src sounds/pembayaran-bell.mp3 — autoplay headless ditolak (tanpa gesture) → setelah TRUSTED klik (dialog What's New "Oke, Mengerti"), tes ulang: playLog {src: pembayaran-bell.mp3, resolved:true} = MP3 OWNER BERBUNYI NYATA utk notifikasi pendaftaran (uji ringtone lolos; fallback sintesis terbukti terpicu saat autoplay ditolak).
+  * BONUS: popup "What's New v336 — Ringtone MP3 Pendaftaran Akun Baru + Notifikasi Sistem Makin Andal" tampil di app = bump versi berfungsi.
+- KICK DEVICE-CONFLICT E2E: sesi admin via injeksi localStorage tanpa deviceToken terkena 403 deviceConflict dari /api/settings (kick "Login 1 Perangkat" menghapus auth dalam ±3 dtk) — solusi pengujian sama dgn Task 175: login API dgn deviceToken cookie dsDevice + forceTakeover → sesi stabil.
+- VERSION BUMP v336: changelog.ts CURRENT_VERSION '2026-12-25-v336' + entri bilingual 2 butir (ringtone MP3 pendaftaran + ringkasan keandalan push & panduan wajib izin perangkat); public/sw.js CACHE_NAME v335 → v336 (komentar STATIC_ASSETS diperbarui: MP3 ringtone kini utk pendaftaran + pembayaran).
+- eslint notif-sound.ts + changelog.ts = 0 error; node --check sw.js OK (eslint full-project SIGKILL keterbatasan memori sandbox — file yang berubah dilint individual).
+- CLEANUP: Chrome CDP + profil /tmp dihapus; 2 CalonPembeli uji (e2e176a/e2e176b) + seed data (paper 14, printingCost 6, finishing 10, customer 10) + notifikasi + delivery + device push uji DIHAPUS dari DB lokal; OTP rows bersih.
+- DEPLOY BELUM BISA DIJALANKAN DARI SESI INI — VERCEL_TOKEN tidak tersedia (auth CLI Vercel dihapus antar sesi; .vercel link & ~/.config/com.vercel.cli kosong). Konvensi sebelumnya: deploy hanya dgn perintah owner + token. INI LANGKAH PENUTUP YANG WAJIB: tanpa deploy, produksi tetap v332 dan keluhan pasti berulang. Setelah owner memberi token/perintah: `bun run deploy` (atau `bunx vercel deploy --prod --yes --project darrellsoft`) akan mengangkat v333+v334+v335+v336 sekaligus, lalu verifikasi pasca-deploy (sw.js = darrell-soft-v336, health, VAPID public).
+
+Stage Summary:
+- Dua pekerjaan tuntas di v336: (1) Ringtone MP3 upload owner kini JUGA berbunyi utk notifikasi PENDAFTARAN AKUN BARU (popup in-app; terverifikasi {resolved:true} di browser nyata setelah user gesture, sekali bunyi, hormati setelan suara/volume); (2) jalur notifikasi OS di luar aplikasi dibuktikan bekerja ujung-ke-ujung di v336 — app ditutup → notifikasi OS "DARRELLSOFT – PENDAFTARAN AKUN BARU!" bersuara penuh (silent:false) + tombol Verifikasi/Lihat Detail + deep-link verifikasi, hanya admin/superadmin, tanpa duplikat, device mati 410 otomatis dipulihkan. AKAR KELUHAN BERULANG = produksi masih v332 (fix v333–v336 belum dideploy, VERCEL_TOKEN tidak ada di sesi ini) — deploy adalah langkah wajib berikutnya; setelah itu perangkat owner cukup sekali menekan "Aktifkan Notifikasi" (izin browser) dan notifikasi OS akan tampil seperti WhatsApp.
+
+---
+Task ID: 175b
+Agent: Main
+Task: Owner: "notifikasi diluar aplikasi masih belum mucul. hanya ringtone saja. fix" — keluhan berulang setelah fix v334
+
+Work Log:
+- FAKTA DEPLOY: produksi www.darrellsoft.com terkonfirmasi MASIH v332 (curl sw.js CACHE_NAME) — perbaikan v333 (lonceng pembayaran) & v334 (payment urgency high + banner izin hilang + panel Diagnostik Push) sudah commit (4a55a96, 66693cb) tetapi BELUM pernah dideploy; owner menguji kode lama.
+- AKAR-1 (produksi v332, sudah difix v334): push type 'payment' urgency 'normal' → Android (Doze/battery saver) menunda pengantaran saat app ditutup → notifikasi OS tidak pernah tampil, popup in-app (socket/polling) tetap bunyi = "hanya ringtone saja".
+- AKAR-2 (baru difix v335): filter "app aktif" di push handler `visibilityState === 'visible' || focused` TERLALU LONGGAR — window app yang terlihat tapi TIDAK dihadapi user (user di window lain, tab latar terlihat, layar menyala dgn app lain) masih dianggap aktif → notifikasi OS DIBISUKAN (silent:true) + hanya kring in-app yang terdengar = persis keluhan "hanya ringtone, notif OS tidak muncul".
+- FIX (public/sw.js): definisi aktif diketatkan → `visible && focused` (user benar-benar sedang melihat app). Kondisi tab latar/unfocused/ditutup kini SELALU notifikasi OS bersuara penuh + getar (ala WhatsApp); saat user aktif di app → toast OS senyap + popup in-app yang berbunyi (tanpa dobel suara). CACHE_NAME v334 → v335.
+- VERSION BUMP v335: changelog.ts CURRENT_VERSION '2026-12-25-v335' + entri bilingual 2 butir.
+- node --check sw.js OK; eslint changelog.ts = 0 error.
+- E2E NYATA (Chrome 158 headless CDP 9222 + agent-browser + kirim web-push langsung ke subscription FCM asli, halaman /offline.html statis agar SW dev tidak di-unregister):
+  * State FOKUS (client visible+focused): push v335F → notifikasi OS silent:true ✓ (tanpa dobel suara; popup in-app yang berbunyi).
+  * State TERLIHAT-TAPI-TIDAK-DIHADAPI (visible|focus=false): push v335U/v335A/A2 → notifikasi OS silent:false (SUARA PENUH) ✓✓ — THE FIX.
+  * KONTRAS TERKENDALI: SW kontrol sementara (public/e2e-ctrl/sw.js, filter lama `visible || focused`, dihapus setelah uji) pada kondisi IDENTIK (visible|focus=false) → CTRL-U silent:true (bug lama direproduksi) vs v335U silent:false (diperbaiki) ✓✓.
+  * State APP DITUTUP (zero client, tab pindah ke example.com): push v335C → notifikasi OS "DARRELLSOFT – PEMBAYARAN DISETUJUI!" silent:false ✓.
+  * Catatan headless: focus state tidak stabil (awal sesi focus=false, setelah bringToFront focus=true) — kedua cabang berhasil diverifikasi memanfaatkan kedua keadaan; focus emulation CDP (Emulation.setFocusEmulationEnabled) TIDAK mempengaruhi WindowClient.focused di build ini.
+- CLEANUP: public/e2e-ctrl dihapus, profil Chrome /tmp dihapus, .tmp-e2e (termasuk vapid.json dgn private key & sub.json) DIHAPUS.
+- BELUM DIDEPLY — menunggu perintah deploy owner (v333+v334+v335 naik bersama ke produksi).
+
+Stage Summary:
+- Notifikasi OS di luar aplikasi kini SELALU bersuara penuh & tampil kecuali user sedang benar-benar melihat app (tab visible+focused) — cabang "visible tapi tidak dihadapi" yang membuat notifikasi OS dibisukan (keluhan "hanya ringtone") dihapus. Kontras terkendali membuktikan filter lama = silent (bug), v335 = bersuara. Versi v335 siap; produksi masih v332 — deploy menunggu perintah owner.
+
+---
 Task ID: 175
 Agent: Main
 Task: Owner: "notif tidak muncul diluar aplikasi. check and fix" — notifikasi OS (di luar aplikasi) tidak tampil

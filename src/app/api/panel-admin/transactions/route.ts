@@ -53,13 +53,25 @@ export async function GET(request: NextRequest) {
     const userMap = new Map(users.map((u) => [u.id, u]))
     const planMap = new Map(plans.map((p) => [p.id, p.name]))
 
+    // FIX (keluhan owner): baris pembayaran milik akun yang sudah DIHAPUS di
+    // Kelola Pengguna tetap tampil di Riwayat Transaksi (riwayat keuangan
+    // dipertahankan). Identitas pelanggan baris orphan ditampilkan dari
+    // snapshot pengirim transfer (senderName), ditandai "(akun dihapus)".
+    const customerOf = (p: { userId: string; senderName: string }) =>
+      userMap.get(p.userId) ?? {
+        id: p.userId,
+        username: '',
+        namaLengkap: p.senderName ? `${p.senderName} (akun dihapus)` : 'Akun dihapus',
+        email: '',
+      }
+
     const rows = payments.map((p) => ({
       id: p.id,
       invoiceNumber: p.invoice.invoiceNumber,
       planName: p.invoice.planName,
       planId: p.invoice.planId,
       planNameCurrent: planMap.get(p.invoice.planId) ?? p.invoice.planName,
-      customer: userMap.get(p.userId) ?? null,
+      customer: customerOf(p),
       method: p.paymentMethod,
       methodLabel: PAYMENT_METHOD_LABEL[p.paymentMethod] ?? p.paymentMethod,
       amount: p.amount,

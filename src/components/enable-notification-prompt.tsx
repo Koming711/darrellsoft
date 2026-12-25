@@ -124,6 +124,13 @@ export function EnableNotificationPrompt() {
       // Flag lama v1 SENGAJA diabaikan → semua perangkat lama (termasuk HP
       // yang pernah menutup kartu sebelum fitur push ada) mendapat kesempatan
       // baru menerima perintah izin notifikasi.
+      // FIX Task 176 (keluhan "notif di luar aplikasi tidak muncul, hanya
+      // ringtone"): penerima notifikasi pendaftaran/pembayaran adalah
+      // admin & superadmin — untuk role ini kartu TIDAK lagi dibatasi
+      // cadence 3 hari (yang membuat owner sekali menutup = 3 hari tanpa
+      // kesempatan aktifkan push OS). Admin/superadmin dgn izin 'default'
+      // ditawari SETIAP sesi (tetap maks 1x per sesi + tombol Nanti Saja
+      // dihormati per sesi). Role lain tetap pakai cadence 3 hari.
       let lastAsked = 0
       try {
         lastAsked = Number(localStorage.getItem(LAST_ASKED_KEY)) || 0
@@ -131,7 +138,11 @@ export function EnableNotificationPrompt() {
         /* ignore */
       }
       const everAskedV2 = localStorage.getItem(ASKED_KEY) === '1'
-      const cadenceOk = !everAskedV2 || Date.now() - lastAsked >= REASK_AFTER_MS
+      const isAdminRecipient = user.role === 'admin' || user.role === 'superadmin'
+      const cadenceOk =
+        !everAskedV2 ||
+        isAdminRecipient ||
+        Date.now() - lastAsked >= REASK_AFTER_MS
       if (!cadenceOk) return
       try {
         if (sessionStorage.getItem(SESSION_SHOWN_KEY) === '1') return

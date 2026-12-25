@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-12-25-v334'
+export const CURRENT_VERSION = '2026-12-25-v336'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,42 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-12-25-v336',
+    date: { id: '25 Desember 2026', en: '25 December 2026' },
+    title: {
+      id: 'Ringtone MP3 Pendaftaran Akun Baru + Notifikasi Sistem Makin Andal',
+      en: 'MP3 Ringtone for New Account Registration + More Reliable System Notifications',
+    },
+    items: [
+      {
+        id: 'Ringtone MP3 pilihan Anda (cam-bell notification) kini juga berbunyi untuk notifikasi PENDAFTARAN AKUN BARU di dalam aplikasi — sebelumnya khusus notifikasi "sudah dibayar". Bunyi sekali per notifikasi (tanpa pengulangan), mengikuti pengaturan suara & volume di Pengaturan → Notifikasi. Notifikasi sistem di luar aplikasi tetap memakai suara bawaan perangkat (batasan platform web).',
+        en: 'Your chosen MP3 ringtone (cam-bell notification) now also plays for NEW ACCOUNT REGISTRATION notifications inside the app — previously it was specific to "payment received" notifications. It plays once per notification (no looping) and follows the sound & volume settings in Settings → Notifications. Out-of-app system notifications keep using the device default sound (web platform limitation).',
+      },
+      {
+        id: 'Perbaikan notifikasi sistem di luar aplikasi kini lengkap di satu rilis: prioritas TINGGI agar langsung tampil walau HP hemat daya, notifikasi tetap bersuara penuh saat aplikasi tidak sedang dihadapi, peringatan otomatis bila izin notifikasi browser hilang, dan panel Diagnostik Push di Pengaturan → Notifikasi untuk memeriksa perangkat & riwayat pengiriman. PENTING: perangkat harus pernah menekan "Aktifkan Notifikasi" (izin browser) sekali agar notifikasi di luar aplikasi berfungsi — cek panel Diagnostik bila belum muncul.',
+        en: 'Out-of-app system notification fixes are now complete in one release: HIGH priority delivery even in battery saver mode, full sound whenever the app is not being attended, an automatic warning when the browser notification permission is lost, and a Push Diagnostics panel in Settings → Notifications to check devices & delivery history. IMPORTANT: each device must accept the notification permission once ("Enable Notifications") for out-of-app notifications to work — check the Diagnostics panel if they never appear.',
+      },
+    ],
+  },
+  {
+    version: '2026-12-25-v335',
+    date: { id: '25 Desember 2026', en: '25 December 2026' },
+    title: {
+      id: 'Notifikasi Sistem Kini Selalu Bersuara Saat App Tidak Sedang Dihadapi',
+      en: 'System Notifications Now Always Sound When the App Is Not Being Viewed',
+    },
+    items: [
+      {
+        id: 'Perbaikan: notifikasi sistem di luar aplikasi kini SELALU tampil dengan suara & getar penuh (ala WhatsApp) setiap kali Anda tidak sedang melihat aplikasinya — tab aplikasi di latar, jendela tertutup jendela lain, atau aplikasi ditutup. Sebelumnya, jendela aplikasi yang terlihat tapi tidak sedang dihadapi membuat notifikasi sistem dibisukan sehingga yang terdengar hanya ringtone di dalam aplikasi dan notifikasi sistem mudah terlewat.',
+        en: 'Fix: out-of-app system notifications now ALWAYS appear with full sound & vibration (WhatsApp-style) whenever you are not actively viewing the app — app tab in the background, window covered by another window, or app closed. Previously, an app window that was visible but not being attended silenced the system notification, so only the in-app ringtone was heard and the system notification was easy to miss.',
+      },
+      {
+        id: 'Popup dan suara di dalam aplikasi tetap berbunyi hanya saat Anda benar-benar sedang membuka aplikasinya (tab terlihat dan fokus) — tanpa suara dobel.',
+        en: 'The in-app popup and ringtone still play only while you are actually using the app (tab visible and focused) — without double sound.',
+      },
+    ],
+  },
   {
     version: '2026-12-25-v334',
     date: { id: '25 Desember 2026', en: '25 December 2026' },

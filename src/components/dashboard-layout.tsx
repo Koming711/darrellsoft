@@ -7,6 +7,7 @@ import { CompanyDataPopup } from './company-data-popup'
 import { NotificationPopupHost } from './notification-popup-host'
 import { RealtimeDataSync } from './realtime-data-sync'
 import { EnableNotificationPrompt } from './enable-notification-prompt'
+import { PushStatusGuard } from './push-status-guard'
 import { resetRealtimeSocket } from '@/lib/realtime-client'
 import { SubscriptionGate } from './subscription-gate'
 import { SubscriptionWaitingPopup } from './subscription-waiting-popup'
@@ -739,6 +740,9 @@ export function DashboardLayout({ children, title, subtitle }: DashboardLayoutPr
         />
         <div className={`${desktopMargin} transition-all duration-300`}>
           <MobileHeader username={user?.username} role={user?.role} title={title} subtitle={subtitle} userProfile={userProfile} />
+          {/* Task 176: penjaga status push OS — banner perbaikan 1 klik saat
+              notifikasi di luar aplikasi belum aktif di perangkat ini. */}
+          <PushStatusGuard />
           <main className="p-4 pb-20 lg:py-8 lg:pb-8 lg:px-[3mm]">
             <div className="flex flex-col items-center justify-center min-h-[60vh] text-center">
               <div className="w-20 h-20 rounded-full bg-amber-50 dark:bg-amber-900/20 flex items-center justify-center mb-5 relative">
@@ -791,6 +795,14 @@ export function DashboardLayout({ children, title, subtitle }: DashboardLayoutPr
           subtitle={subtitle}
           userProfile={userProfile}
         />
+
+        {/* ===== PENJAGA STATUS PUSH OS (Task 176) =====
+            Banner in-flow di bawah header: bila notifikasi di luar aplikasi
+            (toast OS / pusat notifikasi ala WhatsApp Web) belum aktif di
+            perangkat ini — izin belum diberikan, subscription hilang, atau
+            diblokir browser — tampil peringatan + perbaikan SATU KLIK.
+            Push sehat → banner tidak dirender sama sekali. */}
+        <PushStatusGuard />
 
         {/* Main Content — extra bottom padding on mobile for bottom nav + safe area.
             Margin kiri/kanan desktop 3mm untuk SEMUA halaman (permintaan user). Mobile tetap p-4. */}

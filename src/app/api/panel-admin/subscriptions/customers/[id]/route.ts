@@ -432,12 +432,16 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
       // di src/lib/group.ts). Urutan aman FK: anak dulu (BarangCustomer →
       // Barang/Customer cascade, BahanMutasi → Bahan cascade, StockMaterial →
       // StockSupplier set-null), baru induknya.
+      // FIX (keluhan owner): tabel 'payment' DIKELUARKAN dari daftar hapus —
+      // rekam jejak pembayaran paket (Midtrans) adalah RIWAYAT KEUANGAN sisi
+      // admin (Riwayat Penjualan, Laporan, Stats). Menghapus akun TIDAK boleh
+      // mengubah omset/riwayat penjualan yang sudah tercatat.
       const businessTables = [
         // anak ber-FK dulu
         'barangCustomer', 'stockMaterial', 'bahanMutasi', 'bahanMasuk', 'bahanKeluar', 'bahanPenyesuaian',
         // induk & tabel lepas
         'barang', 'bahan', 'stockSupplier', 'stockKategori', 'kategori', 'customer', 'paper',
-        'printingCost', 'finishing', 'tokoPemasok', 'invoice', 'payment', 'suratJalan',
+        'printingCost', 'finishing', 'tokoPemasok', 'invoice', 'suratJalan',
         'purchaseOrder', 'documentHistory', 'riwayatCetakan', 'riwayatFinishing',
         'riwayatOngkosCetak', 'riwayatHargaKertas', 'riwayatPotongKertas',
         'gabunganHitungCetakan', 'biaya',
@@ -451,10 +455,17 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
       }
       summary.businessRows = businessRows
 
-      // ===== 2) Data langganan (anak dulu: payment → invoice; invoice.subscriptionId
-      // set-null otomatis saat subscription dihapus)
-      summary.subscriptionPayments = (await tx.subscriptionPayment.deleteMany({ where: { userId: id } })).count
-      summary.subscriptionInvoices = (await tx.subscriptionInvoice.deleteMany({ where: { userId: id } })).count
+      // ===== 2) Data langganan
+      // FIX (keluhan owner, arah 1): menghapus akun di Kelola Pengguna TIDAK
+      // BOLEH menghapus entri di Verifikasi Pembayaran. Sebelumnya baris
+      // SubscriptionPayment + SubscriptionInvoice ikut HARD DELETE → bukti
+      // bayar "Menunggu/Disetujui/Ditolak" hilang begitu akun dihapus.
+      // Kini KEDUANYA DIPERTAHANKAN (riwayat keuangan & verifikasi tetap
+      // terbaca di Verifikasi Pembayaran / Riwayat Transaksi / Laporan —
+      // info pelanggan menampilkan nama pengirim / "akun dihapus").
+      // HANYA state langganan aktif yang dibersihkan (CustomerSubscription) —
+      // invoice.subscriptionId otomatis set-null (relasi optional), baris
+      // invoice & payment tetap utuh.
       summary.subscriptions = (await tx.customerSubscription.deleteMany({ where: { userId: id } })).count
       // Log aktivitas per-pelanggan ikut dihapus — setelah akun tiada, entri ini
       // tak pernah tampil lagi (hanya dikonsumsi GET detail pelanggan). Entri
@@ -500,7 +511,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
           userId: null,
           action: 'customer_deleted',
           performedBy: adminUsername,
-          notes: `Admin hapus akun @${usernameSnapshot} beserta seluruh data terkait (bisnis ${summary.businessRows} baris, langganan ${summary.subscriptions}, grup ${summary.grups})`,
+          notes: `Admin hapus akun @${usernameSnapshot} beserta data terkait (bisnis ${summary.businessRows} baris, langganan ${summary.subscriptions}, grup ${summary.grups}) — RIWAYAT PEMBAYARAN & VERIFIKASI DIPERTAHANKAN`,
         },
       })
 

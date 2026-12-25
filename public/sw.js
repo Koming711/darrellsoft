@@ -1,4 +1,4 @@
-const CACHE_NAME = 'darrell-soft-v334';
+const CACHE_NAME = 'darrell-soft-v336';
 // Cache data API TIDAK ikut versi deploy → data yang pernah dibuka
 // tetap tersedia offline meskipun aplikasi baru di-deploy.
 // v2: kunci cache kini PER-USER (lihat apiCacheKeyRequest) — cache lama
@@ -15,7 +15,8 @@ const STATIC_ASSETS = [
   '/favicon-32x32.png',
   '/apple-touch-icon.png',
   '/logo-ds.png',
-  // Task 174: lonceng pembayaran (MP3 custom owner) — notif "sudah dibayar"
+  // Task 174 + Task 176: ringtone MP3 upload owner (cam-bell notification) —
+  // notif "sudah dibayar" (Task 174) & PENDAFTARAN AKUN BARU (Task 176)
   // ikut berbunyi walau offline (popup in-app memutar file ini).
   '/sounds/pembayaran-bell.mp3',
   '/manifest.json',
@@ -379,9 +380,18 @@ self.addEventListener('fetch', (event) => {
 //   app/browser "online". Kini notifikasi OS dijamin tampil; popup in-app
 //   TETAP ditampilkan via postMessage saat app aktif (tampilan rich dgn
 //   tombol VERIFIKASI AKUN / LIHAT DETAIL).
-// - App aktif (tab terlihat/fokus) → suara & getar notifikasi OS DIBISUKAN
-//   (popup in-app yang berbunyi) supaya tidak dobel suara; visual toast OS
-//   tetap tampil sebagai jaring pengaman.
+// - FIX v335 (keluhan owner "notif di luar aplikasi tidak muncul, hanya
+//   ringtone saja"): definisi "app aktif" DIKETATKAN — kini HANYA tab yang
+//   benar-benar sedang DILIHAT user (visibilityState 'visible' DAN focused
+//   sekaligus) yang dianggap aktif. Window app yang terlihat tapi tidak
+//   dihadapi (user sedang di window/app lain, tab latar, layar menyala dgn
+//   app lain, multi-monitor) BUKAN lagi "aktif" → notifikasi OS tampil dgn
+//   SUARA PENUH + getar ala WhatsApp — bukan toast senyap yang mudah
+//   terlewat. Filter lama ('visible' ATAU 'focused') membuat window yang
+//   terlihat tapi tidak difokuskan ikut membisukan notifikasi OS.
+// - App benar-benar aktif (tab dilihat + fokus) → suara & getar notifikasi
+//   OS DIBISUKAN (popup in-app yang berbunyi) supaya tidak dobel suara;
+//   visual toast OS tetap tampil sebagai jaring pengaman.
 // - type 'registration' → judul OS spesifik per permintaan owner (Task 60):
 //   "DARRELLSOFT – PENDAFTARAN USER BARU!" (judul popup in-app TIDAK berubah).
 // - type 'test' → sama: notifikasi sistem SELALU tampil (tujuannya MENGETES
@@ -503,8 +513,15 @@ self.addEventListener('push', (event) => {
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (clientList) {
+      // FIX v335: "aktif" = user SEDANG melihat app sekarang juga — tab
+      // harus 'visible' DAN 'focused' sekaligus. Tanda '||' lama membuat
+      // window yang terlihat tapi TIDAK difokuskan (user sedang di window
+      // lain) ikut dianggap aktif → toast OS dibisukan + hanya ringtone
+      // in-app yang terdengar = keluhan "notif di luar aplikasi tidak
+      // muncul, hanya ringtone saja". Kondisi tab latar/unfocused/ditutup
+      // kini SELALU menghasilkan notifikasi OS bersuara penuh (silent:false).
       var active = clientList.filter(function (c) {
-        return c.visibilityState === 'visible' || c.focused;
+        return c.visibilityState === 'visible' && c.focused;
       });
       if (active.length > 0) {
         // App aktif → popup in-app tetap muncul via postMessage (tampilan

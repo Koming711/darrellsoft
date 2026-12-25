@@ -3,10 +3,15 @@
  * No external audio file needed (works offline, PWA-friendly).
  *
  * Suara berbeda per jenis notifikasi:
- *  - 'registration' : RINGTONE pendaftaran akun baru — SINGKAT (~1.5 dtk)
- *                     ala notifikasi WhatsApp: lonceng naik 3 nada cepat
- *                     + penutup lembut. Jelas, tidak berlebihan, TIDAK
- *                     berulang utk notifikasi yang sama (dedupe pemanggil).
+ *  - 'registration' : RINGTONE pendaftaran akun baru — SINGKAT (±1.5 dtk).
+ *                     Task 176 (permintaan owner "tambahkan ringtone di notif
+ *                     dgn file mp3 yg diupload"): file MP3 upload owner
+ *                     (cam-bell notification) diputar SEKALI utk popup
+ *                     pendaftaran akun baru — bunyi sekali, tanpa loop.
+ *                     Gagal load/autoplay → fallback kring sintesis ala
+ *                     notifikasi aplikasi chat (lonceng naik 3 nada cepat
+ *                     + penutup lembut). TIDAK berulang utk notifikasi yang
+ *                     sama (dedupe pemanggil).
  *  - 'payment'      : LONCENG PEMBAYARAN (Task 174, permintaan owner) —
  *                     file MP3 custom upload owner (cam-bell notification)
  *                     diputar utk notifikasi "sudah dibayar": pelanggan
@@ -108,30 +113,37 @@ function playTones(ctx: AudioContext, tones: ToneSpec[], masterEnd: number, volu
   }
 }
 
-// ===== LONCENG PEMBAYARAN — MP3 custom upload owner (Task 174) =====
+// ===== RINGTONE MP3 UPLOAD OWNER (Task 174 + Task 176) =====
 // Diputar via HTMLAudioElement (bukan AudioContext) agar suara asli file
 // terjaga. Satu elemen dipakai ulang (preload sekali); setiap pemanggilan
 // dimulai dari 0 dan TIDAK loop — bunyi sekali per notifikasi.
-const PAYMENT_BELL_SRC = '/sounds/pembayaran-bell.mp3'
-let paymentBellAudio: HTMLAudioElement | null = null
+// Task 174: diputar utk notifikasi "sudah dibayar" (kind 'payment').
+// Task 176: owner minta ringtone MP3 upload ikut berbunyi utk notifikasi
+// PENDAFTARAN AKUN BARU (kind 'registration') — file yang sama.
+const RINGTONE_MP3_SRC = '/sounds/pembayaran-bell.mp3'
+let ringtoneAudio: HTMLAudioElement | null = null
 
-function getPaymentBellAudio(): HTMLAudioElement | null {
+function getRingtoneAudio(): HTMLAudioElement | null {
   if (typeof window === 'undefined') return null
   try {
-    if (!paymentBellAudio) {
-      paymentBellAudio = new Audio(PAYMENT_BELL_SRC)
-      paymentBellAudio.preload = 'auto'
-      paymentBellAudio.loop = false
+    if (!ringtoneAudio) {
+      ringtoneAudio = new Audio(RINGTONE_MP3_SRC)
+      ringtoneAudio.preload = 'auto'
+      ringtoneAudio.loop = false
     }
-    return paymentBellAudio
+    return ringtoneAudio
   } catch {
     return null
   }
 }
 
-/** Putar file MP3 lonceng pembayaran. Return false bila elemen tidak bisa dibuat. */
-function playPaymentBellFile(volume: number): boolean {
-  const el = getPaymentBellAudio()
+/**
+ * Putar file MP3 ringtone upload owner. Return false bila elemen tidak bisa
+ * dibuat; bila play() ditolak (autoplay policy) atau decode gagal →
+ * onRejected dipanggil (fallback nada sintesis).
+ */
+function playRingtoneMp3(volume: number, onRejected?: (v: number) => void): boolean {
+  const el = getRingtoneAudio()
   if (!el) return false
   try {
     el.pause()
@@ -145,7 +157,7 @@ function playPaymentBellFile(volume: number): boolean {
     if (p && typeof p.catch === 'function') {
       p.catch(() => {
         // Autoplay ditolak / decode gagal → fallback nada sintesis
-        playPaymentBellTones(volume)
+        if (onRejected) onRejected(volume)
       })
     }
     return true
@@ -154,7 +166,7 @@ function playPaymentBellFile(volume: number): boolean {
   }
 }
 
-/** Nada lonceng sintesis — fallback bila MP3 gagal load/autoplay ditolak. */
+/** Nada lonceng pembayaran sintesis — fallback bila MP3 gagal load/autoplay ditolak. */
 function playPaymentBellTones(volume: number): void {
   const ctx = getCtx()
   if (!ctx) return
@@ -166,6 +178,30 @@ function playPaymentBellTones(volume: number): void {
       { freq: 1046.5, start: 0.42, dur: 0.6, peak: 0.4 }, // C6 — resonansi penutup
     ],
     1.2,
+    volume
+  )
+}
+
+/**
+ * KRING PENDAFTARAN SINTESIS (ala notifikasi aplikasi chat) — fallback bila
+ * MP3 ringtone gagal load/ditolak autoplay policy. Lonceng naik cepat
+ * E6 → G6 → C7 + penutup lembut C6, singkat ±1.5 detik.
+ */
+function playRegistrationKringTones(volume: number): void {
+  const ctx = getCtx()
+  if (!ctx) return
+  playTones(
+    ctx,
+    [
+      // Lonceng naik cepat (E6 → G6 → C7) — tiga nada bertumpuk halus
+      { freq: 1318.51, start: 0.0, dur: 0.32, peak: 0.55 }, // E6
+      { freq: 1567.98, start: 0.12, dur: 0.36, peak: 0.5 }, // G6
+      { freq: 2093.0, start: 0.24, dur: 0.5, peak: 0.45 }, // C7
+      // Penutup lembut — dengung tunggal meluruh pelan
+      { freq: 1567.98, start: 0.7, dur: 0.4, peak: 0.3 }, // G6
+      { freq: 1046.5, start: 0.85, dur: 0.55, peak: 0.26 }, // C6
+    ],
+    1.5,
     volume
   )
 }
@@ -200,10 +236,10 @@ export function playNotifSound(kind: NotifSoundKind = 'info'): void {
 
   if (kind === 'payment') {
     // Task 174: MP3 lonceng custom owner utk notifikasi "sudah dibayar".
-    // playPaymentBellFile selalu true bila elemen audio bisa dibuat; bila
+    // playRingtoneMp3 selalu true bila elemen audio bisa dibuat; bila
     // play() ditolak autoplay policy / file gagal, fallback nada sintesis
     // dijalankan dari dalam catch-nya.
-    if (playPaymentBellFile(volume)) return
+    if (playRingtoneMp3(volume)) return
     playPaymentBellTones(volume)
     return
   }
@@ -213,24 +249,15 @@ export function playNotifSound(kind: NotifSoundKind = 'info'): void {
 
   try {
     if (kind === 'registration') {
-      // RINGTONE PENDAFTARAN AKUN BARU — SINGKAT ±1.5 detik (ala notifikasi
-      // WhatsApp): lonceng naik cepat E6 → G6 → C7 + penutup lembut C6.
-      // Terdengar jelas & berbeda dari notifikasi lain, tidak mengganggu,
-      // dan TIDAK diulang (dedupe event dilakukan pemanggil).
-      playTones(
-        ctx,
-        [
-          // Lonceng naik cepat (E6 → G6 → C7) — tiga nada bertumpuk halus
-          { freq: 1318.51, start: 0.0, dur: 0.32, peak: 0.55 }, // E6
-          { freq: 1567.98, start: 0.12, dur: 0.36, peak: 0.5 }, // G6
-          { freq: 2093.0, start: 0.24, dur: 0.5, peak: 0.45 }, // C7
-          // Penutup lembut — dengung tunggal meluruh pelan
-          { freq: 1567.98, start: 0.7, dur: 0.4, peak: 0.3 }, // G6
-          { freq: 1046.5, start: 0.85, dur: 0.55, peak: 0.26 }, // C6
-        ],
-        1.5,
-        volume
-      )
+      // Task 176 (permintaan owner "tambahkan ringtone di notif dengan file
+      // mp3 yg diupload"): ringtone PENDAFTARAN AKUN BARU = file MP3 upload
+      // owner (cam-bell notification, sama dgn lonceng pembayaran) — bunyi
+      // SEKALI tanpa loop. Bila MP3 gagal autoplay/decode → fallback KRING
+      // sintesis ala notifikasi aplikasi chat di bawah (lonceng naik cepat
+      // E6 → G6 → C7 + penutup lembut) — jelas, tidak berlebihan, dan TIDAK
+      // diulang (dedupe event dilakukan pemanggil).
+      if (playRingtoneMp3(volume, playRegistrationKringTones)) return
+      playRegistrationKringTones(volume)
       return
     }
 
