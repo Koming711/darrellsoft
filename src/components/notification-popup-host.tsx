@@ -23,7 +23,10 @@
 // Multi-tab: klaim via localStorage — hanya 1 tab yang menampilkan popup.
 // PERINGATAN KEAMANAN (login 1 perangkat) memakai tema merah + ikon perisai,
 // suara alarm khusus, dan TETAP tampil meski popup dimatikan di pengaturan.
-// Suara berbeda per jenis (pendaftaran/langganan/keamanan) via notif-sound.
+// Suara berbeda per jenis (pendaftaran/pembayaran lunas/langganan/keamanan)
+// via notif-sound — pembayaran "sudah dibayar" memakai LONCENG MP3 custom
+// upload owner (Task 174): konfirmasi pembayaran pelanggan → admin (MENUNGGU
+// VERIFIKASI) dan hasil verifikasi Disetujui → pelanggan.
 // Preferensi: popup (notif-popup-off) & suara (notif-sound-muted) & volume
 // (notif-sound-volume) di localStorage — diatur lewat Pengaturan → Notifikasi.
 
@@ -32,7 +35,7 @@ import { useRouter } from 'next/navigation'
 import { Bell, CalendarClock, ShieldAlert, UserPlus, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { authFetch } from '@/lib/auth-fetch'
-import { playNotifSound, unlockAudioOnInteraction, type NotifSoundKind } from '@/lib/notif-sound'
+import { playNotifSound, unlockAudioOnInteraction, notifSoundKindFor, type NotifSoundKind } from '@/lib/notif-sound'
 import { subscribeRealtime, type RealtimeNotification } from '@/lib/realtime-client'
 import { isSecurityNotifType } from '@/lib/security-notif'
 
@@ -88,11 +91,12 @@ export function isSoundMuted(): boolean {
   }
 }
 
-function soundKindFor(type: string): NotifSoundKind {
+function soundKindFor(type: string, title?: string): NotifSoundKind {
   if (isSecurityNotifType(type)) return 'security'
-  if (type === 'registration') return 'registration'
-  if (type === 'subscription') return 'subscription'
-  return 'info'
+  // Task 174: mapping konsisten dgn bell pelanggan (notif-sound.ts) —
+  // pembayaran "sudah dibayar" (MENUNGGU VERIFIKASI / Disetujui) → lonceng
+  // MP3 custom owner; "ditolak" → nada generik.
+  return notifSoundKindFor(type, title)
 }
 
 function typeIconNode(type: string, className: string) {
@@ -245,7 +249,7 @@ export function NotificationPopupHost() {
     // jalur kemenangan eleksi / jalur security.
     const playElectedSound = () => {
       if (soundMutedRef.current) return
-      const kind = soundKindFor(item.type)
+      const kind = soundKindFor(item.type, item.title)
       const nowS = Date.now()
       const lastMine = lastSoundAtRef.current.get(kind) || 0
       const lastOther = remoteSoundAtRef.current.get(kind) || 0

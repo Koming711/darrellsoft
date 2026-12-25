@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-12-24-v332'
+export const CURRENT_VERSION = '2026-12-24-v333'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,24 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-12-24-v333',
+    date: { id: '24 Desember 2026', en: '24 December 2026' },
+    title: {
+      id: 'Lonceng Pembayaran Khusus Notifikasi "Sudah Dibayar"',
+      en: 'Custom Payment Bell for "Paid" Notifications',
+    },
+    items: [
+      {
+        id: 'Fitur baru: suara lonceng khusus (file MP3 pilihan owner) kini berbunyi untuk notifikasi pembayaran "sudah dibayar" — saat pelanggan mengirim konfirmasi pembayaran (notifikasi MENUNGGU VERIFIKASI untuk Admin) dan saat pembayaran disetujui/lunas (notifikasi untuk pelanggan). Notifikasi penolakan tetap memakai nada generik.',
+        en: 'New feature: a dedicated bell sound (owner-supplied MP3) now plays for "paid" payment notifications — when the customer sends a payment confirmation (AWAITING VERIFICATION notification for Admins) and when the payment is approved/settled (notification for the customer). Rejection notifications keep the generic tone.',
+      },
+      {
+        id: 'Suara berbunyi sekali per notifikasi (tidak berulang), volume mengikuti setelan Pengaturan → Notifikasi, dan tersedia tombol "Lonceng Pembayaran" di bagian Tes suara. File lonceng ikut dicache agar tetap berbunyi saat offline.',
+        en: 'The sound plays once per notification (no looping), follows the Settings → Notifications volume, and a "Payment bell" button was added to the Test sound section. The bell file is precached so it still plays offline.',
+      },
+    ],
+  },
   {
     version: '2026-12-24-v332',
     date: { id: '24 Desember 2026', en: '24 December 2026' },

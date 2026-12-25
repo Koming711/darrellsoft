@@ -1,4 +1,4 @@
-const CACHE_NAME = 'darrell-soft-v332';
+const CACHE_NAME = 'darrell-soft-v333';
 // Cache data API TIDAK ikut versi deploy → data yang pernah dibuka
 // tetap tersedia offline meskipun aplikasi baru di-deploy.
 // v2: kunci cache kini PER-USER (lihat apiCacheKeyRequest) — cache lama
@@ -15,6 +15,9 @@ const STATIC_ASSETS = [
   '/favicon-32x32.png',
   '/apple-touch-icon.png',
   '/logo-ds.png',
+  // Task 174: lonceng pembayaran (MP3 custom owner) — notif "sudah dibayar"
+  // ikut berbunyi walau offline (popup in-app memutar file ini).
+  '/sounds/pembayaran-bell.mp3',
   '/manifest.json',
   OFFLINE_URL,
 ];

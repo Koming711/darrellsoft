@@ -7,6 +7,13 @@
  *                     ala notifikasi WhatsApp: lonceng naik 3 nada cepat
  *                     + penutup lembut. Jelas, tidak berlebihan, TIDAK
  *                     berulang utk notifikasi yang sama (dedupe pemanggil).
+ *  - 'payment'      : LONCENG PEMBAYARAN (Task 174, permintaan owner) —
+ *                     file MP3 custom upload owner (cam-bell notification)
+ *                     diputar utk notifikasi "sudah dibayar": pelanggan
+ *                     mengirim konfirmasi pembayaran (admin) & pembayaran
+ *                     disetujui/lunas (pelanggan). Bunyi SEKALI (tanpa
+ *                     loop), volume mengikuti setelan. Gagal load/autoplay
+ *                     → fallback nada lonceng sintesis.
  *  - 'subscription' : tiga nada turun lembut (E5 → C5 → G4) — pengingat langganan
  *  - 'security'     : alarm ganda cepat (B5 ↔ G5) — peringatan keamanan
  *                     (percobaan login perangkat lain, sesi dicabut, dll)
@@ -21,7 +28,7 @@
 
 let audioCtx: AudioContext | null = null
 
-export type NotifSoundKind = 'registration' | 'subscription' | 'security' | 'info'
+export type NotifSoundKind = 'registration' | 'payment' | 'subscription' | 'security' | 'info'
 
 export const NOTIF_VOLUME_KEY = 'notif-sound-volume'
 const DEFAULT_VOLUME = 80
@@ -101,16 +108,108 @@ function playTones(ctx: AudioContext, tones: ToneSpec[], masterEnd: number, volu
   }
 }
 
+// ===== LONCENG PEMBAYARAN — MP3 custom upload owner (Task 174) =====
+// Diputar via HTMLAudioElement (bukan AudioContext) agar suara asli file
+// terjaga. Satu elemen dipakai ulang (preload sekali); setiap pemanggilan
+// dimulai dari 0 dan TIDAK loop — bunyi sekali per notifikasi.
+const PAYMENT_BELL_SRC = '/sounds/pembayaran-bell.mp3'
+let paymentBellAudio: HTMLAudioElement | null = null
+
+function getPaymentBellAudio(): HTMLAudioElement | null {
+  if (typeof window === 'undefined') return null
+  try {
+    if (!paymentBellAudio) {
+      paymentBellAudio = new Audio(PAYMENT_BELL_SRC)
+      paymentBellAudio.preload = 'auto'
+      paymentBellAudio.loop = false
+    }
+    return paymentBellAudio
+  } catch {
+    return null
+  }
+}
+
+/** Putar file MP3 lonceng pembayaran. Return false bila elemen tidak bisa dibuat. */
+function playPaymentBellFile(volume: number): boolean {
+  const el = getPaymentBellAudio()
+  if (!el) return false
+  try {
+    el.pause()
+    try {
+      el.currentTime = 0
+    } catch {
+      /* ignore */
+    }
+    el.volume = Math.min(1, Math.max(0, volume / 100))
+    const p = el.play()
+    if (p && typeof p.catch === 'function') {
+      p.catch(() => {
+        // Autoplay ditolak / decode gagal → fallback nada sintesis
+        playPaymentBellTones(volume)
+      })
+    }
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Nada lonceng sintesis — fallback bila MP3 gagal load/autoplay ditolak. */
+function playPaymentBellTones(volume: number): void {
+  const ctx = getCtx()
+  if (!ctx) return
+  playTones(
+    ctx,
+    [
+      { freq: 1567.98, start: 0.0, dur: 0.4, peak: 0.5 }, // G6 — denting 1
+      { freq: 1318.51, start: 0.16, dur: 0.45, peak: 0.45 }, // E6 — denting 2
+      { freq: 1046.5, start: 0.42, dur: 0.6, peak: 0.4 }, // C6 — resonansi penutup
+    ],
+    1.2,
+    volume
+  )
+}
+
+/**
+ * Pilih jenis suara untuk notifikasi (type + judul) — DIPAKAI BERSAMA
+ * popup host & bell pelanggan agar mapping konsisten di semua kanal.
+ * Notifikasi pembayaran "sudah dibayar" (konfirmasi pembayaran pelanggan
+ * ke admin "MENUNGGU VERIFIKASI" dan hasil verifikasi "Disetujui" ke
+ * pelanggan) memakai LONCENG MP3 custom owner (Task 174). "Ditolak" BUKAN
+ * kabar sudah dibayar — tetap nada generik.
+ */
+export function notifSoundKindFor(type: string, title?: string): NotifSoundKind {
+  if (type === 'payment') {
+    const t = (title || '').toLowerCase()
+    if (t.indexOf('ditolak') !== -1) return 'info'
+    return 'payment'
+  }
+  if (type === 'registration') return 'registration'
+  if (type === 'subscription') return 'subscription'
+  return 'info'
+}
+
 /**
  * Play a short notification chime. `kind` memilih pola nada sesuai jenis
  * notifikasi. Safe to call multiple times — silently fails if audio unavailable.
  * Volume mengikuti setelan perangkat (getNotifVolume).
  */
 export function playNotifSound(kind: NotifSoundKind = 'info'): void {
-  const ctx = getCtx()
-  if (!ctx) return
   const volume = getNotifVolume()
   if (volume <= 0) return // volume 0 = senyap
+
+  if (kind === 'payment') {
+    // Task 174: MP3 lonceng custom owner utk notifikasi "sudah dibayar".
+    // playPaymentBellFile selalu true bila elemen audio bisa dibuat; bila
+    // play() ditolak autoplay policy / file gagal, fallback nada sintesis
+    // dijalankan dari dalam catch-nya.
+    if (playPaymentBellFile(volume)) return
+    playPaymentBellTones(volume)
+    return
+  }
+
+  const ctx = getCtx()
+  if (!ctx) return
 
   try {
     if (kind === 'registration') {

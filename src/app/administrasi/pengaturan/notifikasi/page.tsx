@@ -443,6 +443,11 @@ export default function PengaturanNotifikasiPage() {
                 <CalendarClock className="mr-1.5 h-3.5 w-3.5" />
                 {t('settings_notif_test_sub')}
               </Button>
+              {/* Task 174: tes lonceng pembayaran (MP3 custom owner) utk notif "sudah dibayar" */}
+              <Button variant="outline" size="sm" onClick={() => handleTestSound('payment')} data-testid="btn-tes-suara-pembayaran">
+                <BellRing className="mr-1.5 h-3.5 w-3.5" />
+                {t('settings_notif_test_pay')}
+              </Button>
             </div>
           </div>
         </section>

@@ -1,4 +1,28 @@
 ---
+Task ID: 174
+Agent: Main
+Task: Owner: "tambahkan suara ini untuk notif yang sudah dibayar check and fix" + file upload alexis_gaming_cam-bell-notification-337658.mp3
+
+Work Log:
+- AUDIT: file upload valid (MP3 layer III 256kbps 48kHz, 58KB) → disalin ke public/sounds/pembayaran-bell.mp3. Semua notifikasi pembayaran bertipe 'payment' — dua kejadian "SUDAH DIBAYAR": (1) pelanggan menekan Kirim Konfirmasi Pembayaran → admin menerima "PEMBAYARAN MENUNGGU VERIFIKASI" (/api/subscription/payment [ref:pay:<id>] + /api/payment-manual/confirm [ref:payman:<id>]); (2) admin menyetujui → pelanggan menerima "Pembayaran Disetujui"/"... disetujui" (reviewPayment [ref:payok:<id>] + payment-manual/verify [ref:paymanok:<id>]). "Ditolak" BUKAN sudah dibayar. Mekanisme suara lama: playNotifSound (WebAudio sintesis, 4 kind — TIDAK ada 'payment') + mapping soundKindFor di popup host (type 'payment' jatuh ke 'info').
+- FIX 1 (src/lib/notif-sound.ts): kind baru 'payment' — memutar MP3 custom owner via HTMLAudioElement (suara asli file terjaga; elemen dipakai ulang + preload auto; bunyi SEKALI tanpa loop; volume mengikuti setelan getNotifVolume; volume 0/suara mute tetap senyap). Fallback nada lonceng sintesis (G6-E6-C6) bila autoplay ditolak/file gagal. Ekspor notifSoundKindFor(type, title) — mapping bersama: payment + judul mengandung 'ditolak' → 'info', selain itu → 'payment'.
+- FIX 2 (notification-popup-host.tsx): soundKindFor(type, title) memakai notifSoundKindFor — popup admin utk konfirmasi pembayaran & hasil disetujui kini berbunyi lonceng MP3 (sebelumnya nada info generik). Dedupe burst per kind tetap jalan (kunci 'payment' sendiri).
+- FIX 3 (customer-notification-bell.tsx): realtime pelanggan memakai notifSoundKindFor(notif.type, notif.title) — "Pembayaran Disetujui" di sisi pelanggan berbunyi lonceng; "ditolak" tetap nada generik.
+- FIX 4 (pengaturan/notifikasi + i18n): tombol tes baru "Lonceng Pembayaran" (BellRing) di Pengaturan → Notifikasi → Tes suara (data-testid btn-tes-suara-pembayaran); kunci settings_notif_test_pay (id/en) + desc suara diperbarui.
+- FIX 5 (public/sw.js): '/sounds/pembayaran-bell.mp3' masuk STATIC_ASSETS (precache → lonceng tetap bunyi offline); CACHE_NAME darrell-soft-v332 → v333.
+- BATASAN PLATFORM (dicatat jujur): notifikasi OS via Web Push showNotification TIDAK mendukung file suara custom (API browser tidak menyediakan; Service Worker tidak bisa memutar audio). Lonceng MP3 berbunyi saat APLIKASI TERBUKA (popup in-app). Saat app ditutup/background total, notifikasi OS tetap tampil dengan suara bawaan OS — ini batasan platform web, bukan bug.
+- VERSION BUMP v333: changelog.ts CURRENT_VERSION '2026-12-24-v333' + entri bilingual (2 butir).
+- eslint (notif-sound, notification-popup-host, customer-notification-bell, pengaturan/notifikasi, i18n, changelog) = 0 error; node --check sw.js OK.
+- E2E nyata (Chrome 158 headless CDP 9222 + agent-browser, dev server via gateway :81 — tanpa gateway socket.io tidak menerus ke browser, pelajaran penting utk pengujian realtime):
+  * UNIT mapping (bun): payment+"MENUNGGU VERIFIKASI"→payment, payment+"disetujui"→payment, payment+"ditolak"→info, registration/subscription/info tidak berubah ✓.
+  * MP3 tersaji: GET /sounds/pembayaran-bell.mp3 = 200 audio/mpeg 59136 byte; diputar nyata di browser (currentTime maju 0.4 dtk) ✓.
+  * ALUR NYATA pelanggan→admin (3x registrasi e2ebayar174c via OTP dev mode → pilih plan → invoice → POST /api/subscription/payment): tab admin menerima popup realtime "PEMBAYARAN MENUNGGU VERIFIKASI" (Pelanggan E2E Bayar 174, Tagihan SUB-2612-YWN8, Nominal Rp 25.078, Metode QRIS) DAN patch HTMLAudioElement.play mencatat {src:'/sounds/pembayaran-bell.mp3', resolved:true} — LONCENG MP3 OWNER BERBUNYI NYATA utk notif "sudah dibayar" ✓. Popup pendaftaran & pembayaran masuk dlm burst yang sama → antrean popup berurutan satu-per-satu ✓.
+  * Tombol "Lonceng Pembayaran" (data-testid btn-tes-suara-pembayaran) di Pengaturan → Notifikasi → Tes suara: diklik → {src: pembayaran-bell.mp3, resolved:true} ✓.
+- CLEANUP: Chrome CDP + profil /tmp dihapus, skrip uji .tmp-e2e dihapus; data uji e2ebayar174x (3 calon + invoice + payment menunggu_verifikasi) dibiarkan di DB lokal (bukti alur).
+
+Stage Summary: Lonceng MP3 custom upload owner kini jadi suara notifikasi "sudah dibayar" — berbunyi di popup admin saat pelanggan mengirim konfirmasi pembayaran (MENUNGGU VERIFIKASI) dan di sisi pelanggan saat pembayaran disetujui/lunas; notifikasi ditolak tetap nada generik. Bunyi sekali per notifikasi, hormati volume/mute + ON/OFF push_sound, dengan fallback sintesis bila autoplay ditolak. Tombol tes "Lonceng Pembayaran" ditambahkan di Pengaturan → Notifikasi; MP3 diprecache agar offline-proof. Batasan platform dicatat: notifikasi OS app-tutup tetap suara bawaan OS (Web Push tidak mendukung custom sound).
+
+---
 Task ID: 173
 Agent: Main
 Task: Owner: prompt lengkap "NOTIFIKASI PENDAFTARAN AKUN SEPERTI WHATSAPP" — pendaftaran akun baru sukses → popup notifikasi OS di luar aplikasi (desktop Windows + mobile), HANYA untuk Admin & Super Admin (bukan Owner/Manager/User/Anggota/Customer), isi Nama/Username/Email/Paket/Tanggal, tombol VERIFIKASI AKUN + LIHAT DETAIL, suara sekali + ON/OFF, tanpa duplikat, tanpa tabel baru

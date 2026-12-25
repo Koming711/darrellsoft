@@ -15,7 +15,7 @@ import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { authFetch } from '@/lib/auth-fetch'
 import { getAuthUser } from '@/lib/auth'
-import { playNotifSound, unlockAudioOnInteraction } from '@/lib/notif-sound'
+import { playNotifSound, unlockAudioOnInteraction, notifSoundKindFor } from '@/lib/notif-sound'
 import { subscribeRealtime, type RealtimeNotification } from '@/lib/realtime-client'
 import { isSecurityNotifType } from '@/lib/security-notif'
 import {
@@ -157,8 +157,12 @@ export function CustomerNotificationBell({ role, className }: CustomerNotificati
         if (notif.userId && notif.userId !== user?.id) return
         fetchData()
         if (readyRef.current) {
-          // Suara alarm khusus untuk peringatan keamanan (login 1 perangkat)
-          playNotifSound(isSecurityNotifType(notif.type) ? 'security' : 'info')
+          // Suara alarm khusus untuk peringatan keamanan (login 1 perangkat);
+          // Task 174: pembayaran "sudah dibayar" (Disetujui) → lonceng MP3
+          // custom owner, mapping konsisten dgn popup admin (notif-sound.ts).
+          playNotifSound(
+            isSecurityNotifType(notif.type) ? 'security' : notifSoundKindFor(notif.type, notif.title)
+          )
           toast(notif.title, {
             id: notif.id, // dedupe antar komponen/langganan
             description: notif.body || undefined,
