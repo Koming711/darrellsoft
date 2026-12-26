@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-12-25-v336'
+export const CURRENT_VERSION = '2026-12-26-v337'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,24 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2026-12-26-v337',
+    date: { id: '26 Desember 2026', en: '26 December 2026' },
+    title: {
+      id: 'Riwayat Pembayaran Tidak Lagi Hilang Saat Akun Dihapus',
+      en: 'Payment History No Longer Disappears When an Account Is Deleted',
+    },
+    items: [
+      {
+        id: 'Perbaikan: menghapus akun di halaman Pengguna (Kelola Pengguna) kini TIDAK lagi menghapus bukti & entri pembayarannya — entri di Verifikasi Pembayaran, Riwayat Transaksi, dan Laporan tetap ada, tampil dengan nama pengirim transfer dan tanda "(akun dihapus)". Sebelumnya seluruh entri pembayaran pelanggan langsung hilang begitu akunnya dihapus sehingga bukti bayar Menunggu/Disetujui/Ditolak ikut lenyap.',
+        en: 'Fix: deleting an account on the Users page no longer deletes its payment entries — rows in Payment Verification, Transaction History, and Reports remain, shown with the transfer sender name and an "(account deleted)" mark. Previously all of a customer\'s payment entries vanished the moment their account was deleted.',
+      },
+      {
+        id: 'Arah sebaliknya juga aman: menghapus entri pembayaran di Verifikasi Pembayaran (per baris atau Hapus Semua) tidak pernah menyentuh akun pelanggan — hanya soft delete ke tab Sampah di Riwayat Transaksi dan tetap bisa dipulihkan. Riwayat pembayaran paket (Midtrans) juga dipertahankan agar omset & laporan penjualan tidak berubah.',
+        en: 'The reverse direction is safe too: deleting payment entries in Payment Verification (per row or Delete All) never touches the customer account — rows are soft-deleted to the Trash tab in Transaction History and remain recoverable. Midtrans package payment records are also preserved so sales revenue & reports stay unchanged.',
+      },
+    ],
+  },
   {
     version: '2026-12-25-v336',
     date: { id: '25 Desember 2026', en: '25 December 2026' },
