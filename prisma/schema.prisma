@@ -1063,3 +1063,18 @@ model StockMaterial {
   @@index([userId])
 }
 
+// Kunci idempotensi sinkronisasi offline (v338): 1 kunci = 1 transaksi.
+// Replay antrian offline (lib/offline-queue.ts) mengirim header
+// x-idempotency-key; route inti keuangan/stok menolak eksekusi ulang kunci
+// yang SUDAH TERSIMPAN SUKSES agar data tidak ganda saat respons hilang.
+// Kunci dicatat HANYA setelah create utama sukses (lihat idempotency-server).
+// Entri >45 hari dibuang berkala — tabel teknis, BUKAN cache pengguna.
+model SyncIdempotencyKey {
+  key       String   @id
+  userId    String?
+  url       String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+

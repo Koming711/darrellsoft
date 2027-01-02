@@ -18,10 +18,17 @@
  * - Salinan di memori (Map) dibangun saat startup agar pembacaan instan &
  *   getLastSyncAt() bisa sinkron (dipakai banner offline).
  *
- * Kebersihan otomatis:
- * - Entri lebih tua dari MAX_AGE_MS dibuang saat startup (cache GET basi
- *   aman dibuang — sumber kebenaran tetap database).
- * - Jumlah entri per user dibatasi MAX_ENTRIES_PER_USER; yang tertua dibuang.
+ * MODE PERMANEN (v338, permintaan owner):
+ * - Cache TIDAK PERNAH kedaluwarsa dan TIDAK PERNAH dibuang otomatis —
+ *   tidak berdasarkan umur, jumlah entri, frekuensi pakai, logout, update
+ *   aplikasi, maupun device restart. Data tetap tersedia walau aplikasi
+ *   tidak dibuka berbulan-bulan.
+ * - Satu-satunya penghapusan adalah MANUAL oleh pemilik akun lewat
+ *   Pengaturan → Penyimpanan Lokal → Manajemen Cache (clearUserCache),
+ *   plus invalidasi per-entity oleh event data-change (koherensi cache
+ *   saat data berubah — bukan penghapusan penyimpanan).
+ * - Antrian transaksi offline (darrell-offline-queue) TIDAK pernah disentuh
+ *   modul ini.
  */
 
 export interface CacheEntry {
@@ -83,10 +90,10 @@ const DB_VERSION = 1
 const ENTRIES = 'entries'
 const META = 'meta'
 
-/** Umur maksimum entri di perangkat (7 hari) — dibuang saat startup */
-const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
-/** Batas jumlah entri per user — anti membesar tanpa kendali */
-const MAX_ENTRIES_PER_USER = 1000
+// CATATAN v338 (mode offline permanen): MAX_AGE_MS (7 hari) dan
+// MAX_ENTRIES_PER_USER (1.000 entri) DIHAPUS — cache tidak lagi pernah
+// dibuang otomatis berdasarkan umur maupun jumlah (permintaan owner:
+// cache hanya boleh dihapus manual via Manajemen Cache).
 
 // ---------------------------------------------------------------------------
 // Miror memori + kesiapan IDB
@@ -123,7 +130,6 @@ const memoryLastSync = ((): Map<string, number> => {
   return new Map<string, number>()
 })()
 let idbBroken = false
-let writeCounter = 0
 
 /**
  * Watermark invalidasi per "<uid>|<entity>" — waktu invalidasi TERAKHIR.
@@ -226,7 +232,9 @@ async function withStores<T>(
 }
 
 /**
- * Muat isi IDB ke memori (sekali per sesi) + bersihkan entri kadaluarsa.
+ * Muat isi IDB ke memori (sekali per sesi).
+ * PERMANEN: TIDAK ada pembersihan entri berumur — seluruh entri dari sesi
+ * sebelumnya tetap hidup walau sudah berbulan-bulan (permintaan owner).
  * Gagal diabaikan senyap — cache tetap berfungsi dari memori.
  */
 function initOnce(): Promise<void> {
@@ -234,7 +242,6 @@ function initOnce(): Promise<void> {
   if (!readyPromise) {
     readyPromise = (async () => {
       if (!idbAvailable()) return
-      const cutoff = Date.now() - MAX_AGE_MS
 
       // Meta lastSync → memori (untuk getLastSyncAt sinkron)
       const metas = await withStores<{ uid: string; lastSyncAt: number }[]>(
@@ -247,31 +254,17 @@ function initOnce(): Promise<void> {
         })
       }
 
-      // Entri → memori; buang yang terlalu tua dari IDB
+      // Entri → memori — SEMUA entri dimuat, tanpa membuang yang "tua"
       const rows = await withStores<CacheEntry[]>(
         [ENTRIES], 'readonly',
         get => get(ENTRIES).getAll() as IDBRequest<CacheEntry[]>
       )
       if (rows) {
-        const staleKeys: string[] = []
         ;(rows || []).forEach(e => {
           if (e && e.k && typeof e.at === 'number') {
-            if (e.at < cutoff) {
-              staleKeys.push(e.k)
-            } else {
-              memoryEntries.set(e.k, e)
-            }
+            memoryEntries.set(e.k, e)
           }
         })
-        if (staleKeys.length > 0) {
-          await withStores(
-            [ENTRIES], 'readwrite',
-            get => {
-              const s = get(ENTRIES)
-              staleKeys.forEach(k => s.delete(k))
-            }
-          )
-        }
       }
     })().catch(() => {
       idbBroken = true
@@ -329,7 +322,8 @@ export async function cacheGet(key: string): Promise<CacheEntry | null> {
   return null
 }
 
-/** Simpan/perbarui salinan (memori + IDB). Gagal IDB → tetap di memori. */
+/** Simpan/perbarui salinan (memori + IDB). Gagal IDB → tetap di memori.
+ *  PERMANEN: tanpa batas jumlah — entri hidup sampai dihapus manual. */
 export async function cacheSet(entry: CacheEntry): Promise<void> {
   if (!entry || !entry.k || !entry.uid) return
   memoryEntries.set(entry.k, entry)
@@ -338,9 +332,6 @@ export async function cacheSet(entry: CacheEntry): Promise<void> {
     [ENTRIES], 'readwrite',
     get => get(ENTRIES).put(entry)
   )
-  // Anti bengkak: tiap 64 tulisan, batasi jumlah entri milik user ini
-  writeCounter += 1
-  if (writeCounter % 64 === 0) void enforceCap(entry.uid)
 }
 
 /** Hapus satu entri berdasarkan kunci lengkap */
@@ -401,9 +392,12 @@ export async function invalidateEntity(uid: string, entity: string): Promise<num
 }
 
 /**
- * Hapus SELURUH cache milik satu user (logout / ganti akun).
- * Mengembalikan jumlah entri yang dihapus. Data pending di
+ * Hapus SELURUH cache milik satu user — HANYA dipanggil dari penghapusan
+ * MANUAL oleh pemilik akun (Manajemen Cache, konfirmasi dua tahap).
+ * Sejak v338 logout/ganti akun TIDAK MEMANGGIL fungsi ini (cache bertahan
+ * agar login ulang akun sama langsung punya data offline). Data pending di
  * darrell-offline-queue TIDAK disentuh.
+ * Mengembalikan jumlah entri yang dihapus.
  */
 export async function clearUserCache(uid: string): Promise<number> {
   if (!uid) return 0
@@ -440,27 +434,59 @@ export function getLastSyncAt(uid: string): number {
 }
 
 // ---------------------------------------------------------------------------
-// Batas jumlah entri per user
+// Statistik cache per user (dipakai UI Manajemen Cache)
 // ---------------------------------------------------------------------------
 
-async function enforceCap(uid: string): Promise<void> {
-  try {
-    const rows = await withStores<CacheEntry[]>(
-      [ENTRIES], 'readonly',
-      get => get(ENTRIES).getAll() as IDBRequest<CacheEntry[]>
-    )
-    const mine = (rows || []).filter(e => e && e.uid === uid)
-    if (mine.length <= MAX_ENTRIES_PER_USER) return
-    mine.sort((a, b) => a.at - b.at)
-    const excess = mine.slice(0, mine.length - MAX_ENTRIES_PER_USER)
-    const keys = excess.map(e => e.k)
-    keys.forEach(k => memoryEntries.delete(k))
-    await withStores(
-      [ENTRIES], 'readwrite',
-      get => {
-        const s = get(ENTRIES)
-        keys.forEach(k => s.delete(k))
-      }
-    )
-  } catch { /* pembersihan gagal — biarkan, dibuang saat startup berikutnya */ }
+export interface UserCacheStats {
+  /** Jumlah entri cache milik uid */
+  entryCount: number
+  /** Perkiraan total ukuran JSON (byte) */
+  approxBytes: number
+  /** Waktu entri tertua (epoch ms, 0 bila kosong) */
+  oldestAt: number
+  /** Waktu entri terbaru (epoch ms, 0 bila kosong) */
+  newestAt: number
+  /** Rincian per entity: { entity: jumlah entri } */
+  perEntity: Record<string, number>
+}
+
+/**
+ * Kumpulkan statistik cache milik satu uid (baca IDB langsung supaya
+ * mencakup entri dari tab/sesi lain juga).
+ */
+export async function getUserCacheStats(uid: string): Promise<UserCacheStats> {
+  const empty: UserCacheStats = { entryCount: 0, approxBytes: 0, oldestAt: 0, newestAt: 0, perEntity: {} }
+  if (!uid) return empty
+  await initOnce()
+  const rows = await withStores<CacheEntry[]>(
+    [ENTRIES], 'readonly',
+    get => get(ENTRIES).getAll() as IDBRequest<CacheEntry[]>
+  )
+  if (!rows) {
+    // IDB gagal — pakai miror memori saja
+    const stats = { ...empty, perEntity: {} as Record<string, number> }
+    memoryEntries.forEach(e => {
+      if (e.uid !== uid) return
+      stats.entryCount += 1
+      try { stats.approxBytes += JSON.stringify(e.data || {}).length } catch { /* skip */ }
+      if (!stats.oldestAt || e.at < stats.oldestAt) stats.oldestAt = e.at
+      if (e.at > stats.newestAt) stats.newestAt = e.at
+      const ent = e.entity || '(tanpa entity)'
+      stats.perEntity[ent] = (stats.perEntity[ent] || 0) + 1
+    })
+    return stats
+  }
+  const stats = { ...empty, perEntity: {} as Record<string, number> }
+  ;(rows || []).forEach(e => {
+    if (!e || !e.k || e.uid !== uid) return
+    stats.entryCount += 1
+    try { stats.approxBytes += JSON.stringify(e.data || {}).length } catch { /* skip */ }
+    if (typeof e.at === 'number') {
+      if (!stats.oldestAt || e.at < stats.oldestAt) stats.oldestAt = e.at
+      if (e.at > stats.newestAt) stats.newestAt = e.at
+    }
+    const ent = e.entity || '(tanpa entity)'
+    stats.perEntity[ent] = (stats.perEntity[ent] || 0) + 1
+  })
+  return stats
 }

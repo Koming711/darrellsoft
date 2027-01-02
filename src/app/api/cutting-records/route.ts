@@ -4,6 +4,7 @@ import { getServerUser, getDataFilter, requireAuth, requireGroupMenu } from '@/l
 import { emitDataChange } from '@/lib/realtime-data'
 import { sanitizeError } from '@/lib/api-error'
 import { containsI } from '@/lib/search'
+import { checkIdempotentDuplicate, rememberIdempotencyKey } from '@/lib/idempotency-server'
 
 // GET /api/cutting-records — daftar riwayat potong kertas
 export async function GET(request: NextRequest) {
@@ -49,6 +50,12 @@ export async function POST(request: NextRequest) {
     if (menuErr) return menuErr
 
     const user = getServerUser(request)!
+
+    // v338 IDEMPOTENSI OFFLINE: kunci yang sudah pernah tersimpan sukses
+    // dijawab dedup tanpa membuat data ganda (fail-open).
+    const __idemDup = await checkIdempotentDuplicate(request)
+    if (__idemDup) return __idemDup
+
     const body = await request.json()
     const {
       paperId, paperName, paperWidth, paperHeight,
@@ -87,6 +94,9 @@ export async function POST(request: NextRequest) {
         userId: user?.id || null,
       },
     })
+
+    // v338: kunci dicatat SETELAH create utama sukses — retry dedup aman.
+    await rememberIdempotencyKey(request, user?.id)
 
     emitDataChange(['riwayat-potong-kertas'], user)
 

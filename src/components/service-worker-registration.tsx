@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { scheduleOfflineWarmup } from '@/lib/offline-warmup'
 
 // App version - bump this when deploying new content to force users to get fresh version
-const APP_VERSION = '2026-11-16-v233'
+const APP_VERSION = '2027-01-02-v338'
 
 /**
  * NUDGE "Versi Baru Siap" — TANPA auto-reload.
@@ -170,22 +170,45 @@ export function ServiceWorkerRegistration() {
               }
             })
 
-            // CEK UPDATE SEGERA + BERKALA (tiap 60 dtk) — SENYAP, TANPA
-            // reload: hanya menyiapkan SW baru di latar belakang agar versi
-            // terbaru sudah tersimpan di cache saat aplikasi dibuka ulang
-            // berikutnya (cold start). Halaman yang sedang terbuka tidak
-            // pernah diganggu — aplikasi selalu standby dari cache.
+            // CEK UPDATE HEMAT REQUEST (v338, permintaan owner: "jangan kirim
+            // request update setiap 60 detik"): dulu reg.update() berjalan
+            // tiap 60 detik = ±1.440 fetch sw.js per hari per perangkat.
+            // Kini SPARSE: sekali saat registrasi, saat tab kembali terlihat/
+            // fokus (throttle ≥10 menit), saat kembali online, dan cadangan
+            // tiap 6 jam HANYA saat tab visible & online. Tidak pernah saat
+            // offline (request pasti gagal). TETAP tanpa reload paksa — SW
+            // baru hanya disiapkan di latar belakang; user memilih waktu
+            // muat ulang lewat toast "Versi baru aplikasi siap dipakai".
+            const UPDATE_CHECK_MIN_GAP_MS = 10 * 60 * 1000
+            const UPDATE_CHECK_BACKUP_MS = 6 * 60 * 60 * 1000
+            let lastUpdateCheck = 0
             const checkForUpdate = () => {
+              if (typeof navigator !== 'undefined' && navigator.onLine === false) return
+              const now = Date.now()
+              if (now - lastUpdateCheck < UPDATE_CHECK_MIN_GAP_MS) return
+              lastUpdateCheck = now
               reg.update().catch(() => {})
             }
             checkForUpdate()
-            setInterval(checkForUpdate, 60_000)
+            const onVisibleUpdate = () => {
+              if (document.visibilityState === 'visible') checkForUpdate()
+            }
+            document.addEventListener('visibilitychange', onVisibleUpdate)
+            window.addEventListener('focus', onVisibleUpdate)
+            const updateBackupTimer = setInterval(() => {
+              if (document.visibilityState === 'visible') checkForUpdate()
+            }, UPDATE_CHECK_BACKUP_MS)
             window.addEventListener('online', () => {
               checkForUpdate()
               // Kembali online → pastikan cache asset lengkap (mis. warm-up
               // sebelumnya terlewat karena aplikasi dibuka saat offline)
               scheduleOfflineWarmup(false)
             })
+            // Guard cleanup bila komponen unmount (mainly dev hot reload)
+            window.addEventListener('pagehide', () => {
+              clearInterval(updateBackupTimer)
+              document.removeEventListener('visibilitychange', onVisibleUpdate)
+            }, { once: true })
           })
           .catch((err) => console.log('SW registration failed:', err))
       }

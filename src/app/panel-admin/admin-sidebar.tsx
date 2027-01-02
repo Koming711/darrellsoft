@@ -81,7 +81,12 @@ function useAdminCounts() {
 
   useEffect(() => {
     void refresh()
-    const iv = setInterval(() => void refresh(), 30_000)
+    // v338 HEMAT KUOTA: 30s→60s + hanya saat tab terlihat & online
+    const iv = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return
+      void refresh()
+    }, 60_000)
     return () => clearInterval(iv)
   }, [refresh])
 

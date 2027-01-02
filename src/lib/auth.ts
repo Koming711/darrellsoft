@@ -187,18 +187,14 @@ export function clearAuthUser(opts?: { keepPush?: boolean }): void {
     const raw = localStorage.getItem('auth')
     const uid = raw ? (JSON.parse(raw) as User)?.id : null
     if (uid) clearLastRoute(String(uid))
-    // SMART CACHE: bersihkan cache data lokal milik user ini (IndexedDB +
-    // memori) dan cache API di service worker — data perusahaan tidak bocor
-    // ke akun berikutnya di perangkat yang sama. Antrean offline yang belum
-    // tersinkron TIDAK ikut dihapus (disimpan di IndexedDB terpisah).
-    if (uid) {
-      void import('@/lib/smart-fetch')
-        .then(m => m.clearCurrentUserCache())
-        .catch(() => {})
-      try {
-        navigator.serviceWorker?.controller?.postMessage({ type: 'CLEAR_API_CACHE', uid: String(uid) })
-      } catch { /* SW tidak aktif — abaikan */ }
-    }
+    // v338 MODE OFFLINE PERMANEN (permintaan owner): logout TIDAK MENGHAPUS
+    // cache data lokal (IndexedDB darrell-local-cache maupun SW API cache).
+    // Login kembali dengan akun yang sama langsung memakai cache sebelumnya.
+    // Isolasi antar akun tetap terjaga karena SEMUA entri dikunci per-uid
+    // (kunci "<uid>|GET|..." + __uid di SW) — akun lain tidak bisa membaca
+    // cache milik akun ini lewat UI. Penghapusan cache hanya lewat
+    // Pengaturan → Penyimpanan Lokal → Manajemen Cache (manual, 2 tahap).
+    // Antrean transaksi offline juga TIDAK disentuh saat logout.
   } catch {
     // ignore
   }

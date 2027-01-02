@@ -4,6 +4,7 @@ import { getServerUser, getDataFilter, requireAuth , requireGroupMenu } from '@/
 import { emitDataChange } from '@/lib/realtime-data'
 import { generatePotongKertasNumber, previewPotongKertasNumber } from '@/lib/doc-number'
 import { validatePhotoDataUrl } from '@/lib/image-compress'
+import { checkIdempotentDuplicate, rememberIdempotencyKey } from '@/lib/idempotency-server'
 
 export async function GET(request: NextRequest) {
   try {
@@ -53,6 +54,12 @@ export async function POST(request: NextRequest) {
     const menuErr = await requireGroupMenu(request, 'potong-kertas')
     if (menuErr) return menuErr
     const user = getServerUser(request)!
+
+    // v338 IDEMPOTENSI OFFLINE: kunci yang sudah pernah tersimpan sukses
+    // dijawab dedup tanpa membuat data ganda (fail-open).
+    const __idemDup = await checkIdempotentDuplicate(request)
+    if (__idemDup) return __idemDup
+
     const body = await request.json()
 
     // Generate sequential number (never reuses deleted numbers)
@@ -86,6 +93,9 @@ export async function POST(request: NextRequest) {
         userId: user?.id || null,
       }
     })
+
+    // v338: kunci dicatat SETELAH create utama sukses — retry dedup aman.
+    await rememberIdempotencyKey(request, user?.id)
 
     emitDataChange(['riwayat-potong-kertas'], user)
 

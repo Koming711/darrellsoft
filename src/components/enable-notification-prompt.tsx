@@ -107,7 +107,13 @@ export function EnableNotificationPrompt() {
             })
         }
         ensure()
-        const healInterval = setInterval(() => ensure(true), 15 * 60 * 1000)
+        // v338 HEMAT KUOTA: heal 15 menit → 6 jam + hanya saat tab terlihat &
+        // online (request berulang saat idle dilarang oleh ketentuan owner).
+        const healInterval = setInterval(() => {
+          if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
+          if (typeof navigator !== 'undefined' && !navigator.onLine) return
+          ensure(true)
+        }, 6 * 60 * 60 * 1000)
         window.addEventListener('online', () => ensure(true))
         return () => clearInterval(healInterval)
       }

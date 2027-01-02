@@ -4,6 +4,7 @@ import { getServerUser, getDataFilter, requireAuth, canAccessRecord , requireGro
 import { emitDataChange } from '@/lib/realtime-data'
 import { sanitizeError } from '@/lib/api-error'
 import { composeKeterangan, splitKeterangan, nextNomorMutasi } from '@/lib/stock-bahan-server'
+import { checkIdempotentDuplicate, rememberIdempotencyKey } from '@/lib/idempotency-server'
 
 /**
  * GET /api/stock-bahan — daftar semua bahan milik user yang login.
@@ -46,6 +47,12 @@ export async function POST(request: NextRequest) {
     const menuErr = await requireGroupMenu(request, 'stock-bahan')
     if (menuErr) return menuErr
     const user = getServerUser(request)!
+
+    // v338 IDEMPOTENSI OFFLINE: kunci yang sudah pernah tersimpan sukses
+    // dijawab dedup tanpa membuat data ganda (fail-open).
+    const __idemDup = await checkIdempotentDuplicate(request)
+    if (__idemDup) return __idemDup
+
     const body = await request.json()
     const { nama, kategori, satuan, ukuran, gramatur, stok, stokMin, hargaSatuan, keterangan, lokasi, pemasok, aktif, poRef } = body
 
@@ -88,6 +95,9 @@ export async function POST(request: NextRequest) {
         userId,
       },
     })
+
+    // v338: kunci dicatat SETELAH create utama sukses — retry dedup aman.
+    await rememberIdempotencyKey(request, userId)
 
     // Mutasi awal agar riwayat mencatat stok pertama
     if (stokNum > 0) {

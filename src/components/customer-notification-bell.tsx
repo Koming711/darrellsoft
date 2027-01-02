@@ -39,7 +39,7 @@ interface NotifItem {
   createdAt: string
 }
 
-const POLL_INTERVAL = 30_000
+const POLL_INTERVAL = 60_000 // v338: 30s→60s + hanya saat tab terlihat & online (hemat kuota, permintaan owner D.3/D.6)
 
 function timeAgo(dateStr: string): string {
   const diff = Date.now() - new Date(dateStr).getTime()
@@ -124,7 +124,12 @@ export function CustomerNotificationBell({ role, className }: CustomerNotificati
     fetchData().then(() => {
       readyRef.current = true
     })
-    const timer = setInterval(fetchData, POLL_INTERVAL)
+    // v338 HEMAT KUOTA: poll HANYA saat tab terlihat & online
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return
+      fetchData()
+    }, POLL_INTERVAL)
     return () => clearInterval(timer)
   }, [role, isAdmin, fetchData])
 

@@ -198,8 +198,13 @@ export function ManajemenPerangkatContent() {
 
   useEffect(() => {
     void load()
-    // Segarkan otomatis tiap 30 detik (aktivitas terakhir berjalan via polling klien)
-    const iv = setInterval(() => void load({ silent: true }), 30_000)
+    // Segarkan otomatis 30s→60s — v338 HANYA saat tab TERLIHAT & online
+    // (hemat kuota; permintaan owner D.3/D.4).
+    const iv = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return
+      void load({ silent: true })
+    }, 60_000)
     return () => clearInterval(iv)
   }, [load])
 

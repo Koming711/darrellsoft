@@ -13,6 +13,7 @@ import { useTheme } from 'next-themes'
 import { persistDarkMode } from '@/contexts/theme-context'
 import { Language, TranslationKey } from '@/lib/i18n'
 import { notifyDataChange } from '@/lib/data-sync'
+import { LocalStorageSync } from '@/components/local-storage-manager'
 import { COMPANY_SETTINGS_UPDATED_EVENT, invalidateLiveBankCache } from '@/lib/use-live-bank'
 
 // Preset color palettes with stabilo (bright neon highlighter) colors
@@ -812,6 +813,7 @@ export default function PengaturanPage() {
             { id: 'profit', label: t('persentase_profit'), icon: Percent, color: 'amber' },
             { id: 'dokumen', label: 'Data PPN', icon: FileText, color: 'rose' },
             { id: 'tampilan', label: t('pengaturan_tampilan'), icon: Palette, color: 'violet' },
+            { id: 'penyimpanan', label: 'Penyimpanan Lokal', icon: HardDrive, color: 'cyan' },
             { id: 'database', label: t('tab_database'), icon: Database, color: 'emerald' }
           ].map((tab) => {
             const colorMap: Record<string, { active: string; iconBg: string; iconText: string }> = {
@@ -819,6 +821,7 @@ export default function PengaturanPage() {
               amber:   { active: 'bg-amber-50 dark:bg-amber-950/30 border-amber-400 dark:border-amber-600', iconBg: 'bg-amber-100 dark:bg-amber-900/40', iconText: 'text-amber-600 dark:text-amber-400' },
               rose:    { active: 'bg-rose-50 dark:bg-rose-950/30 border-rose-400 dark:border-rose-600', iconBg: 'bg-rose-100 dark:bg-rose-900/40', iconText: 'text-rose-600 dark:text-rose-400' },
               violet:  { active: 'bg-violet-50 dark:bg-violet-950/30 border-violet-400 dark:border-violet-600', iconBg: 'bg-violet-100 dark:bg-violet-900/40', iconText: 'text-violet-600 dark:text-violet-400' },
+              cyan:    { active: 'bg-cyan-50 dark:bg-cyan-950/30 border-cyan-400 dark:border-cyan-600', iconBg: 'bg-cyan-100 dark:bg-cyan-900/40', iconText: 'text-cyan-600 dark:text-cyan-400' },
               emerald: { active: 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-400 dark:border-emerald-600', iconBg: 'bg-emerald-100 dark:bg-emerald-900/40', iconText: 'text-emerald-600 dark:text-emerald-400' },
             }
             const c = colorMap[tab.color]
@@ -1286,6 +1289,11 @@ export default function PengaturanPage() {
                   </div>
                 </div>
               </div>
+            )}
+
+            {/* ===== TAB: PENYIMPANAN LOKAL (v338 — Manajemen Cache) ===== */}
+            {activeTab === 'penyimpanan' && (
+              <LocalStorageSync />
             )}
 
             {/* ===== TAB: TAMPILAN ===== */}

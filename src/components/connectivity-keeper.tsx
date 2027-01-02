@@ -71,8 +71,8 @@ export function ConnectivityKeeper() {
   const pendingRef = useRef(0)
   const hadNetworkErrorRef = useRef(false)
 
-  const runSync = useCallback(async () => {
-    if (typeof navigator !== 'undefined' && !navigator.onLine) return
+  const runSync = useCallback(async (): Promise<{ synced: number; failed: number; remaining: number } | null> => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return null
     setSyncing(true)
     setSyncProgress(null)
     try {
@@ -84,6 +84,7 @@ export function ConnectivityKeeper() {
         setShowSyncDone(true)
         setTimeout(() => setShowSyncDone(false), 3000)
       }
+      return r
     } finally {
       setSyncing(false)
       setSyncProgress(null)
@@ -255,10 +256,32 @@ export function ConnectivityKeeper() {
     window.addEventListener('offline', handleOffline)
     document.addEventListener('visibilitychange', handleVisibility)
 
-    // ---- 3) Interval cadangan: tiap 60 dtk kalau ada antrian tertunda ----
+    // ---- 3) Interval cadangan + BACKOFF (v338): bila antrian tertunda
+    // tapi server tidak merespons (5xx/jaringan drop terus), jeda retry
+    // memanjang 2→4→8→15 menit — TIDAK ada request berulang tanpa henti
+    // saat server bermasalah (permintaan owner D.7). Sukses/beres → reset.
+    const SYNC_BASE_MS = 60_000
+    const SYNC_MAX_MS = 15 * 60_000
+    let syncFailStreak = 0
+    let nextSyncAllowedAt = 0
     const interval = setInterval(() => {
-      if (navigator.onLine && pendingRef.current > 0) runSync()
-    }, 60_000)
+      if (
+        typeof navigator !== 'undefined' &&
+        navigator.onLine &&
+        pendingRef.current > 0 &&
+        Date.now() >= nextSyncAllowedAt
+      ) {
+        void runSync().then((r) => {
+          if (r && r.synced === 0 && r.remaining > 0) {
+            syncFailStreak = Math.min(syncFailStreak + 1, 10)
+            nextSyncAllowedAt = Date.now() + Math.min(SYNC_BASE_MS * Math.pow(2, syncFailStreak), SYNC_MAX_MS)
+          } else if (r && (r.synced > 0 || r.remaining === 0)) {
+            syncFailStreak = 0
+            nextSyncAllowedAt = 0
+          }
+        })
+      }
+    }, SYNC_BASE_MS)
 
     return () => {
       window.removeEventListener('offline-queued', handleQueued)

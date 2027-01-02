@@ -1,10 +1,12 @@
-const CACHE_NAME = 'darrell-soft-v337';
+const CACHE_NAME = 'darrell-soft-v338';
 // Cache data API TIDAK ikut versi deploy → data yang pernah dibuka
 // tetap tersedia offline meskipun aplikasi baru di-deploy.
-// v2: kunci cache kini PER-USER (lihat apiCacheKeyRequest) — cache lama
-// (campuran antar akun) dibuang agar offline selalu = data akun yang login.
+// v2: kunci cache kini PER-USER (lihat apiCacheKeyRequest).
+// v338 MODE PERMANEN: cache API TIDAK PERNAH di-trim otomatis
+// (MAX_API_CACHE_ENTRIES dihapus) — data milik akun tetap tersedia walau
+// aplikasi tidak dibuka berbulan-bulan. Penghapusan HANYA manual oleh
+// pemilik akun (CLEAR_API_CACHE dari Manajemen Cache).
 const API_CACHE_NAME = 'darrell-api-runtime-v2';
-const MAX_API_CACHE_ENTRIES = 80;
 const OFFLINE_URL = '/offline.html';
 const START_URL = '/?source=pwa';
 const STATIC_ASSETS = [
@@ -102,8 +104,33 @@ self.addEventListener('message', (event) => {
     event.waitUntil(clearApiCacheForUser(String(event.data.uid)));
     return;
   }
+  // CLEAR_ALL_API_CACHE: HANYA dari Manajemen Cache (pemilik akun) — tidak
+  // pernah dipanggil otomatis oleh aplikasi.
   if (event.data && event.data.type === 'CLEAR_ALL_API_CACHE') {
     event.waitUntil(caches.delete(API_CACHE_NAME));
+    return;
+  }
+
+  // API_CACHE_STATS: minta jumlah entri cache API milik satu uid (dipakai
+  // UI Manajemen Cache: "jumlah data tersimpan"). Balasan dikirim balik ke
+  // tab pemanggil via postMessage.
+  if (event.data && event.data.type === 'API_CACHE_STATS' && event.data.uid) {
+    event.waitUntil((async () => {
+      var count = 0;
+      try {
+        var cache = await caches.open(API_CACHE_NAME);
+        var keys = await cache.keys();
+        keys.forEach(function (req) {
+          try {
+            var u = new URL(req.url);
+            if (u.searchParams.get('__uid') === String(event.data.uid)) count++;
+          } catch (e) {}
+        });
+      } catch (e) {}
+      if (event.source && event.source.postMessage) {
+        event.source.postMessage({ type: 'API_CACHE_STATS_RESULT', uid: String(event.data.uid), count: count });
+      }
+    })());
     return;
   }
 });
@@ -223,20 +250,13 @@ async function precacheUrls(urls) {
 // Fetch strategies
 // ---------------------------------------------------------------------------
 
-// Jaga ukuran cache data API agar tidak memenuhi storage perangkat
-async function trimApiCache() {
-  try {
-    const cache = await caches.open(API_CACHE_NAME);
-    const keys = await cache.keys();
-    if (keys.length > MAX_API_CACHE_ENTRIES) {
-      await cache.delete(keys[0]);
-    }
-  } catch (e) {
-    // ignore
-  }
-}
+// PERMANEN v338: TIDAK ADA pembatasan jumlah entri cache data API.
+// Cache Storage dipakai sebagai penyimpanan data offline jangka panjang —
+// di-trim otomatis = data hilang saat aplikasi lama tidak dibuka.
 
-/** Logout/ganti akun: hapus entri cache API milik satu user (kunci __uid) */
+/** Logout/ganti akun: hapus entri cache API milik satu user (kunci __uid).
+ *  Sejak v338 logout TIDAK lagi memanggil ini — hanya tombol Hapus Cache
+ *  Manual di Manajemen Cache (pemilik akun) yang memanggilnya. */
 async function clearApiCacheForUser(uid) {
   try {
     const cache = await caches.open(API_CACHE_NAME);
@@ -294,7 +314,6 @@ async function apiFetchHandler(request) {
       if (contentType.includes('application/json')) {
         const cache = await caches.open(API_CACHE_NAME);
         await cache.put(cacheKey, response.clone());
-        trimApiCache();
       }
     }
     return response;
@@ -323,29 +342,46 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navigasi (HTML): network first → cache (exact → start_url → root) → offline.html
+  // Navigasi (HTML): CACHE-FIRST (v338, mode offline permanen).
+  // Buka aplikasi = LANGSUNG pakai halaman yang sudah tersimpan lokal
+  // (instan, tanpa menunggu server — tetap terbuka walau internet mati
+  // berbulan-bulan). Saat online, halaman terbaru direfresh DIAM-DIAM di
+  // latar belakang (stale-while-revalidate) supaya kunjungan berikutnya
+  // mendapat versi baru — tanpa reload paksa, tanpa memblokir user.
+  // Tidak ada cache sama sekali → network lalu offline.html.
   if (event.request.mode === 'navigate') {
     event.respondWith(
-      fetch(event.request)
-        .then((response) => {
-          if (response.ok) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-          }
-          return response;
-        })
-        .catch(async () => {
-          const exact = await caches.match(event.request);
-          if (exact) return exact;
-          // Variants of start_url (mis. '/?source=pwa' saat dibuka dari icon PWA)
-          const withStartUrl = await caches.match(START_URL, { ignoreSearch: true });
-          if (withStartUrl) return withStartUrl;
-          // Root '/' selalu di-cache oleh precache → aplikasi tetap terbuka normal
-          const root = await caches.match('/');
-          if (root) return root;
-          const offlinePage = await caches.match(OFFLINE_URL);
-          return offlinePage || Response.error();
-        })
+      caches.match(event.request).then(function (cached) {
+        var fetchUpdate = fetch(event.request)
+          .then(function (response) {
+            if (response.ok) {
+              var clone = response.clone();
+              caches.open(CACHE_NAME).then(function (cache) { cache.put(event.request, clone); });
+            }
+            return response;
+          })
+          .catch(function () { return null; });
+        if (cached) {
+          // Halaman tersimpan → sajikan instan; refresh diam-diam di latar.
+          event.waitUntil(fetchUpdate);
+          return cached;
+        }
+        // Belum pernah tersimpan (mis. route baru belum dikunjungi)
+        return fetchUpdate.then(function (response) {
+          if (response) return response;
+          return caches.match(START_URL, { ignoreSearch: true })
+            .then(function (withStartUrl) {
+              if (withStartUrl) return withStartUrl;
+              return caches.match('/');
+            })
+            .then(function (root) {
+              if (root) return root;
+              return caches.match(OFFLINE_URL);
+            });
+        }).then(function (page) {
+          return page || Response.error();
+        });
+      })
     );
     return;
   }

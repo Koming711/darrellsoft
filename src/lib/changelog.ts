@@ -8,7 +8,7 @@
 // ("2026-10-08-v148") supaya popup What's New muncul lagi, sementara CACHE_NAME
 // SW naik sendiri (v150) agar perangkat ber-cache menerima bundle terbaru.
 
-export const CURRENT_VERSION = '2026-12-26-v337'
+export const CURRENT_VERSION = '2027-01-02-v338'
 
 /** Label versi rilis yang tampil ke user (diambil dari segmen terakhir CURRENT_VERSION, mis. "v145"). */
 export function releaseVersionLabel(): string {
@@ -23,6 +23,36 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2027-01-02-v338',
+    date: { id: '2 Januari 2027', en: '2 January 2027' },
+    title: {
+      id: 'Mode Offline Permanen: Cache Tanpa Kedaluwarsa & Hemat Kuota Server',
+      en: 'Permanent Offline Mode: Never-Expiring Cache & Server Quota Savings',
+    },
+    items: [
+      {
+        id: 'MODE OFFLINE PERMANEN: cache data di perangkat tidak lagi kedaluwarsa — batas lama "cache dihapus setelah 7 hari" dan "maksimal 1.000 entri" DIHAPUS. Data yang pernah dibuka tetap tersedia walau aplikasi tidak digunakan 1 bulan, 6 bulan, atau lebih, dan tetap ada setelah browser ditutup, perangkat restart, maupun update aplikasi.',
+        en: 'PERMANENT OFFLINE MODE: device cache no longer expires — the old "cache deleted after 7 days" and "max 1,000 entries" limits are REMOVED. Previously opened data stays available even if the app is unused for a month, 6 months or more, surviving browser restarts, device reboots and app updates.',
+      },
+      {
+        id: 'HEMAT KUOTA SERVER: heartbeat verifikasi sesi dikurangi dari tiap 10 DETIK menjadi hanya saat aplikasi terlihat (2 menit + saat kembali fokus/online) — dari ±8.640 request/hari menjadi puluhan saja. Cek update aplikasi tidak lagi tiap 60 detik (kini hemat: saat buka, kembali fokus/online, dan cadangan 6 jam). Semua polling notifikasi/admin hanya berjalan saat aplikasi terlihat & online; saat aplikasi tidak dipakai = nol request ke server.',
+        en: 'SERVER QUOTA SAVINGS: session verification heartbeat reduced from every 10 SECONDS to visible-tab-only (2 min + on focus/online) — from ~8,640 requests/day to a few dozen. App update checks no longer every 60s (now: on load, focus/online, and a 6-hour backup). All notification/admin polling runs only while the app is visible & online; unused app = zero server requests.',
+      },
+      {
+        id: 'MENU BARU — Pengaturan → Penyimpanan Lokal: lihat total ukuran & jumlah data tersimpan, transaksi belum tersinkron, waktu sinkron terakhir, status penyimpanan permanen, dan pemakaian kapasitas perangkat. Tombol Lihat Detail Cache, Sinkronkan Sekarang, dan Hapus Cache Secara Manual (konfirmasi dua tahap). Cache TIDAK pernah dihapus otomatis — hanya pemilik akun yang bisa menghapusnya manual; transaksi offline yang belum tersinkron tidak pernah ikut terhapus.',
+        en: 'NEW MENU — Settings → Local Storage: view cache size & stored data count, unsynced transactions, last sync time, persistent-storage status, and device capacity usage. Buttons: View Cache Detail, Sync Now, and Manual Cache Deletion (two-step confirmation). Cache is NEVER deleted automatically — only the account owner can delete it manually; unsynced offline transactions are never removed.',
+      },
+      {
+        id: 'BUKA INSTAN & TAHAN LAMA: halaman aplikasi kini dimuat langsung dari penyimpanan lokal (cache-first) tanpa menunggu server; refresh versi terbaru berjalan diam-diam di latar saat online. Transaksi yang ditolak server (mis. validasi) kini DIPARKIR di antrean (bisa dilihat & dikirim ulang manual) — tidak pernah dibuang. Idempotensi diperkuat di server untuk 14 endpoint inti (invoice, biaya, stok, surat jalan, dsb.) agar sinkronisasi ulang tidak membuat data ganda.',
+        en: 'INSTANT OPEN & LONG IDLE: app pages now load instantly from local storage (cache-first); latest version refreshes silently in the background when online. Server-rejected transactions (e.g. validation) are now PARKED in the queue (viewable & re-sendable manually) instead of being discarded. Server-side idempotency added on 14 core endpoints (invoices, expenses, stock, delivery notes, etc.) so re-syncs never duplicate data.',
+      },
+      {
+        id: 'LANGGANAN OFFLINE 30 HARI: status verifikasi server tersimpan di perangkat sebagai bukti terakhir — akun terverifikasi tetap bisa bekerja penuh selama ≤30 hari tanpa internet, dan menerima pemberitahuan + tombol Verifikasi Online setelah masa itu (data & transaksi tetap aman). Logout tidak lagi menghapus cache: login ulang akun yang sama langsung memakai data offline sebelumnya, dan isolasi antar akun tetap ketat.',
+        en: '30-DAY OFFLINE ENTITLEMENT: last server verification is stored on the device — verified accounts keep working fully for up to 30 days without internet, then see a notice + Verify Online button (data & transactions stay safe). Logout no longer wipes the cache: signing back into the same account reuses previous offline data, while per-account isolation stays strict.',
+      },
+    ],
+  },
   {
     version: '2026-12-26-v337',
     date: { id: '26 Desember 2026', en: '26 December 2026' },

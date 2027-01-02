@@ -4,6 +4,7 @@ import { getServerUser, getDataFilter, requireAuth, requireGroupMenu } from '@/l
 import { emitDataChange } from '@/lib/realtime-data'
 import { generateDocNumber } from '@/lib/doc-number'
 import { containsI } from '@/lib/search'
+import { checkIdempotentDuplicate, rememberIdempotencyKey } from '@/lib/idempotency-server'
 
 // GET all invoices (per-user isolation)
 export async function GET(request: NextRequest) {
@@ -49,6 +50,11 @@ export async function POST(request: NextRequest) {
     const menuErr = await requireGroupMenu(request, 'invoice')
     if (menuErr) return menuErr
 
+    // v338 IDEMPOTENSI OFFLINE: kunci yang sudah pernah tersimpan sukses
+    // dijawab dedup tanpa membuat data ganda (fail-open).
+    const __idemDup = await checkIdempotentDuplicate(request)
+    if (__idemDup) return __idemDup
+
     const body = await request.json()
     const {
       customerName,
@@ -91,6 +97,9 @@ export async function POST(request: NextRequest) {
         userId: user!.id,
       },
     })
+
+    // v338: kunci dicatat SETELAH create utama sukses — retry dedup aman.
+    await rememberIdempotencyKey(request, user!.id)
 
     emitDataChange(['invoice'], user)
 

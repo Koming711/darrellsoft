@@ -4,6 +4,7 @@ import { getServerUser, requireAuth, getDataFilter, canAccessRecord, requireGrou
 import { emitDataChange } from '@/lib/realtime-data'
 import { sanitizeError } from '@/lib/api-error'
 import { containsI } from '@/lib/search'
+import { checkIdempotentDuplicate, rememberIdempotencyKey } from '@/lib/idempotency-server'
 
 /**
  * GET /api/items?q=&active=&customerId=&all=1 — list barang (versi lama "Master Barang").
@@ -124,6 +125,11 @@ export async function POST(request: NextRequest) {
 
     const user = getServerUser(request)!
 
+    // v338 IDEMPOTENSI OFFLINE: kunci yang sudah pernah tersimpan sukses
+    // dijawab dedup tanpa membuat data ganda (fail-open).
+    const __idemDup = await checkIdempotentDuplicate(request)
+    if (__idemDup) return __idemDup
+
     const body = await request.json().catch(() => null)
     if (!body || typeof body !== 'object') {
       return NextResponse.json({ error: 'Body tidak valid' }, { status: 400 })
@@ -172,6 +178,9 @@ export async function POST(request: NextRequest) {
     const item = await db.barang.create({
       data: { userId: user.id, kode: code, nama: name, satuan: unit, qty, jual: standardPrice, modal: hpp, keterangan, photoUrl },
     })
+
+    // v338: kunci dicatat SETELAH create utama sukses — retry dedup aman.
+    await rememberIdempotencyKey(request, user.id)
 
     if (customerId) {
       await db.barangCustomer.upsert({

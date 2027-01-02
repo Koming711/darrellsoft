@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
     // sessionId dipakai untuk cek "Login 1 Perangkat" (saat toggle aktif —
     // setting 'single_device' ≠ 'false'). Username tetap penanda pemanggil sah.
     if (!username) {
-      return NextResponse.json({ valid: true })
+      return NextResponse.json({ valid: true, serverTime: Date.now() })
     }
 
     // === CHECK ACCOUNT EXPIRY ===
@@ -101,6 +101,7 @@ export async function POST(request: NextRequest) {
           return NextResponse.json({
             valid: false,
             expired: true,
+            serverTime: Date.now(),
             warningMessage: 'Akun Anda dinonaktifkan oleh Owner grup.',
             permissions: { features: {}, subPermissions: {} },
             securitySettings: { auto_logout_min: 0, logout_warning_sec: 0 },
@@ -110,6 +111,7 @@ export async function POST(request: NextRequest) {
           return NextResponse.json({
             valid: false,
             expired: true,
+            serverTime: Date.now(),
             warningMessage: 'Grup perusahaan dinonaktifkan. Hubungi admin Darrellsoft.',
             permissions: { features: {}, subPermissions: {} },
             securitySettings: { auto_logout_min: 0, logout_warning_sec: 0 },
@@ -213,6 +215,10 @@ export async function POST(request: NextRequest) {
 
     const responseBase = {
       valid: true as const,
+      // serverTime (v338): waktu versi server untuk bukti entitlement offline
+      // 30 hari (lib/offline-entitlement.ts) — klien TIDAK boleh memakai jam
+      // lokal sebagai dasar verifikasi.
+      serverTime: Date.now(),
       permissions,
       securitySettings,
       grup,
@@ -262,6 +268,7 @@ export async function POST(request: NextRequest) {
           return NextResponse.json({
             valid: false as const,
             deviceConflict: true,
+            serverTime: Date.now(),
             warningMessage: message,
             forceLogoutAvailable: false,
             permissions,
@@ -280,6 +287,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(responseBase, { headers: cacheHeaders })
   } catch (error) {
     console.error('Verify session error:', error)
-    return NextResponse.json({ valid: true }) // Fail open
+    return NextResponse.json({ valid: true, serverTime: Date.now() }) // Fail open
   }
 }

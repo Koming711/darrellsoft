@@ -8,6 +8,7 @@ import {
 } from '@/lib/server-auth'
 import { emitDataChange } from '@/lib/realtime-data'
 import { sanitizeError } from '@/lib/api-error'
+import { checkIdempotentDuplicate, rememberIdempotencyKey } from '@/lib/idempotency-server'
 
 export async function GET(request: NextRequest) {
   try {
@@ -39,6 +40,12 @@ export async function POST(request: NextRequest) {
     if (menuErr) return menuErr
 
     const user = getServerUser(request)!
+
+    // v338 IDEMPOTENSI OFFLINE: kunci yang sudah pernah tersimpan sukses
+    // dijawab dedup tanpa membuat data ganda (fail-open).
+    const __idemDup = await checkIdempotentDuplicate(request)
+    if (__idemDup) return __idemDup
+
     const body = await request.json()
     const { name, grammage, width, height, pricePerRim, kategoriId, suplier } = body
 
@@ -79,6 +86,9 @@ export async function POST(request: NextRequest) {
       },
       include: { kategori: { select: { id: true, nama: true } } }
     })
+
+    // v338: kunci dicatat SETELAH create utama sukses — retry dedup aman.
+    await rememberIdempotencyKey(request, user?.id)
 
     // Broadcast realtime ke seluruh anggota grup (data perusahaan sama)
     emitDataChange(['papers'], user)

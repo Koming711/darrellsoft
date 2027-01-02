@@ -63,7 +63,7 @@ interface ListResponse {
 
 const STORAGE_KEY = 'notif-reg-last-seen'
 const MUTE_KEY = 'notif-sound-muted'
-const POLL_INTERVAL = 45_000 // fallback ringan badge — realtime socket adalah jalur utama (hemat kuota)
+const POLL_INTERVAL = 90_000 // fallback ringan badge — realtime socket adalah jalur utama (hemat kuota). v338: 45s→90s + hanya saat tab terlihat & online (permintaan owner D.3/D.6)
 const PAGE_SIZE = 15
 
 // Filter tanggal riwayat pendaftaran (client-side, tanpa query DB tambahan)
@@ -207,7 +207,13 @@ export function NotificationBell({ role, className }: NotificationBellProps) {
     fetchData()
     fetchList(1, false)
     setListPage(1)
-    const timer = setInterval(fetchData, POLL_INTERVAL)
+    // v338 HEMAT KUOTA: poll HANYA saat tab terlihat & online — tab latar /
+    // internet mati = NOL request (SW cache menyajikan data offline).
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return
+      fetchData()
+    }, POLL_INTERVAL)
     return () => clearInterval(timer)
   }, [showBell, lastSeen, fetchData, fetchList])
 

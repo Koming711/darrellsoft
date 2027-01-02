@@ -99,3 +99,6 @@ server.log
 
 # GitHub Actions: PAT tanpa scope workflow — jangan track (lihat commit fe85896)
 .github/workflows/
+
+# Hasil kerja untuk owner (arsip workspace) — jangan track di repo
+download/

@@ -25,6 +25,13 @@ export interface QueuedRequest {
   createdAt: number
   /** Kunci idempotensi — SAMA untuk semua retry entry ini (cegah data ganda) */
   idempotencyKey?: string
+  /** Status antrian: 'pending' (default) | 'failed' (ditolak server 4xx —
+   *  DIPARKIR, tidak pernah dibuang otomatis; bisa dikirim ulang manual) */
+  status?: 'pending' | 'failed'
+  /** Waktu terakhir gagal (epoch ms) */
+  failedAt?: number
+  /** Info singkat kegagalan terakhir (status HTTP / pesan) */
+  failReason?: string
 }
 
 const DB_NAME = 'darrell-offline-queue'
@@ -233,19 +240,58 @@ async function withStore<T>(mode: IDBTransactionMode, fn: (store: IDBObjectStore
 
 export async function enqueueWrite(entry: Omit<QueuedRequest, 'id'>): Promise<void> {
   const stored = await withStore('readwrite', store => {
-    store.add(entry as QueuedRequest)
+    store.add({ ...(entry as QueuedRequest), status: entry.status || 'pending' })
   })
   if (stored === null) {
     // fallback memori
-    memoryQueue.push({ ...entry, id: memoryId++ })
+    memoryQueue.push({ ...entry, id: memoryId++, status: entry.status || 'pending' })
   }
   await emitCount()
 }
 
+/** Semua entri (pending + failed), FIFO */
 async function getAllEntries(): Promise<QueuedRequest[]> {
   const rows = await withStore<QueuedRequest[]>('readonly', store => store.getAll() as IDBRequest<QueuedRequest[]>)
   if (rows === null) return [...memoryQueue]
   return (rows || []).sort((a, b) => (a.id ?? 0) - (b.id ?? 0))
+}
+
+/** Entri yang MENUNGGU dikirim (status bukan 'failed') */
+async function getPendingEntries(): Promise<QueuedRequest[]> {
+  const all = await getAllEntries()
+  return all.filter(e => e.status !== 'failed')
+}
+
+/** Entri yang DIPARKIR (gagal permanen 4xx) — hanya bisa dikirim ulang / dibuang manual */
+export async function getFailedEntries(): Promise<QueuedRequest[]> {
+  const all = await getAllEntries()
+  return all.filter(e => e.status === 'failed')
+}
+
+/** Ubah status entri di IDB (fallback memori ikut disesuaikan) */
+async function patchEntry(id: number, patch: Partial<QueuedRequest>): Promise<void> {
+  const all = await getAllEntries()
+  const target = all.find(e => e.id === id)
+  if (!target) return
+  const updated = { ...target, ...patch }
+  const done = await withStore('readwrite', store => {
+    store.put(updated)
+  })
+  if (done === null) {
+    memoryQueue = memoryQueue.map(e => (e.id === id ? updated : e))
+  }
+}
+
+/** Kirim ulang satu entri gagal (reset status → pending, lalu replay) */
+export async function retryFailedEntry(id: number): Promise<void> {
+  await patchEntry(id, { status: 'pending', failedAt: undefined, failReason: undefined })
+  void replayQueue(true)
+}
+
+/** Buang satu entri gagal secara MANUAL (dari UI Manajemen Cache) */
+export async function discardFailedEntry(id: number): Promise<void> {
+  await deleteEntry(id)
+  await emitCount()
 }
 
 async function deleteEntry(id: number): Promise<void> {
@@ -258,8 +304,20 @@ async function deleteEntry(id: number): Promise<void> {
 }
 
 export async function getQueueCount(): Promise<number> {
+  const pending = await getPendingEntries()
+  return pending.length
+}
+
+/** Statistik antrian: jumlah menunggu + jumlah diparkir (gagal) */
+export async function getQueueStats(): Promise<{ pending: number; failed: number }> {
   const all = await getAllEntries()
-  return all.length
+  let pending = 0
+  let failed = 0
+  ;(all || []).forEach(e => {
+    if (e.status === 'failed') failed += 1
+    else pending += 1
+  })
+  return { pending, failed }
 }
 
 // ---------------------------------------------------------------------------
@@ -339,13 +397,14 @@ export async function replayQueue(force = false): Promise<{ synced: number; fail
 
   try {
     for (;;) {
-      const all = await getAllEntries()
-      if (all.length === 0) break
-      if (totalAtStart === 0) totalAtStart = all.length + (synced + failed)
-      const entry = all[0]
+      const pending = await getPendingEntries()
+      if (pending.length === 0) break
+      if (totalAtStart === 0) totalAtStart = pending.length + (synced + failed)
+      const entry = pending[0]
 
       let ok = false
       let permanentFail = false
+      let failReason = ''
       try {
         // rawFetch (bukan window.fetch yang sudah di-patch) — mencegah
         // request replay ikut diantrikan ulang oleh patch global.
@@ -360,27 +419,42 @@ export async function replayQueue(force = false): Promise<{ synced: number; fail
         if (res.ok) {
           ok = true
         } else if (res.status >= 400 && res.status < 500 && res.status !== 401 && res.status !== 403 && res.status !== 429) {
-          // Data tidak valid / konflik — tidak akan pernah sukses → buang
+          // Data tidak valid / konflik — tidak akan pernah sukses.
+          // v338: TIDAK dibuang — DIPARKIR (status 'failed') supaya transaksi
+          // tidak hilang; pemilik akun bisa kirim ulang / buang manual via
+          // Manajemen Cache (permintaan owner: jangan hapus transaksi
+          // sebelum server konfirmasi sukses).
           permanentFail = true
+          failReason = `HTTP ${res.status}`
+          try {
+            const j = await res.clone().json().catch(() => null)
+            const msg = (j as { error?: string } | null)?.error
+            if (msg) failReason = `HTTP ${res.status}: ${String(msg).slice(0, 140)}`
+          } catch {}
         }
       } catch {
         // Jaringan masih putus → berhenti, sisanya dicoba lagi nanti
         break
       }
 
-      if (ok || permanentFail) {
+      if (ok) {
         if (entry.id != null) await deleteEntry(entry.id)
         processed++
         emitSyncProgress(processed, Math.max(totalAtStart, processed))
-        if (ok) {
-          synced++
-          if (entry.entity && typeof window !== 'undefined') {
-            window.dispatchEvent(new CustomEvent('data-change', { detail: { entity: entry.entity, source: 'sync' } }))
-          }
-        } else {
-          failed++
-          console.warn('[offline-queue] buang request gagal permanen:', entry.method, entry.url)
+        synced++
+        if (entry.entity && typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('data-change', { detail: { entity: entry.entity, source: 'sync' } }))
         }
+        continue
+      }
+      if (permanentFail) {
+        if (entry.id != null) {
+          await patchEntry(entry.id, { status: 'failed', failedAt: Date.now(), failReason: failReason || 'ditolak server' })
+        }
+        processed++
+        emitSyncProgress(processed, Math.max(totalAtStart, processed))
+        failed++
+        console.warn('[offline-queue] parkir request gagal permanen (tidak dibuang):', entry.method, entry.url, failReason)
         continue
       }
       // 5xx/401/403/429 → berhenti (dicoba lagi pada trigger berikutnya)

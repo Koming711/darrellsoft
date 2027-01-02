@@ -21,6 +21,8 @@ import { tagCurrentHistoryEntry } from '@/lib/app-history'
 import { setGrupInfo } from '@/lib/permissions'
 import { hasFeatureAccess, getFeatureIdForPath, getFirstAccessiblePath, saveRolePermissions } from '@/lib/permissions'
 import { authFetch } from '@/lib/auth-fetch'
+import { noteAppOpened, saveEntitlementFromVerify, getOfflineAccessState, describeOfflineState } from '@/lib/offline-entitlement'
+import { requestPersistentStorage } from '@/lib/storage-info'
 import { AlertTriangle, LogOut, ShieldAlert, TimerOff, Lock, Crown } from 'lucide-react'
 import { toast } from 'sonner'
 import { useLanguage } from '@/contexts/language-context'
@@ -255,6 +257,10 @@ export function DashboardLayout({ children, title, subtitle }: DashboardLayoutPr
     grup?: { grupId: string; peran: string; status: string; izin: string[] } | null
   }) => {
     const authUser = getAuthUser()
+    // v338 ENTITLEMENT OFFLINE: simpan bukti verifikasi online terakhir
+    // (serverTime + status langganan versi server) — dasar masa akses
+    // offline 30 hari (lib/offline-entitlement.ts).
+    if (authUser?.id) saveEntitlementFromVerify(authUser.id, data)
     if (data.securitySettings) {
       setAutoLogoutMin(data.securitySettings.auto_logout_min || 0)
       setLogoutWarningSec(data.securitySettings.logout_warning_sec || 0)
@@ -358,10 +364,41 @@ export function DashboardLayout({ children, title, subtitle }: DashboardLayoutPr
     setSubPopupOpen(subWaitingVerification && onPembukaan && !companyPopupOpen)
   }, [subWaitingVerification, onPembukaan, companyPopupOpen])
 
+  // === PEMBERITAHUAN MASA OFFLINE >30 HARI (v338, bagian L) ===
+  // Bila >30 hari sejak verifikasi online terakhir → tampilkan pemberitahuan
+  // agar melakukan verifikasi online. LOKAL SAJA (tanpa request jaringan);
+  // cache data & transaksi offline TIDAK PERNAH dihapus karena ini.
+  const [offlineOverdueNotice, setOfflineOverdueNotice] = useState<string>('')
+  useEffect(() => {
+    const check = () => {
+      const authUser = getAuthUser()
+      if (!authUser?.id) { setOfflineOverdueNotice(''); return }
+      const st = getOfflineAccessState(authUser.id)
+      setOfflineOverdueNotice(st.status === 'overdue' ? describeOfflineState(st) : '')
+    }
+    check()
+    window.addEventListener('offline', check)
+    window.addEventListener('online', check)
+    document.addEventListener('visibilitychange', check)
+    const t2 = setInterval(check, 60_000)
+    return () => {
+      window.removeEventListener('offline', check)
+      window.removeEventListener('online', check)
+      document.removeEventListener('visibilitychange', check)
+      clearInterval(t2)
+    }
+  }, [])
+
   // === INITIAL AUTH + SETTINGS LOAD (runs once) ===
   useEffect(() => {
     if (initDoneRef.current) return
     initDoneRef.current = true
+
+    // v338: watermark anti-mundur jam untuk masa akses offline 30 hari
+    noteAppOpened()
+    // v338: minta perlindungan penyimpanan permanen ke browser (best-effort,
+    // tanpa UI — tombol manual juga ada di Pengaturan → Penyimpanan Lokal)
+    void requestPersistentStorage()
 
     // If cache was already restored by useLayoutEffect, skip the full init.
     // Just do a background refresh to keep session data up-to-date.
@@ -565,14 +602,30 @@ export function DashboardLayout({ children, title, subtitle }: DashboardLayoutPr
     }
   }, [pathname, user, ready, permVersion])
 
-  // === PERIODIC SESSION CHECK (every 10s) ===
+  // === PERIODIC SESSION CHECK — HEMAT KUOTA (v338) ===
+  // Dulu: POST /api/auth/verify-session tiap 10 DETIK = ±8.640 request DB
+  // per hari per perangkat (boros kuota, melanggar ketentuan owner
+  // "tidak ada polling tiap 10 detik"). Kini:
+  // - HANYA saat tab terlihat (document.visibilityState === 'visible') —
+  //   tab latar/background = NOL request.
+  // - Interval 120 detik saat aplikasi benar-benar dipakai.
+  // - Trigger event: kembali fokus/visible, kembali online, dan setelah
+  //   sinkronisasi antrian offline (via window event 'ds-session-recheck').
+  // Deteksi kick "Login 1 Perangkat" & expired-lock TETAP CEPAT karena:
+  // setiap API call nyata dibalas 403 deviceConflict/expiredLock oleh
+  // server dan auth-fetch langsung memprosesnya (tanpa menunggu heartbeat).
   useEffect(() => {
     if (!ready || !user) return
 
-    sessionIntervalRef.current = setInterval(() => {
+    const HEARTBEAT_MS = 120_000
+    let lastBeat = 0
+    const beat = (force = false) => {
       const authUser = getAuthUser()
       if (!authUser || !authUser.sessionId) return
-
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
+      const now = Date.now()
+      if (!force && now - lastBeat < HEARTBEAT_MS - 5_000) return
+      lastBeat = now
       authFetch('/api/auth/verify-session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -583,13 +636,26 @@ export function DashboardLayout({ children, title, subtitle }: DashboardLayoutPr
         applyVerifyData(data)
       })
       .catch(() => {})
-    }, 10000)
+    }
+
+    sessionIntervalRef.current = setInterval(() => beat(), HEARTBEAT_MS)
+    const onVisible = () => { if (document.visibilityState === 'visible') beat(true) }
+    const onOnline = () => beat(true)
+    const onRecheck = () => beat(true)
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', onVisible)
+    window.addEventListener('online', onOnline)
+    window.addEventListener('ds-session-recheck', onRecheck as EventListener)
 
     return () => {
       if (sessionIntervalRef.current) {
         clearInterval(sessionIntervalRef.current)
         sessionIntervalRef.current = null
       }
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', onVisible)
+      window.removeEventListener('online', onOnline)
+      window.removeEventListener('ds-session-recheck', onRecheck as EventListener)
     }
   }, [ready, user, applyVerifyData])
 
@@ -858,6 +924,21 @@ export function DashboardLayout({ children, title, subtitle }: DashboardLayoutPr
           perangkat lain (device_conflict) atau sesi dicabut administrator
           (session_revoked). Pengambilalihan sesi otomatis TIDAK diizinkan —
           hanya logout ke halaman login. */}
+      {/* ===== BANNER: MASA OFFLINE >30 HARI (v338, bagian L) ===== */}
+      {offlineOverdueNotice && (
+        <div className="fixed inset-x-0 top-0 z-[9998] bg-red-600 text-white shadow-lg" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+          <div className="mx-auto flex max-w-3xl items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-center">
+            <span className="flex-1 min-w-0">{offlineOverdueNotice}</span>
+            <button
+              onClick={() => { void handleSubscriptionRecheck() }}
+              className="shrink-0 rounded-lg bg-white/20 px-3 py-1 font-semibold hover:bg-white/30 transition-colors"
+            >
+              Verifikasi Sekarang
+            </button>
+          </div>
+        </div>
+      )}
+
       {sessionWarning && !accountExpired && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm px-4">
           <div className="rounded-2xl shadow-2xl border border-red-200 dark:border-red-800 max-w-sm w-full p-6 animate-in fade-in zoom-in duration-200" style={{ backgroundColor: 'var(--card)' }}>

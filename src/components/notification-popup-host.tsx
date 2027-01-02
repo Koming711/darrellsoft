@@ -435,7 +435,12 @@ export function NotificationPopupHost() {
         /* silent */
       }
     }
-    const timer = setInterval(poll, 60_000)
+    // v338 HEMAT KUOTA: poll popup 60s→90s, HANYA saat tab terlihat & online
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return
+      poll()
+    }, 90_000)
     return () => clearInterval(timer)
   }, [showItem])
 
